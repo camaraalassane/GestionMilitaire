@@ -654,16 +654,9 @@ class MilitaireController extends Controller
         }
 
         $gradesEligibles = [
-            // Hommes de rang et Sous-officiers
             'Soldat 2', 'Soldat 1', 'Caporal', 'Caporal-chef',
             'Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major',
-            'Sapeur 1ère classe',
-            
-            // Officiers
-            'Aspirant', 'Élève Officier d\'Active', 'Élève Sous-Officier d\'Active',
-            'Sous-lieutenant', 'Lieutenant', 'Capitaine', 'Commandant',
-            'Lieutenant-colonel', 'Colonel', 'Général de brigade',
-            'Général de division', 'Général de corps d\'armée', 'Général d\'armée'
+            'Sapeur 1ère classe'
         ];
 
         if (!in_array($militaire->grade_actuel, $gradesEligibles)) {
@@ -707,6 +700,12 @@ class MilitaireController extends Controller
     private function getDateAnciennetePromotion(Militaire $militaire, string $gradeCible)
     {
         $gradeActuel = $militaire->grade_actuel;
+        // Normalisation pour équivalences de grades
+        if ($gradeActuel === 'Sapeur 1ère classe') {
+            $gradeActuel = 'Soldat 1';
+        } elseif ($gradeActuel === 'Commissaire') {
+            $gradeActuel = 'Lieutenant';
+        }
         $dateDernierePromotion = $militaire->date_derniere_promotion;
         $dateEntreeService = $militaire->date_entree_service;
 
@@ -745,6 +744,13 @@ class MilitaireController extends Controller
         if ($militaire->statut !== 'actif') return;
 
         $grade = $militaire->grade_actuel;
+        // Normalisation pour équivalences de grades
+        if ($grade === 'Sapeur 1ère classe') {
+            $grade = 'Soldat 1';
+        } elseif ($grade === 'Commissaire') {
+            $grade = 'Lieutenant';
+        }
+        
         $age = $militaire->age;
         $ancienneteGrade = $militaire->ancienneteGrade;
         $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;

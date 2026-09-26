@@ -19,6 +19,7 @@ class Militaire extends Model
         'nom',
         'prenom',
         'date_naissance',
+        'lieu_naissance',
         'date_entree_service',
         'grade_actuel',
         'date_derniere_promotion',
@@ -33,8 +34,8 @@ class Militaire extends Model
         'telephone_personne_contacter',
         'statut',
         'a_permis_conduire',
-        'a_fait_justice',
-        'a_fait_discipline',
+        'antecedent_judiciaire',
+        'antecedent_disciplinaire',
     ];
 
     protected $casts = [
@@ -42,8 +43,8 @@ class Militaire extends Model
         'date_entree_service' => 'date',
         'date_derniere_promotion' => 'date',
         'a_permis_conduire' => 'boolean',
-        'a_fait_justice' => 'boolean',
-        'a_fait_discipline' => 'boolean',
+        'antecedent_judiciaire' => 'boolean',
+        'antecedent_disciplinaire' => 'boolean',
     ];
 
     // =========================================================
@@ -93,11 +94,13 @@ class Militaire extends Model
 
     public function getAgeAttribute(): int
     {
+        if (!$this->date_naissance) return 0;
         return Carbon::parse($this->date_naissance)->age;
     }
 
     public function getAncienneteAttribute(): int
     {
+        if (!$this->date_entree_service) return 0;
         $dateReference = self::getDateReference();
         return Carbon::parse($this->date_entree_service)->diffInYears($dateReference);
     }
@@ -119,7 +122,7 @@ class Militaire extends Model
         }
 
         $dateReference = self::getDateReference();
-        $diff = $this->date_entree_service->diff($dateReference);
+        $diff = Carbon::parse($this->date_entree_service)->diff($dateReference);
         $years = $diff->y;
         $months = $diff->m;
 
@@ -131,7 +134,7 @@ class Militaire extends Model
         $dateReference = self::getDateReference();
 
         if ($this->date_derniere_promotion) {
-            $diff = $this->date_derniere_promotion->diff($dateReference);
+            $diff = Carbon::parse($this->date_derniere_promotion)->diff($dateReference);
             $years = $diff->y;
             $months = $diff->m;
             return $years . ' ans ' . ($months > 0 ? $months . ' mois' : '');
@@ -146,6 +149,8 @@ class Militaire extends Model
 
     public function calculerDateRetraite(): ?Carbon
     {
+        if (!$this->date_naissance) return null;
+        
         $grade = Grade::where('nom_grade', $this->grade_actuel)->first();
 
         if ($grade && $grade->retraite_obligatoire) {

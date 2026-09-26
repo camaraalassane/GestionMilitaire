@@ -160,4 +160,23 @@ class GradeController extends Controller
         return redirect()->route('grades.index')
                          ->with('success', 'Grade créé avec succès.');
     }
+
+    /**
+     * Mettre à jour un grade existant.
+     */
+    public function update(Request $request, Grade $grade)
+    {
+        $validated = $request->validate([
+            'code_grade' => 'required|string|max:20|unique:grades,code_grade,' . $grade->id,
+            'nom_grade'  => 'required|string|max:100',
+            'type_grade' => 'required|string|max:50',
+            'ordre'      => 'required|integer|min:0|unique:grades,ordre,' . $grade->id,
+            'description'=> 'nullable|string',
+        ]);
+
+        $grade->update($validated);
+
+        return redirect()->route('grades.index')
+                         ->with('success', 'Grade mis à jour avec succès.');
+    }
 }

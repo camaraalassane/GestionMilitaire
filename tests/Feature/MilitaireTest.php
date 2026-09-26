@@ -116,6 +116,7 @@ class MilitaireTest extends TestCase
             'nom_certificat' => 'CAT1',
             'niveau_certificat' => 'CAT1',
             'grade_associe' => 'Soldat 2',
+            'conditions' => 'Aucune',
         ]);
 
         // Attacher le certificat initial

@@ -62,13 +62,14 @@
                                         colonnes ci-dessous. Les colonnes obligatoires sont marquées d'un astérisque
                                         (*).</p>
 
-                                    <Accordion :multiple="true" :activeIndex="[0, 1, 2, 3, 4]" class="mb-3">
+                                    <Accordion multiple :value="['0', '1', '2', '3', '4']" class="mb-3">
                                         <!-- 1. Informations personnelles -->
-                                        <AccordionTab>
-                                            <template #header>
+                                        <AccordionPanel value="0">
+                                            <AccordionHeader>
                                                 <span class="font-medium text-sky-600">👤 Informations
                                                     personnelles</span>
-                                            </template>
+                                            </AccordionHeader>
+                                            <AccordionContent>
                                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <div>
                                                     <ul class="list-none p-0 m-0 space-y-2">
@@ -144,14 +145,16 @@
                                                     </ul>
                                                 </div>
                                             </div>
-                                        </AccordionTab>
+                                        </AccordionContent>
+                                        </AccordionPanel>
 
                                         <!-- 2. Informations professionnelles -->
-                                        <AccordionTab>
-                                            <template #header>
+                                        <AccordionPanel value="1">
+                                            <AccordionHeader>
                                                 <span class="font-medium text-sky-600">💼 Informations
                                                     professionnelles</span>
-                                            </template>
+                                            </AccordionHeader>
+                                            <AccordionContent>
                                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <div>
                                                     <ul class="list-none p-0 m-0 space-y-2">
@@ -199,13 +202,15 @@
                                                     </ul>
                                                 </div>
                                             </div>
-                                        </AccordionTab>
+                                        </AccordionContent>
+                                        </AccordionPanel>
 
                                         <!-- 3. Fonctions et positions -->
-                                        <AccordionTab>
-                                            <template #header>
+                                        <AccordionPanel value="2">
+                                            <AccordionHeader>
                                                 <span class="font-medium text-sky-600">📌 Fonctions et positions</span>
-                                            </template>
+                                            </AccordionHeader>
+                                            <AccordionContent>
                                             <ul class="list-none p-0 m-0 space-y-2">
                                                 <li class="flex items-center gap-2">
                                                     <Tag value="Optionnel"
@@ -229,13 +234,15 @@
                                                     <span class="text-sm text-gray-600">(texte)</span>
                                                 </li>
                                             </ul>
-                                        </AccordionTab>
+                                        </AccordionContent>
+                                        </AccordionPanel>
 
                                         <!-- 4. Permis et justice -->
-                                        <AccordionTab>
-                                            <template #header>
+                                        <AccordionPanel value="3">
+                                            <AccordionHeader>
                                                 <span class="font-medium text-sky-600">📜 Permis et justice</span>
-                                            </template>
+                                            </AccordionHeader>
+                                            <AccordionContent>
                                             <ul class="list-none p-0 m-0 space-y-2">
                                                 <li class="flex items-center gap-2">
                                                     <Tag value="Optionnel"
@@ -259,14 +266,16 @@
                                                     <span class="text-sm text-gray-600">(0/1 ou Oui/Non)</span>
                                                 </li>
                                             </ul>
-                                        </AccordionTab>
+                                        </AccordionContent>
+                                        </AccordionPanel>
 
                                         <!-- 5. Certificats et formations -->
-                                        <AccordionTab>
-                                            <template #header>
+                                        <AccordionPanel value="4">
+                                            <AccordionHeader>
                                                 <span class="font-medium text-sky-600">🎓 Certificats et
                                                     formations</span>
-                                            </template>
+                                            </AccordionHeader>
+                                            <AccordionContent>
                                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                                 <div>
                                                     <p class="font-medium text-gray-700 mb-2">Certificats sous-officiers
@@ -394,7 +403,8 @@
                                                     </ul>
                                                 </div>
                                             </div>
-                                        </AccordionTab>
+                                        </AccordionContent>
+                                        </AccordionPanel>
                                     </Accordion>
 
                                     <div class="mt-4 p-3 bg-sky-50 border-l-4 border-sky-400 rounded">
@@ -549,7 +559,9 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from 'primevue/card';
 import Message from 'primevue/message';
 import Accordion from 'primevue/accordion';
-import AccordionTab from 'primevue/accordiontab';
+import AccordionPanel from 'primevue/accordionpanel';
+import AccordionHeader from 'primevue/accordionheader';
+import AccordionContent from 'primevue/accordioncontent';
 import FileUpload from 'primevue/fileupload';
 import Button from 'primevue/button';
 import Divider from 'primevue/divider';

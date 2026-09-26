@@ -57,6 +57,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/grades', [GradeController::class, 'index'])->name('grades.index');
     Route::get('/grades/{grade}', [GradeController::class, 'show'])->name('grades.show');
     Route::post('/grades', [GradeController::class, 'store'])->name('grades.store');
+    Route::put('/grades/{grade}', [GradeController::class, 'update'])->name('grades.update');
 
     // Certificats
     Route::get('/certificats', [CertificatController::class, 'index'])->name('certificats.index');

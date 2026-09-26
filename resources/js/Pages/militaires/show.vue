@@ -53,6 +53,15 @@
                                         <small class="text-gray-500">{{ militaire.age }} ans</small>
                                     </div>
 
+                                    <!-- Lieu de naissance -->
+                                    <div class="border rounded-lg p-4 hover:border-sky-300 transition-all">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <i class="pi pi-map text-sky-500"></i>
+                                            <span class="font-medium text-gray-700">Lieu de naissance</span>
+                                        </div>
+                                        <div class="text-gray-800">{{ militaire.lieu_naissance || '-' }}</div>
+                                    </div>
+
                                     <!-- Grade actuel -->
                                     <div class="border rounded-lg p-4 hover:border-sky-300 transition-all">
                                         <div class="flex items-center gap-2 mb-2">
@@ -186,24 +195,24 @@
                                         <div class="text-gray-800">{{ militaire.fonction_actuelle || '-' }}</div>
                                     </div>
 
-                                    <!-- Problème judiciaire -->
+                                    <!-- Antécédent judiciaire -->
                                     <div class="border rounded-lg p-4 hover:border-sky-300 transition-all">
                                         <div class="flex items-center gap-2 mb-2">
                                             <i class="pi pi-gavel text-amber-500"></i>
-                                            <span class="font-medium text-gray-700">Problème judiciaire</span>
+                                            <span class="font-medium text-gray-700">Antécédent judiciaire</span>
                                         </div>
-                                        <Tag :value="militaire.a_fait_justice ? 'Oui' : 'Non'"
-                                            :style="militaire.a_fait_justice ? { background: '#fecaca', color: '#991b1b' } : { background: '#7dd3fc', color: '#0369a1' }" />
+                                        <Tag :value="militaire.antecedent_judiciaire ? 'Oui' : 'Non'"
+                                            :style="militaire.antecedent_judiciaire ? { background: '#fecaca', color: '#991b1b' } : { background: '#7dd3fc', color: '#0369a1' }" />
                                     </div>
 
-                                    <!-- Problème disciplinaire -->
+                                    <!-- Antécédent disciplinaire -->
                                     <div class="border rounded-lg p-4 hover:border-sky-300 transition-all">
                                         <div class="flex items-center gap-2 mb-2">
                                             <i class="pi pi-exclamation-triangle text-amber-500"></i>
-                                            <span class="font-medium text-gray-700">Problème disciplinaire</span>
+                                            <span class="font-medium text-gray-700">Antécédent disciplinaire</span>
                                         </div>
-                                        <Tag :value="militaire.a_fait_discipline ? 'Oui' : 'Non'"
-                                            :style="militaire.a_fait_discipline ? { background: '#fecaca', color: '#991b1b' } : { background: '#7dd3fc', color: '#0369a1' }" />
+                                        <Tag :value="militaire.antecedent_disciplinaire ? 'Oui' : 'Non'"
+                                            :style="militaire.antecedent_disciplinaire ? { background: '#fecaca', color: '#991b1b' } : { background: '#7dd3fc', color: '#0369a1' }" />
                                     </div>
 
                                     <!-- Personne à contacter -->

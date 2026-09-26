@@ -138,12 +138,18 @@
                                 </template>
                             </Column>
 
-                            <Column header="Actions" style="width: 100px">
+                            <Column header="Actions" style="width: 120px">
                                 <template #body="slotProps">
-                                    <Button icon="pi pi-eye" 
-                                            class="p-button-rounded p-button-text p-button-sm text-sky-500 hover:text-sky-600"
-                                            v-tooltip.top="'Voir les détails'"
-                                            @click="viewGrade(slotProps.data.id)" />
+                                    <div class="flex gap-2">
+                                        <Button icon="pi pi-eye" 
+                                                class="p-button-rounded p-button-text p-button-sm text-sky-500 hover:text-sky-600"
+                                                v-tooltip.top="'Voir les détails'"
+                                                @click="viewGrade(slotProps.data.id)" />
+                                        <Button icon="pi pi-pencil" 
+                                                class="p-button-rounded p-button-text p-button-sm text-amber-500 hover:text-amber-600"
+                                                v-tooltip.top="'Modifier le grade'"
+                                                @click="editGrade(slotProps.data)" />
+                                    </div>
                                 </template>
                             </Column>
 
@@ -229,6 +235,72 @@
             </template>
         </Dialog>
 
+        <!-- Dialogue de modification -->
+        <Dialog v-model:visible="showEditDialog" 
+                header="Modifier le grade" 
+                :modal="true"
+                :style="{ width: '550px' }"
+                class="p-fluid">
+            <div class="space-y-4">
+                <div class="field">
+                    <label for="edit_code_grade" class="block text-sm font-medium text-gray-700 mb-1">
+                        Code grade * <span class="text-xs text-gray-500">(unique, max 20)</span>
+                    </label>
+                    <InputText id="edit_code_grade" v-model="editForm.code_grade" 
+                               :class="{ 'p-invalid': editForm.errors.code_grade }"
+                               class="w-full" />
+                    <small v-if="editForm.errors.code_grade" class="text-red-600">{{ editForm.errors.code_grade }}</small>
+                </div>
+
+                <div class="field">
+                    <label for="edit_nom_grade" class="block text-sm font-medium text-gray-700 mb-1">Nom du grade *</label>
+                    <InputText id="edit_nom_grade" v-model="editForm.nom_grade" 
+                               :class="{ 'p-invalid': editForm.errors.nom_grade }"
+                               class="w-full" />
+                    <small v-if="editForm.errors.nom_grade" class="text-red-600">{{ editForm.errors.nom_grade }}</small>
+                </div>
+
+                <div class="field">
+                    <label for="edit_type_grade" class="block text-sm font-medium text-gray-700 mb-1">Type *</label>
+                    <Select id="edit_type_grade" v-model="editForm.type_grade" 
+                            :options="typesGrades" 
+                            optionLabel="label" 
+                            optionValue="value"
+                            placeholder="Choisir un type"
+                            :class="{ 'p-invalid': editForm.errors.type_grade }"
+                            class="w-full" />
+                    <small v-if="editForm.errors.type_grade" class="text-red-600">{{ editForm.errors.type_grade }}</small>
+                </div>
+
+                <div class="field">
+                    <label for="edit_ordre" class="block text-sm font-medium text-gray-700 mb-1">
+                        Ordre * <span class="text-xs text-gray-500">(entier unique, plus petit = plus haut grade)</span>
+                    </label>
+                    <InputNumber id="edit_ordre" v-model="editForm.ordre" 
+                                 :min="0" :step="1"
+                                 :class="{ 'p-invalid': editForm.errors.ordre }"
+                                 class="w-full" />
+                    <small v-if="editForm.errors.ordre" class="text-red-600">{{ editForm.errors.ordre }}</small>
+                </div>
+
+                <div class="field">
+                    <label for="edit_description" class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <Textarea id="edit_description" v-model="editForm.description" 
+                              rows="3" 
+                              class="w-full" />
+                </div>
+            </div>
+
+            <template #footer>
+                <Button label="Annuler" icon="pi pi-times" 
+                        class="p-button-text p-button-secondary"
+                        @click="closeEditDialog" />
+                <Button label="Mettre à jour" icon="pi pi-check" 
+                        :loading="editForm.processing"
+                        @click="submitEdit" />
+            </template>
+        </Dialog>
+
         <Toast position="top-right" />
     </AuthenticatedLayout>
 </template>
@@ -274,6 +346,16 @@ const props = defineProps({
 const toast = useToast();
 const loading = ref(false);
 const showCreateDialog = ref(false);
+const showEditDialog = ref(false);
+const gradeIdToEdit = ref(null);
+
+const editForm = useForm({
+    code_grade: '',
+    nom_grade: '',
+    type_grade: null,
+    ordre: null,
+    description: ''
+});
 
 const form = useForm({
     code_grade: '',
@@ -383,6 +465,46 @@ const submitCreate = () => {
                 severity: 'success',
                 summary: 'Succès',
                 detail: 'Grade créé avec succès',
+                life: 3000
+            });
+        },
+        onError: () => {
+            toast.add({
+                severity: 'error',
+                summary: 'Erreur de validation',
+                detail: 'Veuillez corriger les champs en rouge',
+                life: 5000
+            });
+        }
+    });
+};
+
+const editGrade = (grade) => {
+    gradeIdToEdit.value = grade.id;
+    editForm.code_grade = grade.code_grade;
+    editForm.nom_grade = grade.nom_grade;
+    editForm.type_grade = grade.type_grade;
+    editForm.ordre = grade.ordre;
+    editForm.description = grade.description || '';
+    editForm.clearErrors();
+    showEditDialog.value = true;
+};
+
+const closeEditDialog = () => {
+    showEditDialog.value = false;
+    editForm.reset();
+    gradeIdToEdit.value = null;
+};
+
+const submitEdit = () => {
+    editForm.put(route('grades.update', gradeIdToEdit.value), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showEditDialog.value = false;
+            toast.add({
+                severity: 'success',
+                summary: 'Succès',
+                detail: 'Grade mis à jour avec succès',
                 life: 3000
             });
         },
@@ -508,5 +630,13 @@ const submitCreate = () => {
 
 .mb-1 {
     margin-bottom: 0.25rem;
+}
+
+.text-amber-500 {
+    color: #f59e0b;
+}
+
+.hover\:text-amber-600:hover {
+    color: #d97706;
 }
 </style>

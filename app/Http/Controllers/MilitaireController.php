@@ -63,7 +63,7 @@ class MilitaireController extends Controller
                             ->whereIn('militaire_id', (clone $statsQuery)->select('militaires.id'))->count(),
         ];
 
-        $query->orderByRaw('COALESCE(grades.ordre, 999) DESC')
+        $query->orderByRaw('COALESCE(grades.ordre, -1) DESC')
               ->orderBy('militaires.nom')
               ->orderBy('militaires.prenom');
 
@@ -135,8 +135,9 @@ class MilitaireController extends Controller
             'matricule' => 'required|string|unique:militaires',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
-            'date_naissance' => 'required|date',
-            'date_entree_service' => 'required|date|before_or_equal:today',
+            'date_naissance' => 'nullable|date',
+            'lieu_naissance' => 'nullable|string|max:255',
+            'date_entree_service' => 'nullable|date|before_or_equal:today',
             'grade_actuel' => 'required|string',
             'date_derniere_promotion' => 'nullable|date|before_or_equal:today',
             'specialite' => 'nullable|string|max:200',
@@ -150,8 +151,8 @@ class MilitaireController extends Controller
             'telephone_personne_contacter' => 'nullable|string|max:20',
             'statut' => 'required|string',
             'a_permis_conduire' => 'nullable',
-            'a_fait_justice' => 'nullable',
-            'a_fait_discipline' => 'nullable',
+            'antecedent_judiciaire' => 'nullable',
+            'antecedent_disciplinaire' => 'nullable',
         ]);
 
         $data = $this->extractData($request);
@@ -220,6 +221,7 @@ class MilitaireController extends Controller
             'nom' => $militaire->nom,
             'prenom' => $militaire->prenom,
             'date_naissance' => $militaire->date_naissance?->format('d/m/Y'),
+            'lieu_naissance' => $militaire->lieu_naissance,
             'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
             'date_retraite' => $dateRetraite?->format('d/m/Y'),
             'grade_actuel' => $militaire->grade_actuel,
@@ -235,8 +237,8 @@ class MilitaireController extends Controller
             'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
             'statut' => $militaire->statut,
             'a_permis_conduire' => $militaire->a_permis_conduire,
-            'a_fait_justice' => $militaire->a_fait_justice,
-            'a_fait_discipline' => $militaire->a_fait_discipline,
+            'antecedent_judiciaire' => $militaire->antecedent_judiciaire,
+            'antecedent_disciplinaire' => $militaire->antecedent_disciplinaire,
             'age' => $militaire->age,
             'anciennete' => $militaire->anciennete,
             'anciennete_grade' => $militaire->ancienneteGrade,
@@ -296,6 +298,7 @@ class MilitaireController extends Controller
                 'nom' => $militaire->nom,
                 'prenom' => $militaire->prenom,
                 'date_naissance' => $militaire->date_naissance?->format('Y-m-d'),
+                'lieu_naissance' => $militaire->lieu_naissance,
                 'date_entree_service' => $militaire->date_entree_service?->format('Y-m-d'),
                 'grade_actuel' => $militaire->grade_actuel,
                 'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('Y-m-d'),
@@ -310,8 +313,8 @@ class MilitaireController extends Controller
                 'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
                 'statut' => $militaire->statut,
                 'a_permis_conduire' => $militaire->a_permis_conduire,
-                'a_fait_justice' => $militaire->a_fait_justice,
-                'a_fait_discipline' => $militaire->a_fait_discipline,
+                'antecedent_judiciaire' => $militaire->antecedent_judiciaire,
+                'antecedent_disciplinaire' => $militaire->antecedent_disciplinaire,
             ],
             'grades' => $grades,
             'certificats' => $certificats,
@@ -325,8 +328,9 @@ class MilitaireController extends Controller
             'matricule' => 'required|string|unique:militaires,matricule,' . $militaire->id,
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
-            'date_naissance' => 'required|date',
-            'date_entree_service' => 'required|date',
+            'date_naissance' => 'nullable|date',
+            'lieu_naissance' => 'nullable|string|max:255',
+            'date_entree_service' => 'nullable|date',
             'grade_actuel' => 'required|string',
             'date_derniere_promotion' => 'nullable|date',
             'specialite' => 'nullable|string|max:200',
@@ -340,8 +344,8 @@ class MilitaireController extends Controller
             'telephone_personne_contacter' => 'nullable|string|max:20',
             'statut' => 'required|string',
             'a_permis_conduire' => 'nullable',
-            'a_fait_justice' => 'nullable',
-            'a_fait_discipline' => 'nullable',
+            'antecedent_judiciaire' => 'nullable',
+            'antecedent_disciplinaire' => 'nullable',
         ]);
 
         $data = $this->extractData($request, $militaire);
@@ -396,11 +400,13 @@ class MilitaireController extends Controller
     public function import(Request $request)
     {
         $request->validate([
-            'fichier' => 'required|mimes:xlsx,xls,csv|max:2048'
+            'fichier' => 'required|mimes:xlsx,xls,csv|max:2048',
+            'duplicate_action' => 'nullable|in:ignore,update'
         ]);
 
         try {
-            $import = new MilitairesImport();
+            $duplicateAction = $request->input('duplicate_action', 'ignore');
+            $import = new MilitairesImport($duplicateAction);
             Excel::import($import, $request->file('fichier'));
 
             Artisan::call('alertes:check');
@@ -460,7 +466,7 @@ class MilitaireController extends Controller
     private function extractData(Request $request, ?Militaire $militaire = null): array
     {
         $fields = [
-            'matricule', 'nom', 'prenom', 'date_naissance', 'date_entree_service',
+            'matricule', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'date_entree_service',
             'grade_actuel', 'date_derniere_promotion', 'specialite', 'statut',
             'position_actuelle', 'fonction_passee', 'fonction_actuelle',
             'telephone', 'sexe', 'groupe_sanguin', 'personne_a_contacter',
@@ -480,7 +486,7 @@ class MilitaireController extends Controller
             'a_fait_bmp1', 'a_fait_bmp2', 'a_fait_bs', 'a_fait_ct2',
             'a_fait_apli', 'a_fait_cfcu', 'a_fait_cem',
             'a_fait_certificat_etat_major', 'a_fait_ecole_guerre',
-            'a_permis_conduire', 'a_fait_justice', 'a_fait_discipline'
+            'a_permis_conduire', 'antecedent_judiciaire', 'antecedent_disciplinaire'
         ];
 
         foreach ($booleanFields as $field) {
@@ -649,7 +655,8 @@ class MilitaireController extends Controller
 
         $gradesEligibles = [
             'Soldat 2', 'Soldat 1', 'Caporal', 'Caporal-chef',
-            'Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major'
+            'Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major',
+            'Sapeur 1ère classe'
         ];
 
         if (!in_array($militaire->grade_actuel, $gradesEligibles)) {
@@ -733,7 +740,7 @@ class MilitaireController extends Controller
         $grade = $militaire->grade_actuel;
         $age = $militaire->age;
         $ancienneteGrade = $militaire->ancienneteGrade;
-        $conditionsBase = !$militaire->a_fait_justice && !$militaire->a_fait_discipline;
+        $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
         $certificatsObtenus = $militaire->certificats->pluck('niveau_certificat')->toArray();
         $dateProposition = $this->getDateProposition();
 

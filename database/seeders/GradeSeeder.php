@@ -236,6 +236,36 @@ class GradeSeeder extends Seeder
                 'created_at' => $dateDefault,
                 'updated_at' => $dateDefault
             ],
+            [
+                'id' => 24,
+                'nom_grade' => 'Aspirant',
+                'code_grade' => 'ASP',
+                'type_grade' => 'officier subalterne',
+                'ordre' => 11,
+                'retraite_obligatoire' => 60,
+                'created_at' => $dateDefault,
+                'updated_at' => $dateDefault
+            ],
+            [
+                'id' => 26,
+                'nom_grade' => 'Sapeur 1ère classe',
+                'code_grade' => 'SAP1',
+                'type_grade' => 'militaire du rang',
+                'ordre' => 2,
+                'retraite_obligatoire' => 50,
+                'created_at' => $dateDefault,
+                'updated_at' => $dateDefault
+            ],
+            [
+                'id' => 27,
+                'nom_grade' => 'Élève Officier d\'Active',
+                'code_grade' => 'EOA2',
+                'type_grade' => 'officier subalterne',
+                'ordre' => 11,
+                'retraite_obligatoire' => 60,
+                'created_at' => $dateDefault,
+                'updated_at' => $dateDefault
+            ],
         ];
 
         foreach ($grades as $grade) {

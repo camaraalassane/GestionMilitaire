@@ -54,6 +54,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
     protected array $duplicates = [];
     protected array $errorDetails = [];
     protected ?Collection $certificatsCache = null;
+    protected ?Collection $gradesCache = null;
 
     public function __construct(string $duplicateAction = 'ignore')
     {
@@ -71,6 +72,28 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             $this->certificatsCache = Certificat::all()->keyBy('nom');
         }
         return $this->certificatsCache;
+    }
+
+    protected function getGradesCache(): Collection
+    {
+        if ($this->gradesCache === null) {
+            // Mapping: nom_grade_minuscule => nom_grade_exact
+            $this->gradesCache = \App\Models\Grade::pluck('nom_grade')->mapWithKeys(function ($nom) {
+                return [mb_strtolower(trim($nom)) => trim($nom)];
+            });
+        }
+        return $this->gradesCache;
+    }
+
+    protected function parseGrade(?string $value): string
+    {
+        $value = trim((string)$value);
+        if (empty($value)) return '';
+
+        $grades = $this->getGradesCache();
+        $lowerValue = mb_strtolower($value);
+
+        return $grades->get($lowerValue, $value);
     }
 
     public function collection(Collection $rows)
@@ -181,6 +204,11 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
 
         $value = trim((string) $value);
 
+        // Extraire uniquement la partie date si elle est suivie de texte (ex: "03/04/1967 à Bamako")
+        if (preg_match('#^(\d{1,2}[/-]\d{1,2}[/-]\d{4})#', $value, $matches)) {
+            $value = $matches[1];
+        }
+
         try {
             if (preg_match('#^\d{1,2}/\d{1,2}/\d{4}$#', $value)) {
                 return Carbon::createFromFormat('d/m/Y', $value)->startOfDay();
@@ -263,8 +291,9 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         $militaire->nom = trim((string)($row['nom'] ?? ''));
         $militaire->prenom = trim((string)($row['prenom'] ?? ''));
         $militaire->date_naissance = $this->parseDate($row['date_naissance'] ?? null);
+        $militaire->lieu_naissance = !empty($row['lieu_naissance']) ? trim((string)$row['lieu_naissance']) : null;
         $militaire->date_entree_service = $this->parseDate($row['date_entree_service'] ?? null);
-        $militaire->grade_actuel = trim((string)($row['grade_actuel'] ?? ''));
+        $militaire->grade_actuel = $this->parseGrade($row['grade_actuel'] ?? null);
         $militaire->date_derniere_promotion = $this->parseDate($row['date_derniere_promotion'] ?? null);
         $militaire->specialite = !empty($row['specialite']) ? trim((string)$row['specialite']) : null;
         $militaire->statut = $this->parseStatut($row['statut'] ?? null);
@@ -277,8 +306,8 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         $militaire->fonction_passee = !empty($row['fonction_passee']) ? trim((string)$row['fonction_passee']) : null;
         $militaire->fonction_actuelle = !empty($row['fonction_actuelle']) ? trim((string)$row['fonction_actuelle']) : null;
         $militaire->a_permis_conduire = $this->parseBool($row['a_permis_conduire'] ?? false);
-        $militaire->a_fait_justice = $this->parseBool($row['a_fait_justice'] ?? false);
-        $militaire->a_fait_discipline = $this->parseBool($row['a_fait_discipline'] ?? false);
+        $militaire->antecedent_judiciaire = $this->parseBool($row['antecedent_judiciaire'] ?? false);
+        $militaire->antecedent_disciplinaire = $this->parseBool($row['antecedent_disciplinaire'] ?? false);
         $militaire->save();
 
         return $militaire;
@@ -291,11 +320,12 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
 
         $dateNaissance = $this->parseDate($row['date_naissance'] ?? null);
         if ($dateNaissance) $militaire->date_naissance = $dateNaissance;
+        if (!empty($row['lieu_naissance'])) $militaire->lieu_naissance = trim((string)$row['lieu_naissance']);
 
         $dateEntree = $this->parseDate($row['date_entree_service'] ?? null);
         if ($dateEntree) $militaire->date_entree_service = $dateEntree;
 
-        if (!empty($row['grade_actuel'])) $militaire->grade_actuel = trim((string)$row['grade_actuel']);
+        if (!empty($row['grade_actuel'])) $militaire->grade_actuel = $this->parseGrade($row['grade_actuel']);
 
         $datePromo = $this->parseDate($row['date_derniere_promotion'] ?? null);
         if ($datePromo) $militaire->date_derniere_promotion = $datePromo;
@@ -312,8 +342,8 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         if (!empty($row['fonction_actuelle'])) $militaire->fonction_actuelle = trim((string)$row['fonction_actuelle']);
 
         if (isset($row['a_permis_conduire'])) $militaire->a_permis_conduire = $this->parseBool($row['a_permis_conduire']);
-        if (isset($row['a_fait_justice'])) $militaire->a_fait_justice = $this->parseBool($row['a_fait_justice']);
-        if (isset($row['a_fait_discipline'])) $militaire->a_fait_discipline = $this->parseBool($row['a_fait_discipline']);
+        if (isset($row['antecedent_judiciaire'])) $militaire->antecedent_judiciaire = $this->parseBool($row['antecedent_judiciaire']);
+        if (isset($row['antecedent_disciplinaire'])) $militaire->antecedent_disciplinaire = $this->parseBool($row['antecedent_disciplinaire']);
 
         if ($militaire->isDirty()) {
             $militaire->save();
@@ -361,6 +391,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             'nom' => 'nullable',
             'prenom' => 'nullable',
             'date_naissance' => 'nullable',
+            'lieu_naissance' => 'nullable',
             'date_entree_service' => 'nullable',
             'grade_actuel' => 'nullable',
             'date_derniere_promotion' => 'nullable',
@@ -375,8 +406,8 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             'fonction_passee' => 'nullable',
             'fonction_actuelle' => 'nullable',
             'a_permis_conduire' => 'nullable',
-            'a_fait_justice' => 'nullable',
-            'a_fait_discipline' => 'nullable',
+            'antecedent_judiciaire' => 'nullable',
+            'antecedent_disciplinaire' => 'nullable',
             // Certificats sous-officiers
             'a_fait_cat1' => 'nullable',
             'date_obtention_cat1' => 'nullable',
@@ -448,6 +479,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             'nom',
             'prenom',
             'date_naissance',
+            'lieu_naissance',
             'sexe',
             'telephone',
             'groupe_sanguin',
@@ -465,8 +497,8 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             'fonction_actuelle',
             // Permis et justice
             'a_permis_conduire',
-            'a_fait_justice',
-            'a_fait_discipline',
+            'antecedent_judiciaire',
+            'antecedent_disciplinaire',
             // Certificats sous-officiers
             'a_fait_cat1',
             'date_obtention_cat1',
@@ -513,6 +545,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             'DUPONT',
             'Jean',
             '15/03/1990',
+            'Bamako',
             'Masculin',
             '77000000',
             'A+',

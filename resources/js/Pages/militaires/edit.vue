@@ -81,7 +81,7 @@
                                     </div>
 
                                     <!-- Dates -->
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                                         <div class="field">
                                             <label for="date_naissance"
                                                 class="block text-sm font-medium text-gray-700 mb-2">
@@ -92,6 +92,16 @@
                                                 :class="{ 'p-invalid': errors.date_naissance }" />
                                             <small v-if="errors.date_naissance" class="text-red-500">{{
                                                 errors.date_naissance }}</small>
+                                        </div>
+
+                                        <div class="field">
+                                            <label for="lieu_naissance"
+                                                class="block text-sm font-medium text-gray-700 mb-2">
+                                                Lieu de naissance
+                                            </label>
+                                            <InputText id="lieu_naissance" v-model="form.lieu_naissance" class="w-full"
+                                                :class="{ 'p-invalid': errors.lieu_naissance }" />
+                                            <small v-if="errors.lieu_naissance" class="text-red-500">{{ errors.lieu_naissance }}</small>
                                         </div>
 
                                         <div class="field">
@@ -237,19 +247,19 @@
                                         </div>
 
                                         <div class="flex items-center gap-2 p-2 border rounded-lg bg-gray-50">
-                                            <Checkbox id="a_fait_justice" v-model="form.a_fait_justice"
+                                            <Checkbox id="antecedent_judiciaire" v-model="form.antecedent_judiciaire"
                                                 :binary="true" />
-                                            <label for="a_fait_justice" class="text-sm font-medium text-gray-700">
-                                                <i class="pi pi-gavel text-amber-500 mr-1"></i> A fait justice
+                                            <label for="antecedent_judiciaire" class="text-sm font-medium text-gray-700">
+                                                <i class="pi pi-gavel text-amber-500 mr-1"></i> Antécédent judiciaire
                                             </label>
                                         </div>
 
                                         <div class="flex items-center gap-2 p-2 border rounded-lg bg-gray-50">
-                                            <Checkbox id="a_fait_discipline" v-model="form.a_fait_discipline"
+                                            <Checkbox id="antecedent_disciplinaire" v-model="form.antecedent_disciplinaire"
                                                 :binary="true" />
-                                            <label for="a_fait_discipline" class="text-sm font-medium text-gray-700">
-                                                <i class="pi pi-exclamation-triangle text-red-500 mr-1"></i> A fait
-                                                discipline
+                                            <label for="antecedent_disciplinaire" class="text-sm font-medium text-gray-700">
+                                                <i class="pi pi-exclamation-triangle text-red-500 mr-1"></i> Antécédent
+                                                disciplinaire
                                             </label>
                                         </div>
                                     </div>
@@ -460,6 +470,7 @@ const form = reactive({
     nom: props.militaire.nom || '',
     prenom: props.militaire.prenom || '',
     date_naissance: props.militaire.date_naissance ? new Date(props.militaire.date_naissance) : null,
+    lieu_naissance: props.militaire.lieu_naissance || '',
     date_entree_service: props.militaire.date_entree_service ? new Date(props.militaire.date_entree_service) : null,
     date_derniere_promotion: props.militaire.date_derniere_promotion ? new Date(props.militaire.date_derniere_promotion) : null,
     specialite: props.militaire.specialite || '',
@@ -473,8 +484,8 @@ const form = reactive({
     personne_a_contacter: props.militaire.personne_a_contacter || '',
     telephone_personne_contacter: props.militaire.telephone_personne_contacter || '',
     a_permis_conduire: props.militaire.a_permis_conduire || false,
-    a_fait_justice: props.militaire.a_fait_justice || false,
-    a_fait_discipline: props.militaire.a_fait_discipline || false,
+    antecedent_judiciaire: props.militaire.antecedent_judiciaire || false,
+    antecedent_disciplinaire: props.militaire.antecedent_disciplinaire || false,
     certificats: {}
 });
 
@@ -638,7 +649,7 @@ const submitForm = () => {
     const formData = new FormData();
 
     const textFields = [
-        'matricule', 'nom', 'prenom', 'grade_actuel', 'specialite',
+        'matricule', 'nom', 'prenom', 'lieu_naissance', 'grade_actuel', 'specialite',
         'position_actuelle', 'fonction_passee', 'fonction_actuelle',
         'telephone', 'statut',
         'sexe', 'groupe_sanguin', 'personne_a_contacter', 'telephone_personne_contacter'
@@ -654,8 +665,8 @@ const submitForm = () => {
     });
 
     formData.append('a_permis_conduire', form.a_permis_conduire ? '1' : '0');
-    formData.append('a_fait_justice', form.a_fait_justice ? '1' : '0');
-    formData.append('a_fait_discipline', form.a_fait_discipline ? '1' : '0');
+    formData.append('antecedent_judiciaire', form.antecedent_judiciaire ? '1' : '0');
+    formData.append('antecedent_disciplinaire', form.antecedent_disciplinaire ? '1' : '0');
 
     Object.keys(form.certificats).forEach(certifId => {
         const certData = form.certificats[certifId];

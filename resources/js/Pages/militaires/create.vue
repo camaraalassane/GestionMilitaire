@@ -192,7 +192,7 @@
                                         <!-- Téléphone contact -->
                                         <div class="field">
                                             <label for="telephone_personne_contacter" class="block text-sm font-medium text-gray-700 mb-1">
-                                                Téléphone du contact
+                                                Téléphone de la personne à contacter
                                             </label>
                                             <InputText id="telephone_personne_contacter" v-model="form.telephone_personne_contacter" class="w-full" placeholder="Ex: +223 66 XX XX XX" />
                                         </div>

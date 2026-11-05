@@ -58,6 +58,8 @@ class DashboardController extends Controller
         $statistiques = [
             'total_militaires' => Militaire::count(),
             'militaires_actifs' => Militaire::where('statut', 'actif')->count(),
+            'total_retraites' => Militaire::where('statut', 'retraité')->count(),
+            'total_decedes' => Militaire::where('statut', 'décédé')->count(),
             'alertes_non_vues' => Alerte::where('est_vue', false)->count(),
             'total_retraites_n' => $stats['total_retraites_n'] ?? 0,
             'total_retraites_n1' => $stats['total_retraites_n1'] ?? 0,

@@ -1,16 +1,16 @@
 services:
   app:
     build: .
-    container_name: djmilitaire-app
+    container_name: gestionmilitaire-app
     restart: unless-stopped
     volumes:
       - .:/var/www/html
     networks:
-      - djmilitaire-net
+      - gestionmilitaire-net
 
   web:
     image: nginx:alpine
-    container_name: djmilitaire-web
+    container_name: gestionmilitaire-web
     restart: unless-stopped
     ports:
       - "${APP_PORT:-8097}:8097"
@@ -20,8 +20,8 @@ services:
     depends_on:
       - app
     networks:
-      - djmilitaire-net
+      - gestionmilitaire-net
 
 networks:
-  djmilitaire-net:
+  gestionmilitaire-net:
     driver: bridge

@@ -1,5 +1,5 @@
 <template>
-    <Link :href="href" :class="classes" prefetch="hover" cache-for="30s">
+    <Link :href="href" :class="classes">
         <slot />
     </Link>
 </template>

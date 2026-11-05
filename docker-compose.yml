@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    container_name: djmilitaire-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:80"
+    volumes:
+      - .:/var/www/html

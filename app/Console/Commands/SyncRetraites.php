@@ -10,48 +10,68 @@ use Illuminate\Support\Facades\Cache;
 
 class SyncRetraites extends Command
 {
-    protected $signature = 'militaires:sync-retraites {--annee-courante : Basculer aussi ceux qui atteignent la limite au cours de l\'annee en cours}';
-    protected $description = 'Bascule automatiquement tous les militaires actifs ayant atteint ou depasse l\'age limite de retraite vers le statut retraite';
+    protected $signature = 'militaires:sync-retraites';
+    protected $description = 'Synchronise les statuts retraite : bascule les départs passés (2025, 2024, ...) en statut retraité, et rétablit les partants de 2026 en statut actif jusqu\'au 31/12';
 
     public function handle(): int
     {
-        $inclureAnneeCourante = $this->option('annee-courante');
-        $this->info("Analyse des militaires actifs..." . ($inclureAnneeCourante ? " (incluant l'annee en cours)" : ""));
+        $this->info("=== Synchronisation des statuts de retraite ===");
+        
+        $anneeCourante = (int) Carbon::now()->year; // 2026
+        $militaires = Militaire::all();
 
-        $militaires = Militaire::where('statut', 'actif')->get();
-        $total = $militaires->count();
-        $bascules = 0;
-        $anneeCourante = Carbon::now()->year;
+        $basculesEnRetraite = 0;
+        $retablisEnActif = 0;
+        $dejaRetraites = 0;
+        $actifs2026 = 0;
 
         foreach ($militaires as $militaire) {
-            $doitBasculer = false;
-            
-            if ($militaire->estRetraiteDepassee()) {
-                $doitBasculer = true;
-            } elseif ($inclureAnneeCourante) {
-                $dateRetraite = $militaire->calculerDateRetraite();
-                if ($dateRetraite && $dateRetraite->year <= $anneeCourante) {
-                    $doitBasculer = true;
+            if (!$militaire->date_naissance || !$militaire->grade_actuel) {
+                continue;
+            }
+
+            $ageRetraite = Grade::getRetraiteForGrade($militaire->grade_actuel);
+            if (!$ageRetraite) {
+                continue;
+            }
+
+            $anneeRetraite = (int) (Carbon::parse($militaire->date_naissance)->year + $ageRetraite);
+
+            // 1. Départs passés (2025, 2024, 2023...) : doivent avoir le statut 'retraité'
+            if ($anneeRetraite < $anneeCourante) {
+                if ($militaire->statut === 'actif') {
+                    $militaire->statut = 'retraité';
+                    $militaire->save();
+                    $basculesEnRetraite++;
+                    $this->line(" -> [PASSÉ -> RETRAITÉ] {$militaire->matricule} {$militaire->nom} {$militaire->prenom} ({$militaire->grade_actuel}, retraite échue en {$anneeRetraite})");
+                } else {
+                    $dejaRetraites++;
                 }
             }
+            // 2. Départs de cette année (2026) ou futurs : NE DOIVENT PAS avoir le statut 'retraité' avant le 31/12
+            else {
+                if ($militaire->statut === 'retraité') {
+                    $militaire->statut = 'actif';
+                    $militaire->save();
+                    $retablisEnActif++;
+                    $this->line(" -> [ANNÉE {$anneeRetraite} -> RÉTABLI ACTIF] {$militaire->matricule} {$militaire->nom} {$militaire->prenom} ({$militaire->grade_actuel}, retraite au 31/12/{$anneeRetraite})");
+                }
 
-            if ($doitBasculer) {
-                $militaire->statut = 'retraité';
-                $militaire->save();
-                $bascules++;
-                $this->line(" -> [RETRAITE] {$militaire->matricule} {$militaire->nom} {$militaire->prenom} ({$militaire->grade_actuel}, {$militaire->age} ans)");
+                if ($anneeRetraite === $anneeCourante) {
+                    $actifs2026++;
+                }
             }
         }
 
-        Cache::forget('eligibilites:all_computed_data');
-        Cache::forget('dashboard:statistiques');
+        // Vider tous les caches pour actualiser instantanément le Dashboard et la liste Militaires
+        Cache::flush();
 
         $this->newLine();
-        if ($bascules > 0) {
-            $this->info("Succes : {$bascules} militaire(s) sur {$total} actif(s) ont ete bascules en statut 'retraite'.");
-        } else {
-            $this->info("Aucun militaire actif n'a depasse l'age limite de retraite parmi les {$total} actifs.");
-        }
+        $this->info("Bilan de la synchronisation :");
+        $this->info("- Militaires de 2026 réintégrés en statut 'actif' : {$retablisEnActif}");
+        $this->info("- Anciens militaires (<= 2025) basculés en statut 'retraité' : {$basculesEnRetraite}");
+        $this->info("- Total retraités archivés (<= 2025) : " . ($dejaRetraites + $basculesEnRetraite));
+        $this->info("- Total prévisions Retraites N ({$anneeCourante}) : {$actifs2026}");
 
         return Command::SUCCESS;
     }

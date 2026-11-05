@@ -249,8 +249,10 @@ class Militaire extends Model
 
     /**
      * Vérifie si le militaire a dépassé sa limite d'âge de départ à la retraite.
-     * Pour les militaires en activité, la radiation des contrôles pour limite d'âge
-     * intervient officiellement au terme de l'année civile où l'âge limite est atteint (31 décembre).
+     * Pour les militaires en activité, la retraite n'intervient qu'au 31 décembre de l'année d'atteinte de la limite.
+     * Par conséquent, seules les personnes dont l'année de retraite est strictement antérieure
+     * à l'année courante (2025, 2024, 2023...) sont considérées comme dépassées.
+     * Les personnes devant partir cette année restent actives jusqu'au 31/12 !
      */
     public function estRetraiteDepassee(): bool
     {
@@ -262,17 +264,8 @@ class Militaire extends Model
         $anneeRetraite = Carbon::parse($this->date_naissance)->year + $ageRetraite;
         $anneeCourante = Carbon::now()->year;
 
-        // Si l'année limite de retraite est antérieure à l'année courante, elle est dépassée
-        if ($anneeRetraite < $anneeCourante) {
-            return true;
-        }
-
-        // Si l'année limite est l'année courante, elle est dépassée après le 31 décembre de cette année
-        if ($anneeRetraite === $anneeCourante) {
-            return Carbon::now()->gt(Carbon::create($anneeCourante, 12, 31, 23, 59, 59));
-        }
-
-        return false;
+        // Strictement avant l'année courante (ex: <= 2025)
+        return $anneeRetraite < $anneeCourante;
     }
 
     /**

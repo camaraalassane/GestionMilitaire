@@ -87,7 +87,7 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
         // Si vous avez un champ "formation" dans le militaire, ajoutez-le, sinon laissez vide
         $formations = $militaire->formations ?? ''; // à adapter selon votre modèle
 
-        return [
+        $row = [
             $militaire->matricule,
             $militaire->nom,
             $militaire->prenom,
@@ -104,6 +104,23 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
             $certificats,
             $formations,
         ];
+
+        return array_map([$this, 'sanitizeFormula'], $row);
+    }
+
+    /**
+     * Neutralise les injections de formules CSV/Excel (CWE-1236)
+     */
+    private function sanitizeFormula($value): mixed
+    {
+        if (is_string($value) && $value !== '') {
+            $firstChar = $value[0];
+            if (in_array($firstChar, ['=', '+', '-', '@', "\t", "\r"])) {
+                return "'" . $value;
+            }
+        }
+        return $value;
+    }
     }
 
     public function styles(Worksheet $sheet)

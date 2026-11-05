@@ -40,6 +40,7 @@ class RegisteredUserController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'role' => 0, // Sécurité : rôle non-privilégié par défaut
         ]);
 
         event(new Registered($user));

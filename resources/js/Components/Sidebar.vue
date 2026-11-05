@@ -1,36 +1,36 @@
 <template>
     <!-- Menu version desktop -->
     <aside :class="[
-        'bg-sky-600 text-white h-screen fixed left-0 top-0 z-40 transition-all duration-300',
+        'bg-gradient-to-b from-sky-800 via-sky-700 to-sky-800 text-white h-screen fixed left-0 top-0 z-40 transition-all duration-300 shadow-2xl border-r border-sky-600/40',
         isOpen && !isMobile ? 'w-64' : (isMobile ? 'w-64' : 'w-20'),
         isMobile && !isOpen ? '-translate-x-full' : 'translate-x-0'
     ]">
         <div class="flex flex-col h-full">
             <!-- Logo et titre -->
-            <div class="flex items-center justify-between p-4 border-b border-sky-500">
+            <div class="flex items-center justify-between p-4 border-b border-white/15">
                 <!-- Logo toujours visible -->
                 <div class="flex items-center overflow-hidden">
                     <img v-if="logoExists" :src="logoUrl" alt="DTTIA"
-                        class="h-10 w-auto transition-all duration-300 shrink-0" />
+                        class="h-10 w-auto rounded-full bg-white/10 p-0.5 transition-all duration-300 shrink-0 shadow-sm" />
                     <!-- Titre visible uniquement quand menu ouvert OU sur mobile -->
                     <h3 v-if="(isOpen || !isMobile) && !isMobile"
-                        class="text-white font-bold text-lg ml-2 whitespace-nowrap" translate="no">
-                        Suivi personnel
+                        class="text-white font-bold text-lg ml-2 whitespace-nowrap tracking-wide" translate="no">
+                        Suivi du personnel
                     </h3>
-                    <h3 v-if="isMobile" class="text-white font-bold text-lg ml-2 whitespace-nowrap" translate="no">
-                        Suivi personnel
+                    <h3 v-if="isMobile" class="text-white font-bold text-lg ml-2 whitespace-nowrap tracking-wide" translate="no">
+                        Suivi du personnel
                     </h3>
                 </div>
 
                 <!-- Bouton toggle (caché sur mobile) -->
                 <button v-if="!isMobile" @click="toggleSidebar"
-                    class="bg-sky-700 rounded-full p-1 text-white hover:bg-sky-800 transition-colors shrink-0 ml-2">
+                    class="bg-white/15 rounded-full p-1 text-white hover:bg-white/25 transition-colors shrink-0 ml-2">
                     <i :class="isOpen ? 'pi pi-chevron-left' : 'pi pi-chevron-right'" class="text-sm"></i>
                 </button>
 
                 <!-- Bouton fermeture mobile -->
                 <button v-if="isMobile" @click="closeMobileMenu"
-                    class="bg-sky-700 rounded-full p-1 text-white hover:bg-sky-800 transition-colors shrink-0 ml-2">
+                    class="bg-white/15 rounded-full p-1 text-white hover:bg-white/25 transition-colors shrink-0 ml-2">
                     <i class="pi pi-times text-sm"></i>
                 </button>
             </div>
@@ -71,9 +71,9 @@
             </nav>
 
             <!-- Déconnexion -->
-            <div class="border-t border-sky-500 p-4">
+            <div class="border-t border-white/15 p-4">
                 <button @click="logout"
-                    class="w-full flex items-center text-white hover:bg-sky-700 rounded-lg px-3 py-2 transition-colors relative group">
+                    class="w-full flex items-center text-white/90 hover:text-white hover:bg-white/10 rounded-lg px-3 py-2 transition-colors relative group">
                     <i class="pi pi-sign-out text-xl shrink-0"></i>
 
                     <!-- Texte : visible sur mobile ou quand menu ouvert -->

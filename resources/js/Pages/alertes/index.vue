@@ -1,126 +1,146 @@
 <template>
     <AuthenticatedLayout>
-        <div class="bg-gradient-to-r from-sky-500 to-sky-700 py-4 px-4 sm:px-6">
+        <template #header>
             <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-                <h2 class="font-semibold text-xl text-white">
+                <h2 class="font-bold text-lg md:text-xl text-white tracking-wide">
                     Liste des alertes
                 </h2>
-                <div class="flex flex-wrap gap-2">
+                <div class="flex items-center gap-2 shrink-0 flex-nowrap">
                     <Button v-if="statistiques.non_vues > 0" label="Tout marquer comme vu" icon="pi pi-check-circle"
-                        class="p-button-sm bg-white text-sky-600 hover:bg-sky-50 hover:text-sky-700"
+                        class="p-button-sm !bg-white/15 hover:!bg-white/25 !text-white !border-white/30 font-semibold shadow-xs"
                         @click="markAllAsRead" />
                     <Button label="Générer alertes contrats" icon="pi pi-refresh"
-                        class="p-button-sm bg-amber-600 hover:bg-amber-700 text-white"
+                        class="p-button-sm !bg-white/15 hover:!bg-white/25 !text-white !border-white/30 font-semibold shadow-xs"
                         @click="generateContractAlerts" />
+                    <Button label="Générer alertes mutations" icon="pi pi-arrows-alt"
+                        class="p-button-sm !bg-white/15 hover:!bg-white/25 !text-white !border-white/30 font-semibold shadow-xs"
+                        @click="generateMutationAlerts" />
                 </div>
             </div>
-        </div>
+        </template>
 
-        <div class="py-6 sm:py-12">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <!-- Cartes de navigation -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                    <div class="cursor-pointer transition-all hover:shadow-md rounded-lg overflow-hidden"
-                        :class="activeTab === 'promotion' ? 'ring-2 ring-sky-500 shadow-md' : ''"
-                        @click="setActiveTab('promotion')">
-                        <div class="bg-gradient-to-r from-sky-500 to-sky-600 p-3 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center shrink-0">
-                                    <i class="pi pi-star text-lg text-white"></i>
-                                </div>
-                                <div>
-                                    <h3 class="text-sm font-semibold text-white">Promotions</h3>
-                                    <p class="text-xs text-white/80">Alertes de promotion</p>
-                                </div>
-                            </div>
-                            <div class="text-2xl font-bold text-white">{{ statistiques.promotions || 0 }}</div>
+        <div class="py-6 sm:py-8">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+                <!-- 1. STATISTIQUES GLOBALES (CARTES HARMONISÉES) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-xl shadow-xs p-4 border-l-4 border-sky-600 flex items-center justify-between border border-slate-200/80">
+                        <div>
+                            <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Total Alertes</div>
+                            <div class="text-2xl font-extrabold text-sky-950 mt-1">{{ statistiques.total }}</div>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-sky-50 flex items-center justify-center">
+                            <i class="pi pi-bell text-sky-600 text-lg"></i>
                         </div>
                     </div>
 
-                    <div class="cursor-pointer transition-all hover:shadow-md rounded-lg overflow-hidden"
-                        :class="activeTab === 'formation' ? 'ring-2 ring-amber-500 shadow-md' : ''"
-                        @click="setActiveTab('formation')">
-                        <div class="bg-gradient-to-r from-amber-500 to-amber-600 p-3 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center shrink-0">
-                                    <i class="pi pi-book text-lg text-white"></i>
-                                </div>
-                                <div>
-                                    <h3 class="text-sm font-semibold text-white">Formations</h3>
-                                    <p class="text-xs text-white/80">Alertes de formation</p>
-                                </div>
-                            </div>
-                            <div class="text-2xl font-bold text-white">{{ statistiques.formations || 0 }}</div>
+                    <div class="bg-white rounded-xl shadow-xs p-4 border-l-4 border-amber-500 flex items-center justify-between border border-slate-200/80">
+                        <div>
+                            <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Non Vues</div>
+                            <div class="text-2xl font-extrabold text-amber-600 mt-1">{{ statistiques.non_vues }}</div>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center">
+                            <i class="pi pi-exclamation-triangle text-amber-600 text-lg"></i>
                         </div>
                     </div>
 
-                    <div class="cursor-pointer transition-all hover:shadow-md rounded-lg overflow-hidden"
-                        :class="activeTab === 'contrat' ? 'ring-2 ring-emerald-500 shadow-md' : ''"
-                        @click="setActiveTab('contrat')">
-                        <div
-                            class="bg-gradient-to-r from-emerald-500 to-emerald-600 p-3 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center shrink-0">
-                                    <i class="pi pi-file text-lg text-white"></i>
-                                </div>
-                                <div>
-                                    <h3 class="text-sm font-semibold text-white">Contrats</h3>
-                                    <p class="text-xs text-white/80">Renouvellements</p>
-                                </div>
-                            </div>
-                            <div class="text-2xl font-bold text-white">{{ statistiques.contrats || 0 }}</div>
+                    <div class="bg-white rounded-xl shadow-xs p-4 border-l-4 border-emerald-500 flex items-center justify-between border border-slate-200/80">
+                        <div>
+                            <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Vues</div>
+                            <div class="text-2xl font-extrabold text-emerald-600 mt-1">{{ statistiques.vues }}</div>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                            <i class="pi pi-check-circle text-emerald-600 text-lg"></i>
                         </div>
                     </div>
                 </div>
 
-                <!-- Statistiques globales -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                    <Card class="bg-gradient-to-r from-sky-500 to-sky-700 text-white">
-                        <template #content>
-                            <div class="text-center">
-                                <i class="pi pi-bell text-2xl mb-1"></i>
-                                <div class="text-xl font-bold">{{ statistiques.total }}</div>
-                                <div class="text-xs opacity-90">Total alertes</div>
-                            </div>
-                        </template>
-                    </Card>
+                <!-- 2. BARRE D'ONGLETS & RECHERCHE (RESPONSIVE & SANS DÉBORDEMENT) -->
+                <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 space-y-3">
+                    <!-- Ligne 1: Filtres par catégorie d'alerte -->
+                    <div class="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                        <button @click="setActiveTab('all')"
+                            :class="[
+                                'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0',
+                                activeTab === 'all'
+                                    ? 'bg-gradient-to-r from-sky-800 to-sky-700 text-white shadow-xs'
+                                    : 'bg-white text-slate-700 hover:bg-sky-50 hover:text-sky-900 border border-slate-200'
+                            ]">
+                            <span>Toutes</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'all' ? 'bg-white/20 text-white font-bold' : 'bg-slate-100 text-slate-700 font-medium'">
+                                {{ statistiques.total || 0 }}
+                            </span>
+                        </button>
 
-                    <Card class="bg-gradient-to-r from-orange-500 to-orange-700 text-white">
-                        <template #content>
-                            <div class="text-center">
-                                <i class="pi pi-exclamation-triangle text-2xl mb-1"></i>
-                                <div class="text-xl font-bold">{{ statistiques.non_vues }}</div>
-                                <div class="text-xs opacity-90">Non vues</div>
-                            </div>
-                        </template>
-                    </Card>
+                        <button @click="setActiveTab('promotion')"
+                            :class="[
+                                'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0',
+                                activeTab === 'promotion'
+                                    ? 'bg-gradient-to-r from-sky-800 to-sky-700 text-white shadow-xs'
+                                    : 'bg-white text-slate-700 hover:bg-sky-50 hover:text-sky-900 border border-slate-200'
+                            ]">
+                            <i class="pi pi-star text-xs"></i>
+                            <span>Promotions</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'promotion' ? 'bg-white/20 text-white font-bold' : 'bg-slate-100 text-slate-700 font-medium'">
+                                {{ statistiques.promotions || 0 }}
+                            </span>
+                        </button>
 
-                    <Card class="bg-gradient-to-r from-emerald-500 to-emerald-700 text-white">
-                        <template #content>
-                            <div class="text-center">
-                                <i class="pi pi-check-circle text-2xl mb-1"></i>
-                                <div class="text-xl font-bold">{{ statistiques.vues }}</div>
-                                <div class="text-xs opacity-90">Vues</div>
-                            </div>
-                        </template>
-                    </Card>
-                </div>
+                        <button @click="setActiveTab('formation')"
+                            :class="[
+                                'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0',
+                                activeTab === 'formation'
+                                    ? 'bg-gradient-to-r from-sky-800 to-sky-700 text-white shadow-xs'
+                                    : 'bg-white text-slate-700 hover:bg-sky-50 hover:text-sky-900 border border-slate-200'
+                            ]">
+                            <i class="pi pi-book text-xs"></i>
+                            <span>Formations</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'formation' ? 'bg-white/20 text-white font-bold' : 'bg-slate-100 text-slate-700 font-medium'">
+                                {{ statistiques.formations || 0 }}
+                            </span>
+                        </button>
 
-                <!-- Barre "Toutes" + recherche -->
-                <div class="bg-white overflow-hidden shadow-sm rounded-lg mb-6">
-                    <div class="p-3">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                            <Button label="Tous afficher"
-                                :class="activeTab === 'all' ? 'bg-sky-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'"
-                                class="p-button-sm text-sm w-full sm:w-auto" @click="setActiveTab('all')" />
-                            <div class="w-full sm:w-auto">
-                                <label class="block text-sm font-medium text-gray-700 mb-1 sm:sr-only">Recherche</label>
-                                <span class="p-input-icon-left w-full">
-                                    <i class="pi pi-search" />
-                                    <InputText v-model="filters.search" placeholder="Rechercher..."
-                                        class="w-full sm:w-56 text-sm" @input="onSearchInput" />
-                                </span>
-                            </div>
+                        <button @click="setActiveTab('contrat')"
+                            :class="[
+                                'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0',
+                                activeTab === 'contrat'
+                                    ? 'bg-gradient-to-r from-sky-800 to-sky-700 text-white shadow-xs'
+                                    : 'bg-white text-slate-700 hover:bg-sky-50 hover:text-sky-900 border border-slate-200'
+                            ]">
+                            <i class="pi pi-file text-xs"></i>
+                            <span>Contrats</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'contrat' ? 'bg-white/20 text-white font-bold' : 'bg-slate-100 text-slate-700 font-medium'">
+                                {{ statistiques.contrats || 0 }}
+                            </span>
+                        </button>
+
+                        <button @click="setActiveTab('mutation')"
+                            :class="[
+                                'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0',
+                                activeTab === 'mutation'
+                                    ? 'bg-gradient-to-r from-sky-800 to-sky-700 text-white shadow-xs'
+                                    : 'bg-white text-slate-700 hover:bg-sky-50 hover:text-sky-900 border border-slate-200'
+                            ]">
+                            <i class="pi pi-arrows-alt text-xs"></i>
+                            <span>Mutations</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'mutation' ? 'bg-white/20 text-white font-bold' : 'bg-slate-100 text-slate-700 font-medium'">
+                                {{ statistiques.mutations || 0 }}
+                            </span>
+                        </button>
+                    </div>
+
+                    <!-- Ligne 2: Recherche sous les onglets (100% alignée et responsive) -->
+                    <div class="pt-3 border-t border-slate-100">
+                        <div class="relative w-full">
+                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-sm z-10"></i>
+                            <InputText v-model="filters.search" 
+                                placeholder="Rechercher par militaire (nom, prénom, matricule), type, message, échéance ou date..." 
+                                class="w-full text-sm !pl-9 !pr-9 py-2 rounded-lg border-slate-200 focus:border-sky-500" 
+                                @input="onSearchInput" />
+                            <button v-if="filters.search" @click="filters.search = ''; onSearchInput()" 
+                                type="button"
+                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer z-10">
+                                <i class="pi pi-times-circle text-sm"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -461,6 +481,26 @@ const generateContractAlerts = () => {
         },
         onError: () => {
             toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de générer les alertes de contrat', life: 3000 });
+        }
+    });
+};
+
+const generateMutationAlerts = () => {
+    toast.add({ severity: 'info', summary: 'Chargement', detail: 'Génération et vérification des alertes de mutation...', life: 2000 });
+    router.post(route('alertes.check-mutations'), {}, {
+        preserveScroll: true,
+        onSuccess: (response) => {
+            const flash = response.props?.flash;
+            toast.add({
+                severity: 'success',
+                summary: 'Succès',
+                detail: flash?.success || 'Vérification des mutations terminée avec succès',
+                life: 5000
+            });
+            loadAlertes(props.alertes.current_page);
+        },
+        onError: () => {
+            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de vérifier les alertes de mutation', life: 3000 });
         }
     });
 };

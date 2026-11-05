@@ -23,6 +23,7 @@ class MilitaireTest extends TestCase
             'code_grade' => 'S2',
             'ordre' => 1,
             'type_grade' => 'militaire du rang',
+            'retraite_obligatoire' => 50,
         ]);
 
         Grade::create([
@@ -30,6 +31,7 @@ class MilitaireTest extends TestCase
             'code_grade' => 'SGT',
             'ordre' => 5,
             'type_grade' => 'sous-officier',
+            'retraite_obligatoire' => 53,
         ]);
     }
 
@@ -158,6 +160,32 @@ class MilitaireTest extends TestCase
         $this->assertDatabaseHas('certificat_documents', [
             'id' => $doc->id,
             'militaire_certificat_id' => $pivotId,
+        ]);
+    }
+
+    public function test_militaire_whose_retirement_age_is_exceeded_is_automatically_saved_as_retraite(): void
+    {
+        $user = User::factory()->create();
+
+        // Soldat 2 a une limite de 50 ans.
+        // Né en 1970 -> retraite en 2020 (dans le passé).
+        $response = $this->actingAs($user)->post(route('militaires.store'), [
+            'matricule' => 'MIL-OLD-999',
+            'nom' => 'Traoré',
+            'prenom' => 'Amadou',
+            'date_naissance' => '1970-01-01',
+            'date_entree_service' => '1990-01-01',
+            'grade_actuel' => 'Soldat 2',
+            'statut' => 'actif', // L'utilisateur indique actif
+            'telephone' => '+2250102030405',
+        ]);
+
+        $response->assertRedirect(route('militaires.index'));
+
+        // Vérifier que le statut a été automatiquement basculé en 'retraité'
+        $this->assertDatabaseHas('militaires', [
+            'matricule' => 'MIL-OLD-999',
+            'statut' => 'retraité',
         ]);
     }
 }

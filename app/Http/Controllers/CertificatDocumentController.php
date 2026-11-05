@@ -12,11 +12,16 @@ class CertificatDocumentController extends Controller
     {
         $document = CertificatDocument::findOrFail($id);
 
-        if (!Storage::disk('public')->exists($document->chemin_fichier)) {
+        // Vérifier d'abord sur le stockage privé sécurisé 'local', puis rétrocompatibilité 'public'
+        $disk = Storage::disk('local')->exists($document->chemin_fichier)
+            ? 'local'
+            : (Storage::disk('public')->exists($document->chemin_fichier) ? 'public' : null);
+
+        if (!$disk) {
             abort(404, 'Document non trouvé');
         }
 
-        return Storage::disk('public')->download(
+        return Storage::disk($disk)->download(
             $document->chemin_fichier,
             $document->nom_fichier
         );

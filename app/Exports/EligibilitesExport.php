@@ -21,6 +21,17 @@ class EligibilitesExport implements WithMultipleSheets
         $this->type = $type;
     }
 
+    /**
+     * Neutralise les injections de formules CSV/Excel (CWE-1236)
+     */
+    public static function sanitizeCell($val): mixed
+    {
+        if (is_string($val) && $val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"])) {
+            return "'" . $val;
+        }
+        return $val;
+    }
+
     public function sheets(): array
     {
         $sheets = [];
@@ -107,7 +118,7 @@ class ContratSheet implements FromCollection, WithHeadings, WithColumnWidths, Wi
     {
         $rows = [];
         foreach ($this->contrats as $item) {
-            $rows[] = [
+            $row = [
                 $item['militaire']['matricule'] ?? '',
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
@@ -117,6 +128,7 @@ class ContratSheet implements FromCollection, WithHeadings, WithColumnWidths, Wi
                 $item['date_echeance'] ?? '',
                 $item['message'] ?? '',
             ];
+            $rows[] = array_map([EligibilitesExport::class, 'sanitizeCell'], $row);
         }
         return new Collection($rows);
     }
@@ -205,7 +217,7 @@ class PromotionSheet implements FromCollection, WithHeadings, WithColumnWidths, 
     {
         $rows = [];
         foreach ($this->promotions as $item) {
-            $rows[] = [
+            $row = [
                 $item['militaire']['matricule'] ?? '',
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
@@ -214,6 +226,7 @@ class PromotionSheet implements FromCollection, WithHeadings, WithColumnWidths, 
                 $item['annee_proposition'] ?? $this->extractAnnee($item['date_estimation'] ?? ''),
                 $this->formatDate($item['date_anciennete'] ?? ''),
             ];
+            $rows[] = array_map([EligibilitesExport::class, 'sanitizeCell'], $row);
         }
         return new Collection($rows);
     }
@@ -292,7 +305,7 @@ class FormationSheet implements FromCollection, WithHeadings, WithColumnWidths, 
     {
         $rows = [];
         foreach ($this->formations as $item) {
-            $rows[] = [
+            $row = [
                 $item['militaire']['matricule'] ?? '',
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
@@ -301,6 +314,7 @@ class FormationSheet implements FromCollection, WithHeadings, WithColumnWidths, 
                 $item['annee_proposition'] ?? $this->extractAnnee($item['date_estimation'] ?? ''),
                 $this->formatDate($item['date_conditions'] ?? ''),
             ];
+            $rows[] = array_map([EligibilitesExport::class, 'sanitizeCell'], $row);
         }
         return new Collection($rows);
     }

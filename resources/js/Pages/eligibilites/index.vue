@@ -1,20 +1,21 @@
 <template>
     <AuthenticatedLayout>
         <!-- Header -->
-        <div class="bg-gradient-to-r from-sky-500 to-sky-700 py-4 px-6">
+        <template #header>
             <div class="flex justify-between items-center">
                 <h2 class="font-semibold text-xl text-white">
                     Éligibilités
                 </h2>
                 <div class="flex gap-2">
-                    <Button v-if="hasData" label="Exporter" icon="pi pi-file-excel"
-                        class="p-button-sm bg-white text-emerald-600 hover:bg-emerald-50 border border-emerald-200"
+                    <Button label="Exporter" icon="pi pi-file-excel"
+                        class="p-button-sm !bg-white/20 hover:!bg-white/30 !text-white !border !border-white/40 font-semibold shadow-xs"
                         @click="exportData" />
-                    <Button v-if="hasData" label="Tout exporter" icon="pi pi-file-excel"
-                        class="p-button-sm bg-emerald-600 hover:bg-emerald-700 text-white" @click="exportAllData" />
+                    <Button label="Tout exporter" icon="pi pi-file-excel"
+                        class="p-button-sm !bg-white/20 hover:!bg-white/30 !text-white !border !border-white/40 font-semibold shadow-xs" 
+                        @click="exportAllData" />
                 </div>
             </div>
-        </div>
+        </template>
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
@@ -22,95 +23,119 @@
                 <!-- Cartes de navigation -->
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
                     <!-- Carte Promotions -->
-                    <div class="cursor-pointer transition-all hover:shadow-md rounded-lg overflow-hidden"
-                        :class="selectedType === 'promotions' ? 'ring-2 ring-sky-500 shadow-md' : ''"
+                    <div class="cursor-pointer transition-all rounded-xl overflow-hidden border p-4 flex items-center justify-between"
+                        :class="selectedType === 'promotions' 
+                            ? 'bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 text-white shadow-md border-sky-600' 
+                            : 'bg-white text-slate-800 border-slate-200 hover:border-sky-400 hover:shadow-xs'"
                         @click="selectType('promotions')">
-                        <div class="bg-gradient-to-r from-sky-500 to-sky-600 p-4 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 bg-white/20 rounded-lg flex items-center justify-center">
-                                    <i class="pi pi-star text-xl text-white"></i>
-                                </div>
-                                <div>
-                                    <h3 class="text-base font-semibold text-white">Promotions</h3>
-                                    <p class="text-xs text-white/80">Propositions de grade</p>
-                                </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                                :class="selectedType === 'promotions' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-900'">
+                                <i class="pi pi-star text-xl"></i>
                             </div>
-                            <div class="text-3xl font-bold text-white">{{ totalPromotions }}</div>
+                            <div>
+                                <h3 class="text-base font-semibold" :class="selectedType === 'promotions' ? 'text-white' : 'text-slate-800'">Promotions</h3>
+                                <p class="text-xs" :class="selectedType === 'promotions' ? 'text-white/80' : 'text-slate-500'">Propositions de grade</p>
+                            </div>
                         </div>
+                        <div class="text-3xl font-extrabold" :class="selectedType === 'promotions' ? 'text-white' : 'text-sky-950'">{{ totalPromotions }}</div>
                     </div>
 
                     <!-- Carte Formations -->
-                    <div class="cursor-pointer transition-all hover:shadow-md rounded-lg overflow-hidden"
-                        :class="selectedType === 'formations' ? 'ring-2 ring-amber-500 shadow-md' : ''"
+                    <div class="cursor-pointer transition-all rounded-xl overflow-hidden border p-4 flex items-center justify-between"
+                        :class="selectedType === 'formations' 
+                            ? 'bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 text-white shadow-md border-sky-600' 
+                            : 'bg-white text-slate-800 border-slate-200 hover:border-sky-400 hover:shadow-xs'"
                         @click="selectType('formations')">
-                        <div class="bg-gradient-to-r from-amber-500 to-amber-600 p-4 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 bg-white/20 rounded-lg flex items-center justify-center">
-                                    <i class="pi pi-book text-xl text-white"></i>
-                                </div>
-                                <div>
-                                    <h3 class="text-base font-semibold text-white">Formations</h3>
-                                    <p class="text-xs text-white/80">Formations disponibles</p>
-                                </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                                :class="selectedType === 'formations' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-900'">
+                                <i class="pi pi-book text-xl"></i>
                             </div>
-                            <div class="text-3xl font-bold text-white">{{ totalFormations }}</div>
+                            <div>
+                                <h3 class="text-base font-semibold" :class="selectedType === 'formations' ? 'text-white' : 'text-slate-800'">Formations</h3>
+                                <p class="text-xs" :class="selectedType === 'formations' ? 'text-white/80' : 'text-slate-500'">Formations disponibles</p>
+                            </div>
                         </div>
+                        <div class="text-3xl font-extrabold" :class="selectedType === 'formations' ? 'text-white' : 'text-sky-950'">{{ totalFormations }}</div>
                     </div>
 
                     <!-- Carte Contrats -->
-                    <div class="cursor-pointer transition-all hover:shadow-md rounded-lg overflow-hidden"
-                        :class="selectedType === 'contrats' ? 'ring-2 ring-emerald-500 shadow-md' : ''"
+                    <div class="cursor-pointer transition-all rounded-xl overflow-hidden border p-4 flex items-center justify-between"
+                        :class="selectedType === 'contrats' 
+                            ? 'bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 text-white shadow-md border-sky-600' 
+                            : 'bg-white text-slate-800 border-slate-200 hover:border-sky-400 hover:shadow-xs'"
                         @click="selectType('contrats')">
-                        <div
-                            class="bg-gradient-to-r from-emerald-500 to-emerald-600 p-4 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 bg-white/20 rounded-lg flex items-center justify-center">
-                                    <i class="pi pi-file text-xl text-white"></i>
-                                </div>
-                                <div>
-                                    <h3 class="text-base font-semibold text-white">Contrats</h3>
-                                    <p class="text-xs text-white/80">Renouvellements</p>
-                                </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                                :class="selectedType === 'contrats' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-900'">
+                                <i class="pi pi-file text-xl"></i>
                             </div>
-                            <div class="text-3xl font-bold text-white">{{ totalContrats }}</div>
+                            <div>
+                                <h3 class="text-base font-semibold" :class="selectedType === 'contrats' ? 'text-white' : 'text-slate-800'">Contrats</h3>
+                                <p class="text-xs" :class="selectedType === 'contrats' ? 'text-white/80' : 'text-slate-500'">Renouvellements</p>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-extrabold" :class="selectedType === 'contrats' ? 'text-white' : 'text-sky-950'">{{ totalContrats }}</div>
+                    </div>
+                </div>
+
+                <!-- Filtres sous forme de recherche compacte et responsive -->
+                <div v-if="selectedType" class="bg-white rounded-xl shadow-xs p-4 mb-6 border border-slate-200">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+                        <!-- Recherche / Sélection Grade -->
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <i class="pi pi-star text-amber-500"></i> Filtrer par grade
+                            </label>
+                            <Select v-model="selectedGrade" 
+                                :options="gradeOptions" 
+                                optionLabel="label" 
+                                optionValue="id" 
+                                filter 
+                                showClear 
+                                placeholder="Rechercher ou sélectionner un grade..." 
+                                class="w-full text-sm" 
+                                @change="onFilterChange" />
+                        </div>
+
+                        <!-- Recherche / Sélection Formation (si sélectionné formations) -->
+                        <div v-if="selectedType === 'formations'" class="flex-1">
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <i class="pi pi-book text-sky-600"></i> Filtrer par formation
+                            </label>
+                            <Select v-model="selectedFormation" 
+                                :options="formationOptions" 
+                                optionLabel="label" 
+                                optionValue="id" 
+                                filter 
+                                showClear 
+                                placeholder="Rechercher ou sélectionner une formation..." 
+                                class="w-full text-sm" 
+                                @change="onFilterChange" />
+                        </div>
+
+                        <!-- Bouton réinitialiser -->
+                        <div v-if="selectedGrade || selectedFormation" class="shrink-0 sm:self-end pb-0.5">
+                            <button @click="clearAllFilters" 
+                                type="button"
+                                class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer">
+                                <i class="pi pi-filter-slash text-xs"></i> <span>Réinitialiser</span>
+                            </button>
                         </div>
                     </div>
-                </div>
 
-                <!-- Filtres -->
-                <div v-if="selectedType === 'formations' && formationsListe.length > 0"
-                    class="bg-white rounded-lg shadow-sm p-4 mb-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-3">📚 Filtrer par formation :</label>
-                    <div class="flex flex-wrap gap-2">
-                        <Badge v-for="form in formationsListe" :key="form.id"
-                            :value="`${form.nom} (${getFormationCount(form.id)})`" :class="[
-                                'cursor-pointer px-3 py-2 text-sm font-medium rounded-full transition-all',
-                                selectedFormation === form.id
-                                    ? 'bg-amber-600 text-white'
-                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                            ]" @click="toggleFormation(form.id)" />
-                    </div>
-                    <div v-if="selectedFormation" class="mt-3 text-right">
-                        <Button label="Effacer le filtre formation" icon="pi pi-filter-slash"
-                            class="p-button-text p-button-sm text-gray-500" @click="clearFormationFilter" />
-                    </div>
-                </div>
-
-                <!-- Filtres Grade -->
-                <div v-if="gradesListe.length > 0 && selectedType" class="bg-white rounded-lg shadow-sm p-4 mb-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-3">⭐ Filtrer par grade :</label>
-                    <div class="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                        <Badge v-for="grade in gradesListe" :key="grade.id"
-                            :value="`${grade.nom} (${getGradeCount(grade.id)})`" :class="[
-                                'cursor-pointer px-3 py-2 text-sm font-medium rounded-full transition-all',
-                                selectedGrade === grade.id
-                                    ? 'bg-sky-600 text-white'
-                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                            ]" @click="toggleGrade(grade.id)" />
-                    </div>
-                    <div v-if="selectedGrade" class="mt-3 text-right">
-                        <Button label="Effacer le filtre grade" icon="pi pi-filter-slash"
-                            class="p-button-text p-button-sm text-gray-500" @click="clearGradeFilter" />
+                    <!-- Badges des filtres actifs -->
+                    <div v-if="selectedGrade || selectedFormation" class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100">
+                        <span class="text-xs text-slate-500 font-medium">Filtre(s) actif(s) :</span>
+                        <span v-if="selectedGrade" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+                            <span>Grade : {{ getGradeName(selectedGrade) }}</span>
+                            <i class="pi pi-times-circle cursor-pointer hover:text-sky-950" @click="clearGradeFilter"></i>
+                        </span>
+                        <span v-if="selectedFormation" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">
+                            <span>Formation : {{ getFormationName(selectedFormation) }}</span>
+                            <i class="pi pi-times-circle cursor-pointer hover:text-indigo-950" @click="clearFormationFilter"></i>
+                        </span>
                     </div>
                 </div>
 
@@ -322,6 +347,7 @@ import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Button from 'primevue/button';
+import Select from 'primevue/select';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Tag from 'primevue/tag';
@@ -331,33 +357,39 @@ import { useToast } from 'primevue/usetoast';
 
 const props = defineProps({
     formationsListe: { type: Array, default: () => [] },
-    gradesListe: { type: Array, default: () => [] }
+    gradesListe: { type: Array, default: () => [] },
+    initialType: { type: String, default: 'promotions' },
+    initialData: { type: Array, default: () => [] },
+    initialTotal: { type: Number, default: 0 },
+    initialStatistiques: { type: Object, default: () => ({}) },
+    initialFormationCounts: { type: Object, default: () => ({}) },
+    initialGradeCounts: { type: Object, default: () => ({}) },
 });
 
 const toast = useToast();
 const loading = ref(false);
-const promotions = ref([]);
-const formations = ref([]);
-const retraites = ref([]);
-const contrats = ref([]);
+const selectedType = ref(props.initialType || 'promotions');
+const promotions = ref(props.initialType === 'promotions' ? props.initialData : []);
+const formations = ref(props.initialType === 'formations' ? props.initialData : []);
+const retraites = ref(props.initialType === 'retraites' ? props.initialData : []);
+const contrats = ref(props.initialType === 'contrats' ? props.initialData : []);
 
 // Pagination
 const currentPage = ref(1);
 const perPage = ref(30);
-const totalItems = ref(0);
+const totalItems = ref(props.initialTotal || 0);
 const first = ref(0);
 
 // Totaux globaux
-const totalPromotions = ref(0);
-const totalFormations = ref(0);
-const totalContrats = ref(0);
+const totalPromotions = ref(props.initialStatistiques?.total_promotions || 0);
+const totalFormations = ref(props.initialStatistiques?.total_formations || 0);
+const totalContrats = ref(props.initialStatistiques?.total_contrats || 0);
 
 // Filtres
-const selectedType = ref('');
 const selectedFormation = ref('');
 const selectedGrade = ref('');
-const formationCounts = ref({});
-const gradeCounts = ref({});
+const formationCounts = ref(props.initialFormationCounts || {});
+const gradeCounts = ref(props.initialGradeCounts || {});
 
 const gradeOrder = [
     'Général de division', 'Général de brigade', 'Colonel-Major', 'Colonel',
@@ -448,6 +480,48 @@ const getGradeCount = (gradeId) => {
     return gradeCounts.value[gradeId] || 0;
 };
 
+const gradeOptions = computed(() => {
+    return (props.gradesListe || []).map(g => ({
+        id: g.id,
+        nom: g.nom,
+        label: `${g.nom} (${getGradeCount(g.id)})`,
+        count: getGradeCount(g.id)
+    }));
+});
+
+const formationOptions = computed(() => {
+    return (props.formationsListe || []).map(f => ({
+        id: f.id,
+        nom: f.nom,
+        label: `${f.nom} (${getFormationCount(f.id)})`,
+        count: getFormationCount(f.id)
+    }));
+});
+
+const getGradeName = (gradeId) => {
+    const found = (props.gradesListe || []).find(g => g.id === gradeId);
+    return found ? found.nom : gradeId;
+};
+
+const getFormationName = (formationId) => {
+    const found = (props.formationsListe || []).find(f => f.id === formationId);
+    return found ? found.nom : formationId;
+};
+
+const onFilterChange = () => {
+    currentPage.value = 1;
+    first.value = 0;
+    loadData();
+};
+
+const clearAllFilters = () => {
+    selectedFormation.value = '';
+    selectedGrade.value = '';
+    currentPage.value = 1;
+    first.value = 0;
+    loadData();
+};
+
 const loadData = async () => {
     if (!selectedType.value) return;
 
@@ -484,28 +558,12 @@ const loadData = async () => {
             totalContrats.value = data.statistiques.total_contrats || 0;
         }
 
-        // Mise à jour des compteurs pour les filtres
-        if (data.all_data) {
-            const formationCountsTemp = {};
-            if (data.all_data.formations) {
-                data.all_data.formations.forEach(item => {
-                    const formationId = item.formation;
-                    if (formationId) {
-                        formationCountsTemp[formationId] = (formationCountsTemp[formationId] || 0) + 1;
-                    }
-                });
-            }
-            formationCounts.value = formationCountsTemp;
-
-            const gradeCountsTemp = {};
-            const allItems = data.all_data.promotions || [];
-            allItems.forEach(item => {
-                const gradeId = item.militaire?.grade_actuel;
-                if (gradeId) {
-                    gradeCountsTemp[gradeId] = (gradeCountsTemp[gradeId] || 0) + 1;
-                }
-            });
-            gradeCounts.value = gradeCountsTemp;
+        // Mise à jour des compteurs pour les filtres (reçus directement du backend optimisé)
+        if (data.formation_counts) {
+            formationCounts.value = data.formation_counts;
+        }
+        if (data.grade_counts) {
+            gradeCounts.value = data.grade_counts;
         }
 
     } catch (error) {
@@ -547,9 +605,10 @@ const goToRenewal = (militaireId) => {
     }));
 };
 
-// Charger les données au montage
+// Charger les données au montage seulement si elles n'ont pas été pré-injectées par Inertia
 onMounted(() => {
-    selectedType.value = 'promotions';
-    loadData();
+    if (!promotions.value.length && !formations.value.length && !contrats.value.length) {
+        loadData();
+    }
 });
 </script>

@@ -20,6 +20,7 @@ use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class MilitaireController extends Controller
 {
@@ -48,54 +49,58 @@ class MilitaireController extends Controller
             $query->where('militaires.grade_actuel', $request->grade);
         }
 
-        if ($request->filled('statut')) {
+        if ($request->filled('statut') && $request->statut !== 'all') {
             $query->where('militaires.statut', $request->statut);
-        } else {
-            $query->where('militaires.statut', 'actif');
         }
 
-        $statsQuery = clone $query;
         $statistiques = [
-            'total'     => (clone $statsQuery)->count(),
-            'actifs'    => (clone $statsQuery)->where('militaires.statut', 'actif')->count(),
-            'retraites' => (clone $statsQuery)->where('militaires.statut', 'retraité')->count(),
-            'alertes'   => Alerte::where('est_vue', false)
-                            ->whereIn('militaire_id', (clone $statsQuery)->select('militaires.id'))->count(),
+            'total'     => Militaire::count(),
+            'actifs'    => Militaire::where('statut', 'actif')->count(),
+            'retraites' => Militaire::where('statut', 'retraité')->count(),
+            'alertes'   => Alerte::where('est_vue', false)->count(),
         ];
 
-        $query->orderByRaw('COALESCE(grades.ordre, -1) DESC')
+        $query->withCount(['alertes' => fn($q) => $q->where('est_vue', false)])
+              ->orderByRaw('COALESCE(grades.ordre, -1) DESC')
               ->orderBy('militaires.nom')
               ->orderBy('militaires.prenom');
+
+        $now = Carbon::now();
 
         $militaires = $query->select('militaires.*')
             ->paginate(20)
             ->withQueryString()
-            ->through(fn ($militaire) => [
-                'id' => $militaire->id,
-                'matricule' => $militaire->matricule,
-                'nom' => $militaire->nom,
-                'prenom' => $militaire->prenom,
-                'grade_actuel' => $militaire->grade_actuel,
-                'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
-                'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('d/m/Y'),
-                'specialite' => $militaire->specialite,
-                'position_actuelle' => $militaire->position_actuelle,
-                'fonction_passee' => $militaire->fonction_passee,
-                'fonction_actuelle' => $militaire->fonction_actuelle,
-                'telephone' => $militaire->telephone,
-                'sexe' => $militaire->sexe,
-                'groupe_sanguin' => $militaire->groupe_sanguin,
-                'personne_a_contacter' => $militaire->personne_a_contacter,
-                'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
-                'statut' => $militaire->statut,
-                'age' => $militaire->age,
-                'anciennete' => $militaire->anciennete,
-                'anciennete_grade' => $militaire->ancienneteGrade,
-                'a_permis_conduire' => $militaire->a_permis_conduire,
-                'alertes_count' => $militaire->alertes()->where('est_vue', false)->count(),
-                'est_eligible_retraite' => $militaire->estEligibleRetraite(),
-                'date_retraite' => $militaire->calculerDateRetraite()?->format('d/m/Y'),
-            ]);
+            ->through(function ($militaire) use ($now) {
+                $dateRetraite = $militaire->calculerDateRetraite();
+                $estEligibleRetraite = $dateRetraite && $dateRetraite->isFuture() && $now->diffInMonths($dateRetraite) <= 6;
+
+                return [
+                    'id' => $militaire->id,
+                    'matricule' => $militaire->matricule,
+                    'nom' => $militaire->nom,
+                    'prenom' => $militaire->prenom,
+                    'grade_actuel' => $militaire->grade_actuel,
+                    'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
+                    'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('d/m/Y'),
+                    'specialite' => $militaire->specialite,
+                    'position_actuelle' => $militaire->position_actuelle,
+                    'fonction_passee' => $militaire->fonction_passee,
+                    'fonction_actuelle' => $militaire->fonction_actuelle,
+                    'telephone' => $militaire->telephone,
+                    'sexe' => $militaire->sexe,
+                    'groupe_sanguin' => $militaire->groupe_sanguin,
+                    'personne_a_contacter' => $militaire->personne_a_contacter,
+                    'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
+                    'statut' => $militaire->statut,
+                    'age' => $militaire->age,
+                    'anciennete' => $militaire->anciennete,
+                    'anciennete_grade' => $militaire->ancienneteGrade,
+                    'a_permis_conduire' => $militaire->a_permis_conduire,
+                    'alertes_count' => $militaire->alertes_count ?? 0,
+                    'est_eligible_retraite' => $estEligibleRetraite,
+                    'date_retraite' => $dateRetraite?->format('d/m/Y'),
+                ];
+            });
 
         $grades = Grade::orderBy('ordre', 'desc')->get();
 
@@ -115,6 +120,7 @@ class MilitaireController extends Controller
             'code_grade' => $grade->code_grade,
             'ordre' => $grade->ordre,
             'type_grade' => $grade->type_grade,
+            'retraite_obligatoire' => $grade->retraite_obligatoire,
         ]);
 
         $certificats = Certificat::orderBy('id')->get()->map(fn ($certificat) => [
@@ -156,7 +162,18 @@ class MilitaireController extends Controller
         ]);
 
         $data = $this->extractData($request);
-        $militaire = Militaire::create($data);
+
+        $militaire = DB::transaction(function () use ($data, $request) {
+            $m = Militaire::create($data);
+
+            $this->syncAffectations($m, $request);
+
+            if ($request->has('certificats')) {
+                $this->syncCertificatsWithDocuments($m, $request->certificats);
+            }
+
+            return $m;
+        });
 
         // Enregistrer l'action dans le journal
         if (auth()->check()) {
@@ -168,26 +185,58 @@ class MilitaireController extends Controller
             ]);
         }
 
-        if ($request->has('certificats')) {
-            $this->syncCertificatsWithDocuments($militaire, $request->certificats);
-        }
-
         $militaire->load('certificats');
 
         $this->verifierAlertes($militaire);
         $this->verifierAlerteContrat($militaire);
 
+        $message = ($militaire->statut === 'retraité' && $request->input('statut') === 'actif')
+            ? 'Militaire ajouté avec le statut "Retraité" (limite d\'âge atteinte/dépassée).'
+            : 'Militaire ajouté avec succès.';
+
         return redirect()->route('militaires.index')
-            ->with('success', 'Militaire ajouté avec succès.');
+            ->with('success', $message);
     }
 
     public function show(Militaire $militaire)
     {
-        $militaire->load(['certificats', 'alertes' => function($q) {
+        $militaire->load(['certificats', 'affectations' => function($q) {
+            $q->orderBy('date_mutation', 'desc')->orderBy('id', 'desc');
+        }, 'alertes' => function($q) {
             $q->orderBy('created_at', 'desc')->limit(10);
         }]);
 
+        // Synchroniser le militaire avec son affectation la plus récente si nécessaire
+        $plusRecenteAff = $militaire->affectations->sortByDesc('date_mutation')->first();
+        if ($plusRecenteAff && $plusRecenteAff->date_mutation) {
+            if ($militaire->date_mutation != $plusRecenteAff->date_mutation || $militaire->unite != $plusRecenteAff->unite) {
+                $militaire->update([
+                    'unite' => $plusRecenteAff->unite,
+                    'region' => $plusRecenteAff->region,
+                    'date_mutation' => $plusRecenteAff->date_mutation,
+                ]);
+            }
+        }
+
         $contratActif = $militaire->contrats()->where('statut', 'actif')->latest('date_debut')->first();
+
+        $affectationsList = $militaire->affectations->sortByDesc('date_mutation')->values()->map(fn ($aff) => [
+            'id' => $aff->id,
+            'unite' => $aff->unite,
+            'region' => $aff->region,
+            'date_mutation' => $aff->date_mutation?->format('d/m/Y'),
+            'date_mutation_raw' => $aff->date_mutation?->format('Y-m-d'),
+        ])->toArray();
+
+        if (empty($affectationsList) && ($militaire->unite || $militaire->region || $militaire->date_mutation)) {
+            $affectationsList[] = [
+                'id' => null,
+                'unite' => $militaire->unite,
+                'region' => $militaire->region,
+                'date_mutation' => $militaire->date_mutation?->format('d/m/Y'),
+                'date_mutation_raw' => $militaire->date_mutation?->format('Y-m-d'),
+            ];
+        }
 
         $alertes = $militaire->alertes->map(fn ($alerte) => [
             'id' => $alerte->id,
@@ -218,6 +267,9 @@ class MilitaireController extends Controller
         $militaireData = [
             'id' => $militaire->id,
             'matricule' => $militaire->matricule,
+            'numero_nina' => $militaire->numero_nina,
+            'photo' => $militaire->photo,
+            'photo_url' => $militaire->photo_url,
             'nom' => $militaire->nom,
             'prenom' => $militaire->prenom,
             'date_naissance' => $militaire->date_naissance?->format('d/m/Y'),
@@ -225,20 +277,37 @@ class MilitaireController extends Controller
             'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
             'date_retraite' => $dateRetraite?->format('d/m/Y'),
             'grade_actuel' => $militaire->grade_actuel,
+            'categorie' => $militaire->categorie,
             'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('d/m/Y'),
             'specialite' => $militaire->specialite,
+            'origine_formation' => $militaire->origine_formation,
             'position_actuelle' => $militaire->position_actuelle,
+            'unite' => $militaire->unite,
+            'region' => $militaire->region,
+            'date_mutation' => $militaire->date_mutation?->format('d/m/Y'),
             'fonction_passee' => $militaire->fonction_passee,
             'fonction_actuelle' => $militaire->fonction_actuelle,
             'telephone' => $militaire->telephone,
             'sexe' => $militaire->sexe,
             'groupe_sanguin' => $militaire->groupe_sanguin,
+            'taille' => $militaire->taille,
+            'status_sanitaire' => $militaire->status_sanitaire,
+            'engagement_ops' => $militaire->engagement_ops,
             'personne_a_contacter' => $militaire->personne_a_contacter,
             'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
             'statut' => $militaire->statut,
             'a_permis_conduire' => $militaire->a_permis_conduire,
             'antecedent_judiciaire' => $militaire->antecedent_judiciaire,
             'antecedent_disciplinaire' => $militaire->antecedent_disciplinaire,
+            'decorations' => $militaire->decorations,
+            'diplomes_academiques' => $militaire->diplomes_academiques,
+            'observations' => $militaire->observations,
+            'date_deces' => $militaire->date_deces?->format('d/m/Y'),
+            'circonstances_deces' => $militaire->circonstances_deces,
+            'motif_radiation' => $militaire->motif_radiation,
+            'reference_decision' => $militaire->reference_decision,
+            'unite_transfert' => $militaire->unite_transfert,
+            'motif_transfert' => $militaire->motif_transfert,
             'age' => $militaire->age,
             'anciennete' => $militaire->anciennete,
             'anciennete_grade' => $militaire->ancienneteGrade,
@@ -247,6 +316,7 @@ class MilitaireController extends Controller
 
         return Inertia::render('militaires/show', [
             'militaire' => $militaireData,
+            'affectations' => $affectationsList,
             'certificats' => $certificats,
             'alertes' => $alertes,
             'contratActif' => $contratActif ? [
@@ -267,6 +337,7 @@ class MilitaireController extends Controller
             'code_grade' => $grade->code_grade,
             'ordre' => $grade->ordre,
             'type_grade' => $grade->type_grade,
+            'retraite_obligatoire' => $grade->retraite_obligatoire,
         ]);
 
         $certificats = Certificat::orderBy('id')->get()->map(fn ($certificat) => [
@@ -291,31 +362,70 @@ class MilitaireController extends Controller
             ];
         }
 
+        $militaire->load(['certificats', 'affectations']);
+
+        $affectationsList = $militaire->affectations->map(fn ($aff) => [
+            'unite' => $aff->unite ?? '',
+            'region' => $aff->region ?? '',
+            'date_mutation' => $aff->date_mutation?->format('Y-m-d') ?? '',
+        ])->toArray();
+
+        if (empty($affectationsList)) {
+            $affectationsList = [
+                [
+                    'unite' => $militaire->unite ?? '',
+                    'region' => $militaire->region ?? '',
+                    'date_mutation' => $militaire->date_mutation?->format('Y-m-d') ?? '',
+                ]
+            ];
+        }
+
         return Inertia::render('militaires/edit', [
             'militaire' => [
                 'id' => $militaire->id,
                 'matricule' => $militaire->matricule,
+                'numero_nina' => $militaire->numero_nina,
+                'photo' => $militaire->photo,
+                'photo_url' => $militaire->photo_url,
                 'nom' => $militaire->nom,
                 'prenom' => $militaire->prenom,
                 'date_naissance' => $militaire->date_naissance?->format('Y-m-d'),
                 'lieu_naissance' => $militaire->lieu_naissance,
                 'date_entree_service' => $militaire->date_entree_service?->format('Y-m-d'),
                 'grade_actuel' => $militaire->grade_actuel,
+                'categorie' => $militaire->categorie,
                 'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('Y-m-d'),
                 'specialite' => $militaire->specialite,
+                'origine_formation' => $militaire->origine_formation,
                 'position_actuelle' => $militaire->position_actuelle,
+                'unite' => $militaire->unite,
+                'region' => $militaire->region,
+                'date_mutation' => $militaire->date_mutation?->format('Y-m-d'),
                 'fonction_passee' => $militaire->fonction_passee,
                 'fonction_actuelle' => $militaire->fonction_actuelle,
                 'telephone' => $militaire->telephone,
                 'sexe' => $militaire->sexe,
                 'groupe_sanguin' => $militaire->groupe_sanguin,
+                'taille' => $militaire->taille,
+                'status_sanitaire' => $militaire->status_sanitaire,
+                'engagement_ops' => $militaire->engagement_ops,
                 'personne_a_contacter' => $militaire->personne_a_contacter,
                 'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
                 'statut' => $militaire->statut,
                 'a_permis_conduire' => $militaire->a_permis_conduire,
                 'antecedent_judiciaire' => $militaire->antecedent_judiciaire,
                 'antecedent_disciplinaire' => $militaire->antecedent_disciplinaire,
+                'decorations' => $militaire->decorations,
+                'diplomes_academiques' => $militaire->diplomes_academiques,
+                'observations' => $militaire->observations,
+                'date_deces' => $militaire->date_deces?->format('Y-m-d'),
+                'circonstances_deces' => $militaire->circonstances_deces,
+                'motif_radiation' => $militaire->motif_radiation,
+                'reference_decision' => $militaire->reference_decision,
+                'unite_transfert' => $militaire->unite_transfert,
+                'motif_transfert' => $militaire->motif_transfert,
             ],
+            'affectations' => $affectationsList,
             'grades' => $grades,
             'certificats' => $certificats,
             'certificats_du_militaire' => $certificatsDuMilitaire
@@ -349,11 +459,16 @@ class MilitaireController extends Controller
         ]);
 
         $data = $this->extractData($request, $militaire);
-        $militaire->update($data);
 
-        if ($request->has('certificats')) {
-            $this->syncCertificatsWithDocuments($militaire, $request->certificats);
-        }
+        DB::transaction(function () use ($militaire, $data, $request) {
+            $militaire->update($data);
+
+            $this->syncAffectations($militaire, $request);
+
+            if ($request->has('certificats')) {
+                $this->syncCertificatsWithDocuments($militaire, $request->certificats);
+            }
+        });
 
         $militaire->load('certificats');
 
@@ -369,8 +484,12 @@ class MilitaireController extends Controller
             ]);
         }
 
+        $message = ($militaire->statut === 'retraité' && $request->input('statut') === 'actif')
+            ? 'Militaire mis à jour avec le statut "Retraité" (limite d\'âge atteinte/dépassée).'
+            : 'Militaire mis à jour avec succès.';
+
         return redirect()->route('militaires.show', $militaire)
-            ->with('success', 'Militaire mis à jour avec succès.');
+            ->with('success', $message);
     }
 
     public function destroy(Militaire $militaire)
@@ -427,7 +546,13 @@ class MilitaireController extends Controller
 
     public function exportTemplate()
     {
-        return Excel::download(new MilitairesExportTemplate(), 'modele_militaires.xlsx');
+        $headers = \App\Imports\MilitairesImport::getTemplateHeaders();
+        $exampleRow = \App\Imports\MilitairesImport::getTemplateExampleRow();
+
+        return Excel::download(
+            new \App\Exports\MilitairesTemplateExport($headers, $exampleRow),
+            'modele_militaires.xlsx'
+        );
     }
 
     public function export(Request $request)
@@ -466,11 +591,17 @@ class MilitaireController extends Controller
     private function extractData(Request $request, ?Militaire $militaire = null): array
     {
         $fields = [
-            'matricule', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'date_entree_service',
-            'grade_actuel', 'date_derniere_promotion', 'specialite', 'statut',
-            'position_actuelle', 'fonction_passee', 'fonction_actuelle',
-            'telephone', 'sexe', 'groupe_sanguin', 'personne_a_contacter',
-            'telephone_personne_contacter'
+            'matricule', 'numero_nina',
+            'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'date_entree_service',
+            'grade_actuel', 'categorie', 'date_derniere_promotion',
+            'specialite', 'origine_formation', 'statut',
+            'position_actuelle', 'unite', 'region', 'date_mutation',
+            'fonction_passee', 'fonction_actuelle',
+            'telephone', 'sexe', 'groupe_sanguin', 'taille', 'status_sanitaire', 'engagement_ops',
+            'personne_a_contacter', 'telephone_personne_contacter',
+            'decorations', 'diplomes_academiques', 'observations',
+            'date_deces', 'circonstances_deces', 'motif_radiation', 'reference_decision',
+            'unite_transfert', 'motif_transfert'
         ];
 
         $data = [];
@@ -479,6 +610,19 @@ class MilitaireController extends Controller
                 $val = $request->input($field);
                 $data[$field] = ($val === '' || $val === 'null' || $val === null) ? null : $val;
             }
+        }
+
+        // Gestion de la photo d'identité
+        if ($request->hasFile('photo')) {
+            if ($militaire && $militaire->photo && Storage::disk('public')->exists($militaire->photo)) {
+                Storage::disk('public')->delete($militaire->photo);
+            }
+            $data['photo'] = $request->file('photo')->store('militaires/photos', 'public');
+        } elseif ($request->boolean('supprimer_photo') && $militaire && $militaire->photo) {
+            if ($militaire->photo && Storage::disk('public')->exists($militaire->photo)) {
+                Storage::disk('public')->delete($militaire->photo);
+            }
+            $data['photo'] = null;
         }
 
         $booleanFields = [
@@ -495,7 +639,70 @@ class MilitaireController extends Controller
             }
         }
 
+        // Déduction automatique de la catégorie statutaire si le grade est connu et la catégorie non fournie
+        if (empty($data['categorie']) && !empty($data['grade_actuel'])) {
+            $grade = Grade::where('nom_grade', $data['grade_actuel'])
+                ->orWhere('code_grade', $data['grade_actuel'])
+                ->first();
+            $data['categorie'] = $grade ? $grade->categorie_statutaire : Grade::determinerCategorie($data['grade_actuel']);
+        }
+
         return $data;
+    }
+
+    /**
+     * Synchronise les affectations multiples du militaire.
+     */
+    private function syncAffectations(Militaire $militaire, Request $request): void
+    {
+        $affectationsData = $request->input('affectations');
+        if (is_string($affectationsData)) {
+            $affectationsData = json_decode($affectationsData, true);
+        }
+
+        if (is_array($affectationsData) && !empty($affectationsData)) {
+            $militaire->affectations()->delete();
+            $createdAffectations = [];
+            foreach ($affectationsData as $item) {
+                if (empty($item['unite']) && empty($item['region']) && empty($item['date_mutation'])) {
+                    continue;
+                }
+                $aff = $militaire->affectations()->create([
+                    'unite' => !empty($item['unite']) ? $item['unite'] : null,
+                    'region' => !empty($item['region']) ? $item['region'] : null,
+                    'date_mutation' => !empty($item['date_mutation']) ? Carbon::parse($item['date_mutation']) : null,
+                ]);
+                $createdAffectations[] = $aff;
+            }
+
+            // Déterminer l'affectation la plus récente (par date_mutation DESC)
+            $affectationPlusRecente = null;
+            if (!empty($createdAffectations)) {
+                usort($createdAffectations, function ($a, $b) {
+                    if (!$a->date_mutation && !$b->date_mutation) return 0;
+                    if (!$a->date_mutation) return 1;
+                    if (!$b->date_mutation) return -1;
+                    return $b->date_mutation->timestamp <=> $a->date_mutation->timestamp;
+                });
+                $affectationPlusRecente = $createdAffectations[0];
+            }
+
+            if ($affectationPlusRecente) {
+                $militaire->update([
+                    'unite' => $affectationPlusRecente->unite,
+                    'region' => $affectationPlusRecente->region,
+                    'date_mutation' => $affectationPlusRecente->date_mutation,
+                ]);
+            }
+        } elseif ($militaire->unite || $militaire->region || $militaire->date_mutation) {
+            if ($militaire->affectations()->count() === 0) {
+                $militaire->affectations()->create([
+                    'unite' => $militaire->unite,
+                    'region' => $militaire->region,
+                    'date_mutation' => $militaire->date_mutation,
+                ]);
+            }
+        }
     }
 
     /**
@@ -555,7 +762,7 @@ class MilitaireController extends Controller
     }
 
     /**
-     * Gère l'upload/suppression des documents
+     * Gère l'upload/suppression des documents de façon sécurisée (stockage privé et validation)
      */
     private function handleCertificatDocument($pivotId, $documentData)
     {
@@ -563,7 +770,12 @@ class MilitaireController extends Controller
         if (!$documentData) {
             $existingDoc = CertificatDocument::where('militaire_certificat_id', $pivotId)->first();
             if ($existingDoc) {
-                Storage::disk('public')->delete($existingDoc->chemin_fichier);
+                if (Storage::disk('local')->exists($existingDoc->chemin_fichier)) {
+                    Storage::disk('local')->delete($existingDoc->chemin_fichier);
+                }
+                if (Storage::disk('public')->exists($existingDoc->chemin_fichier)) {
+                    Storage::disk('public')->delete($existingDoc->chemin_fichier);
+                }
                 $existingDoc->delete();
             }
             return;
@@ -578,15 +790,46 @@ class MilitaireController extends Controller
             return;
         }
 
+        // Validation défensive du type et de la taille du fichier
+        $allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'];
+        $ext = strtolower($file->getClientOriginalExtension());
+        $mime = $file->getMimeType();
+
+        $allowedMimes = [
+            'application/pdf',
+            'image/jpeg',
+            'image/png',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/octet-stream'
+        ];
+
+        if (!in_array($ext, $allowedExtensions) || !in_array($mime, $allowedMimes)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'certificats' => "Type de document non autorisé ({$ext}). Seuls les formats PDF, JPG, PNG et DOCX sont autorisés."
+            ]);
+        }
+
+        if ($file->getSize() > 10 * 1024 * 1024) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'certificats' => "Le document dépasse la taille maximale autorisée de 10 Mo."
+            ]);
+        }
+
         // Supprimer l'ancien document s'il existe
         $existingDoc = CertificatDocument::where('militaire_certificat_id', $pivotId)->first();
         if ($existingDoc) {
-            Storage::disk('public')->delete($existingDoc->chemin_fichier);
+            if (Storage::disk('local')->exists($existingDoc->chemin_fichier)) {
+                Storage::disk('local')->delete($existingDoc->chemin_fichier);
+            }
+            if (Storage::disk('public')->exists($existingDoc->chemin_fichier)) {
+                Storage::disk('public')->delete($existingDoc->chemin_fichier);
+            }
             $existingDoc->delete();
         }
 
-        // Enregistrer le nouveau document
-        $path = $file->store('certificats_documents', 'public');
+        // Enregistrer le nouveau document dans le stockage local PRIVÉ (non exposé publiquement)
+        $path = $file->store('certificats_documents', 'local');
 
         CertificatDocument::create([
             'militaire_certificat_id' => $pivotId,
@@ -622,6 +865,9 @@ class MilitaireController extends Controller
             $documents = CertificatDocument::whereIn('militaire_certificat_id', $orphanPivotIds)->get();
 
             foreach ($documents as $document) {
+                if (Storage::disk('local')->exists($document->chemin_fichier)) {
+                    Storage::disk('local')->delete($document->chemin_fichier);
+                }
                 if (Storage::disk('public')->exists($document->chemin_fichier)) {
                     Storage::disk('public')->delete($document->chemin_fichier);
                 }
@@ -908,7 +1154,7 @@ class MilitaireController extends Controller
     $anciennete = $militaire->anciennete;
     $ancienneteGrade = $militaire->ancienneteGrade;
     $certificatsObtenus = $militaire->certificats->pluck('niveau_certificat')->toArray();
-    $conditionsBase = !$militaire->a_fait_justice && !$militaire->a_fait_discipline;
+    $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
     $dateProposition = $this->getDateProposition();
 
     // 1. APLI
@@ -1088,44 +1334,5 @@ class MilitaireController extends Controller
                 'date_echeance' => $echeance,
             ]);
         }
-    }
-}
-
-// =========================================================
-// Classe template d'export (modèle pour import)
-// =========================================================
-class MilitairesExportTemplate implements FromArray, WithHeadings
-{
-    public function array(): array
-    {
-        return [
-            [
-                '12345', 'DIALLO', 'Baba', '1984-07-19', '2015-06-01',
-                'Soldat', '', 'Infanterie', 'actif', 1,
-                0, '', 0, '', 0, '', 0, '', 0, '', 0, '',
-                0, '', 0, '', 0, '', 0, '', 0, '',
-                0, '', 0, '', 0, '', 0, '', 0, '',
-                'Position actuelle', 'Fonction passée', 'Fonction actuelle', '0123456789',
-                'M', 'O+', 'Jean DIOP', '771234567'
-            ]
-        ];
-    }
-
-    public function headings(): array
-    {
-        return [
-            'matricule', 'nom', 'prenom', 'date_naissance', 'date_entree_service',
-            'grade_actuel', 'date_derniere_promotion', 'specialite', 'statut', 'a_permis_conduire',
-            'a_fait_cat1', 'date_obtention_cat1', 'a_fait_cat2', 'date_obtention_cat2',
-            'a_fait_cia', 'date_obtention_cia', 'a_fait_ba1', 'date_obtention_ba1',
-            'a_fait_ba2', 'date_obtention_ba2', 'a_fait_bmp1', 'date_obtention_bmp1',
-            'a_fait_bmp2', 'date_obtention_bmp2', 'a_fait_bs', 'date_obtention_bs',
-            'a_fait_ct2', 'date_obtention_ct2', 'a_fait_apli', 'date_obtention_apli',
-            'a_fait_cfcu', 'date_obtention_cfcu', 'a_fait_cem', 'date_obtention_cem',
-            'a_fait_certificat_etat_major', 'date_obtention_certificat_etat_major',
-            'a_fait_ecole_guerre', 'date_obtention_ecole_guerre',
-            'position_actuelle', 'fonction_passee', 'fonction_actuelle', 'telephone',
-            'sexe', 'groupe_sanguin', 'personne_a_contacter', 'telephone_personne_contacter'
-        ];
     }
 }

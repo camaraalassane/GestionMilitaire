@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Militaire;
 use App\Models\Alerte;
 use App\Models\Grade;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Inertia\Inertia;
@@ -40,14 +41,28 @@ class DashboardController extends Controller
                 ] : null,
             ]);
 
+        $stats = Cache::remember('dashboard:statistiques', 300, function () {
+            $retN = $this->getCachedSection('retraitesN');
+            $retN1 = $this->getCachedSection('retraitesN1');
+            $propN = $this->getCachedSection('proposablesN');
+            $propN1 = $this->getCachedSection('proposablesN1');
+
+            return [
+                'total_retraites_n' => $retN['total'],
+                'total_retraites_n1' => $retN1['total'],
+                'total_proposables_n' => $propN['total'],
+                'total_proposables_n1' => $propN1['total'],
+            ];
+        });
+
         $statistiques = [
             'total_militaires' => Militaire::count(),
             'militaires_actifs' => Militaire::where('statut', 'actif')->count(),
             'alertes_non_vues' => Alerte::where('est_vue', false)->count(),
-            'total_retraites_n' => 0,
-            'total_retraites_n1' => 0,
-            'total_proposables_n' => 0,
-            'total_proposables_n1' => 0,
+            'total_retraites_n' => $stats['total_retraites_n'] ?? 0,
+            'total_retraites_n1' => $stats['total_retraites_n1'] ?? 0,
+            'total_proposables_n' => $stats['total_proposables_n'] ?? 0,
+            'total_proposables_n1' => $stats['total_proposables_n1'] ?? 0,
         ];
 
         $grades = Grade::withCount(['militaires' => fn($q) => $q->where('statut', 'actif')])
@@ -59,101 +74,117 @@ class DashboardController extends Controller
                 'militaires_count' => $g->militaires_count,
             ]);
 
+        $initialSection = $this->getCachedSection('retraitesN');
+
         return Inertia::render('Dashboard', [
             'alertesNonVues' => $alertesNonVues,
             'statistiques' => $statistiques,
             'grades' => $grades,
+            'initialSection' => $initialSection,
         ]);
     }
 
     /**
-     * Charge une section spécifique du tableau de bord.
+     * Charge une section spécifique du tableau de bord depuis le cache ou la calcule.
      */
     public function section(Request $request)
     {
-        $section = $request->get('section');
+        $section = $request->get('section', 'retraitesN');
+        $data = $this->getCachedSection($section);
+        return response()->json($data);
+    }
 
+    /**
+     * Récupère les données d'une section mises en cache.
+     */
+    public function getCachedSection(string $section): array
+    {
+        return Cache::remember("dashboard:section:{$section}", 300, function () use ($section) {
+            return $this->buildSectionData($section);
+        });
+    }
+
+    /**
+     * Construit les données pour une section demandée.
+     */
+    private function buildSectionData(string $section): array
+    {
         switch ($section) {
             case 'retraitesN':
                 $result = $this->calculerRetraitesPourAnnee(0);
-                $data = $result['retraites'];
-                $title = "Retraites - Année {$result['annee']}";
-                $icon = 'pi pi-calendar text-red-500';
-                $total = $result['total'];
-                $sortField = 'date_retraite';
-                $columns = [
-                    ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
-                    ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
-                    ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
-                    ['field' => 'date_retraite_formatted', 'header' => 'Date de retraite', 'sortable' => true],
+                return [
+                    'data' => $result['retraites'],
+                    'title' => "Retraites - Année {$result['annee']}",
+                    'icon' => 'pi pi-calendar text-red-500',
+                    'total' => $result['total'],
+                    'sortField' => 'date_retraite',
+                    'columns' => [
+                        ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
+                        ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
+                        ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
+                        ['field' => 'date_retraite_formatted', 'header' => 'Date de retraite', 'sortable' => true],
+                    ],
                 ];
-                break;
 
             case 'retraitesN1':
                 $result = $this->calculerRetraitesPourAnnee(1);
-                $data = $result['retraites'];
-                $title = "Retraites - Année {$result['annee']}";
-                $icon = 'pi pi-calendar-plus text-orange-500';
-                $total = $result['total'];
-                $sortField = 'date_retraite';
-                $columns = [
-                    ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
-                    ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
-                    ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
-                    ['field' => 'date_retraite_formatted', 'header' => 'Date de retraite', 'sortable' => true],
+                return [
+                    'data' => $result['retraites'],
+                    'title' => "Retraites - Année {$result['annee']}",
+                    'icon' => 'pi pi-calendar-plus text-orange-500',
+                    'total' => $result['total'],
+                    'sortField' => 'date_retraite',
+                    'columns' => [
+                        ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
+                        ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
+                        ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
+                        ['field' => 'date_retraite_formatted', 'header' => 'Date de retraite', 'sortable' => true],
+                    ],
                 ];
-                break;
 
             case 'proposablesN':
                 $result = $this->calculerProposablesPourAnnee(0);
-                $data = $result['proposables'];
-                $title = "Proposables - Année {$result['annee']}";
-                $icon = 'pi pi-star text-purple-500';
-                $total = $result['total'];
-                $sortField = 'date_proposition';
-                $columns = [
-                    ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
-                    ['field' => 'anciennete_grade_formatted', 'header' => 'Ancienneté grade', 'sortable' => true],
-                    ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
-                    ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
-                    ['field' => 'grade_cible', 'header' => 'Grade cible', 'sortable' => true],
-                    ['field' => 'date_anciennete_formatted', 'header' => 'Date ancienneté', 'sortable' => true],
-                    ['field' => 'date_proposition_formatted', 'header' => 'Date proposition', 'sortable' => true],
+                return [
+                    'data' => $result['proposables'],
+                    'title' => "Proposables - Année {$result['annee']}",
+                    'icon' => 'pi pi-star text-purple-500',
+                    'total' => $result['total'],
+                    'sortField' => 'date_proposition',
+                    'columns' => [
+                        ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
+                        ['field' => 'anciennete_grade_formatted', 'header' => 'Ancienneté grade', 'sortable' => true],
+                        ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
+                        ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
+                        ['field' => 'grade_cible', 'header' => 'Grade cible', 'sortable' => true],
+                        ['field' => 'date_anciennete_formatted', 'header' => 'Date ancienneté', 'sortable' => true],
+                        ['field' => 'date_proposition_formatted', 'header' => 'Date proposition', 'sortable' => true],
+                    ],
                 ];
-                break;
 
             case 'proposablesN1':
                 $proposablesN = $this->calculerProposablesPourAnnee(0);
                 $exclusIds = collect($proposablesN['proposables'])->pluck('id')->toArray();
                 $result = $this->calculerProposablesPourAnnee(1, $exclusIds);
-                $data = $result['proposables'];
-                $title = "Proposables - Année {$result['annee']}";
-                $icon = 'pi pi-star text-indigo-500';
-                $total = $result['total'];
-                $sortField = 'date_proposition';
-                $columns = [
-                    ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
-                    ['field' => 'anciennete_grade_formatted', 'header' => 'Ancienneté grade', 'sortable' => true],
-                    ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
-                    ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
-                    ['field' => 'grade_cible', 'header' => 'Grade cible', 'sortable' => true],
-                    ['field' => 'date_anciennete_formatted', 'header' => 'Date ancienneté', 'sortable' => true],
-                    ['field' => 'date_proposition_formatted', 'header' => 'Date proposition', 'sortable' => true],
+                return [
+                    'data' => $result['proposables'],
+                    'title' => "Proposables - Année {$result['annee']}",
+                    'icon' => 'pi pi-star text-indigo-500',
+                    'total' => $result['total'],
+                    'sortField' => 'date_proposition',
+                    'columns' => [
+                        ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
+                        ['field' => 'anciennete_grade_formatted', 'header' => 'Ancienneté grade', 'sortable' => true],
+                        ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
+                        ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
+                        ['field' => 'grade_cible', 'header' => 'Grade cible', 'sortable' => true],
+                        ['field' => 'date_anciennete_formatted', 'header' => 'Date ancienneté', 'sortable' => true],
+                        ['field' => 'date_proposition_formatted', 'header' => 'Date proposition', 'sortable' => true],
+                    ],
                 ];
-                break;
 
             default:
                 abort(400, 'Section invalide');
         }
-
-        return response()->json([
-            'data' => $data,
-            'title' => $title,
-            'icon' => $icon,
-            'total' => $total,
-            'sortField' => $sortField,
-            'columns' => $columns,
-        ]);
     }
 
     // -------------------------------------------------------------------------
@@ -324,7 +355,7 @@ class DashboardController extends Controller
         $grade = $militaire->grade_actuel;
         $age = $militaire->age;
         $certificatsObtenus = $militaire->certificats->pluck('niveau_certificat')->toArray();
-        $conditionsBase = !$militaire->a_fait_justice && !$militaire->a_fait_discipline;
+        $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
         
         // Calcul de l'ancienneté dans le grade au 31 décembre de l'année de référence
         $dateReference = Carbon::create($anneeReference, 12, 31, 23, 59, 59);

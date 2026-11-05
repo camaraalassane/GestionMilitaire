@@ -1,31 +1,42 @@
 <template>
     <AuthenticatedLayout>
-        <div class="py-12">
-            <!-- Header -->
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 px-4 md:px-0">
-                <h2 class="font-semibold text-xl text-sky-600">Gestion des Militaires</h2>
-                <div class="flex flex-wrap gap-3">
-                    <button @click="createMilitaire"
-                        class="px-4 py-2 bg-white text-sky-600 rounded-lg font-medium hover:bg-sky-50 transition-colors flex items-center gap-2 shadow-sm text-sm md:text-base">
-                        <i class="pi pi-plus text-sm md:text-base"></i> Nouveau militaire
-                    </button>
-                    <button @click="importExcel"
-                        class="px-4 py-2 bg-white text-emerald-600 rounded-lg font-medium hover:bg-emerald-50 transition-colors flex items-center gap-2 shadow-sm text-sm md:text-base">
-                        <i class="pi pi-upload text-sm md:text-base"></i> Importer Excel
-                    </button>
-                    <button @click="openExportModal"
-                        class="px-4 py-2 bg-white text-blue-600 rounded-lg font-medium hover:bg-blue-50 transition-colors flex items-center gap-2 shadow-sm text-sm md:text-base">
-                        <i class="pi pi-file-excel text-sm md:text-base"></i> Exporter
-                    </button>
-                </div>
+        <template #header>
+            <div class="flex items-center justify-between">
+                <h2 class="font-semibold text-xl text-white leading-tight">
+                    Gestion du Personnel Militaire
+                </h2>
             </div>
+        </template>
 
+        <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+                <!-- Header et barre d'actions -->
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                    <div class="min-w-0">
+                        <h2 class="font-bold text-xl md:text-2xl text-sky-950">Gestion du Personnel Militaire</h2>
+                        <p class="text-xs text-slate-500 mt-1">Annuaire et suivi du personnel</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <button @click="createMilitaire" type="button"
+                            class="px-3.5 py-2 bg-gradient-to-r from-sky-800 to-sky-700 text-white rounded-lg font-semibold hover:from-sky-900 hover:to-sky-800 transition-all flex items-center gap-2 shadow-xs text-xs sm:text-sm whitespace-nowrap cursor-pointer">
+                            <i class="pi pi-plus text-xs"></i> <span>Nouveau personnel</span>
+                        </button>
+                        <button @click="importExcel" type="button"
+                            class="px-3.5 py-2 bg-white text-sky-900 rounded-lg font-semibold hover:bg-sky-50 transition-colors flex items-center gap-2 shadow-xs text-xs sm:text-sm border border-sky-200 whitespace-nowrap cursor-pointer">
+                            <i class="pi pi-upload text-xs"></i> <span>Importer Excel</span>
+                        </button>
+                        <button @click="openExportModal" type="button"
+                            class="px-3.5 py-2 bg-white text-sky-900 rounded-lg font-semibold hover:bg-sky-50 transition-colors flex items-center gap-2 shadow-xs text-xs sm:text-sm border border-sky-200 whitespace-nowrap cursor-pointer">
+                            <i class="pi pi-file-excel text-xs"></i> <span>Exporter</span>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Statistiques -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                    <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-sky-500">
+                    <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-sky-900">
                         <div class="text-sm text-gray-500">Total militaires</div>
-                        <div class="text-xl md:text-2xl font-bold text-sky-600">{{ statistiques.total }}</div>
+                        <div class="text-xl md:text-2xl font-bold text-sky-950">{{ statistiques.total }}</div>
                     </div>
                     <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-emerald-500">
                         <div class="text-sm text-gray-500">Militaires actifs</div>
@@ -44,31 +55,30 @@
                 <!-- Filtres -->
                 <div class="bg-white overflow-hidden shadow-sm rounded-lg mb-6">
                     <div class="p-4">
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Recherche</label>
-                                <span class="p-input-icon-left w-full">
-                                    <i class="pi pi-search" />
-                                    <InputText v-model="filters.search" placeholder="Rechercher..." class="w-full"
+                                <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Recherche</label>
+                                <div class="relative w-full">
+                                    <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs z-10"></i>
+                                    <InputText v-model="filters.search" placeholder="Nom, matricule, NINA..." class="w-full text-sm !pl-8"
                                         @input="onSearchInput" />
-                                </span>
+                                </div>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Grade</label>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Grade</label>
                                 <Select v-model="filters.grade" :options="gradeOptions" optionLabel="label"
-                                    optionValue="value" placeholder="Tous les grades" class="w-full" showClear
+                                    optionValue="value" placeholder="Tous les grades" class="w-full text-sm" showClear
                                     @change="onFilterChange" />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Statut</label>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Statut</label>
                                 <Select v-model="filters.statut" :options="statutOptions" optionLabel="label"
-                                    optionValue="value" placeholder="Tous les statuts" class="w-full" showClear
+                                    optionValue="value" placeholder="Tous les statuts" class="w-full text-sm" showClear
                                     @change="onFilterChange" />
                             </div>
                             <div>
-                                <div class="h-7 mb-1"></div>
                                 <Button label="Réinitialiser" icon="pi pi-times"
-                                    class="p-button-sm bg-gray-500 hover:bg-gray-600 border-gray-500 text-white w-full md:w-auto"
+                                    class="p-button-sm bg-gray-500 hover:bg-gray-600 border-gray-500 text-white w-full"
                                     @click="resetFilters" />
                             </div>
                         </div>
@@ -82,61 +92,75 @@
                             paginator lazy :rows="militaires.per_page" :totalRecords="militaires.total"
                             @page="onPageChange" class="p-datatable-sm">
 
-                            <!-- Colonne Matricule -->
-                            <Column field="matricule" header="Matricule" style="min-width: 100px;">
+                            <!-- Colonne Photo d'identité (3:4 ratio miniature) -->
+                            <Column header="Photo" style="width: 60px;">
                                 <template #body="slotProps">
-                                    <Tag :value="slotProps.data.matricule"
-                                        style="background: #bae6fd; color: #0369a1;" />
+                                    <div class="w-10 h-12 rounded bg-slate-100 flex items-center justify-center overflow-hidden border border-slate-200 shadow-2xs">
+                                        <img v-if="slotProps.data.photo_url" :src="slotProps.data.photo_url" :alt="slotProps.data.nom"
+                                            class="w-full h-full object-cover" />
+                                        <i v-else class="pi pi-user text-slate-400 text-base"></i>
+                                    </div>
+                                </template>
+                            </Column>
+
+                            <!-- Colonne Matricule -->
+                            <Column header="Matricule" style="min-width: 120px;">
+                                <template #body="slotProps">
+                                    <div class="flex flex-col gap-0.5">
+                                        <Tag :value="slotProps.data.matricule"
+                                            style="background: #e0f2fe; color: #075985;" class="font-mono text-xs font-semibold" />
+                                        <span v-if="slotProps.data.numero_nina" class="text-[11px] text-slate-500 font-mono">
+                                            NINA: {{ slotProps.data.numero_nina }}
+                                        </span>
+                                    </div>
                                 </template>
                             </Column>
 
                             <!-- Colonne Nom & Prénom -->
-                            <Column field="nom" header="Nom & Prénom" style="min-width: 160px;">
+                            <Column field="nom" header="Nom & Prénom" style="min-width: 170px;">
                                 <template #body="slotProps">
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex items-center gap-1.5">
                                         <Button :label="slotProps.data.nom + ' ' + slotProps.data.prenom"
-                                            class="p-button-link p-0 text-sky-600 hover:text-sky-700 font-medium text-left"
+                                            class="p-button-link p-0 text-sky-900 hover:text-sky-700 font-bold text-left text-sm"
                                             @click="viewMilitaire(slotProps.data.id)" />
                                         <Badge v-if="slotProps.data.alertes_count > 0" value="!"
-                                            style="background: #f97316; color: white;" class="ml-2" />
+                                            style="background: #f97316; color: white;" class="ml-1" />
                                     </div>
                                 </template>
                             </Column>
 
                             <!-- Colonne Grade -->
-                            <Column field="grade_actuel" header="Grade" style="min-width: 110px;">
+                            <Column field="grade_actuel" header="Grade" style="min-width: 120px;">
                                 <template #body="slotProps">
                                     <Tag :value="slotProps.data.grade_actuel"
-                                        style="background: #7dd3fc; color: #0369a1;" />
+                                        style="background: #bae6fd; color: #0369a1;" class="text-xs font-semibold" />
                                 </template>
                             </Column>
 
-                            <!-- Colonne Téléphone ✅ NOUVEAU -->
+                            <!-- Colonne Unité & Région -->
+                            <Column header="Affectation" style="min-width: 160px;">
+                                <template #body="slotProps">
+                                    <div class="text-xs">
+                                        <div class="font-semibold text-slate-800">{{ slotProps.data.unite || '-' }}</div>
+                                        <div class="text-slate-500 text-[11px]">{{ slotProps.data.region || '-' }}</div>
+                                    </div>
+                                </template>
+                            </Column>
+
+                            <!-- Colonne Téléphone -->
                             <Column field="telephone" header="Téléphone" style="min-width: 120px;">
                                 <template #body="slotProps">
-                                    <span class="text-sm">{{ slotProps.data.telephone || '-' }}</span>
+                                    <span class="text-xs font-medium text-slate-700">{{ slotProps.data.telephone || '-' }}</span>
                                 </template>
                             </Column>
 
-                            <!-- Colonne Entrée service -->
-                            <Column field="date_entree_service" header="Entrée service" style="min-width: 110px;">
+                            <!-- Colonne Âge & Ancienneté -->
+                            <Column header="Âge / Ancienneté" style="min-width: 130px;">
                                 <template #body="slotProps">
-                                    <span class="text-sm">{{ slotProps.data.date_entree_service || '-' }}</span>
-                                </template>
-                            </Column>
-
-                            <!-- Colonne Âge -->
-                            <Column header="Âge" style="min-width: 70px;">
-                                <template #body="slotProps">
-                                    <Tag :value="slotProps.data.age + ' ans'"
-                                        style="background: #7dd3fc; color: #0369a1;" />
-                                </template>
-                            </Column>
-
-                            <!-- Colonne Ancienneté -->
-                            <Column header="Ancienneté" style="min-width: 90px;">
-                                <template #body="slotProps">
-                                    <span class="text-sm">{{ formatAnciennete(slotProps.data.anciennete) }}</span>
+                                    <div class="text-xs">
+                                        <span class="font-medium text-slate-800">{{ slotProps.data.age ? slotProps.data.age + ' ans' : '-' }}</span>
+                                        <span class="text-slate-400 block text-[11px]">{{ formatAnciennete(slotProps.data.anciennete) }}</span>
+                                    </div>
                                 </template>
                             </Column>
 

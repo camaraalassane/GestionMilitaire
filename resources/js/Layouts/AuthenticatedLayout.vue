@@ -5,17 +5,23 @@
         <div
             :class="['transition-all duration-300', !isMobile && sidebarOpen ? 'lg:ml-64' : (!isMobile ? 'lg:ml-20' : '')]">
 
-            <header class="bg-gradient-to-r from-sky-500 to-sky-700 shadow-sm z-10">
+            <header class="bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 shadow-md z-10 border-b border-sky-600/30">
                 <div class="flex justify-between items-center px-4 py-3">
                     <button @click="toggleSidebarMobile" class="lg:hidden text-white">
                         <i class="pi pi-bars text-xl"></i>
                     </button>
 
-                    <div class="lg:hidden flex-1 text-center">
-                        <h1 class="text-lg font-semibold text-white">{{ title }}</h1>
+                    <div class="lg:hidden flex-1 text-center min-w-0 px-2">
+                        <slot name="header">
+                            <h1 class="text-lg font-semibold text-white truncate">{{ title }}</h1>
+                        </slot>
                     </div>
 
-                    <h1 class="text-xl font-semibold text-white hidden lg:block">{{ title }}</h1>
+                    <div class="hidden lg:block flex-1 min-w-0 pr-4">
+                        <slot name="header">
+                            <h1 class="text-xl font-semibold text-white truncate">{{ title }}</h1>
+                        </slot>
+                    </div>
 
                     <div class="lg:hidden w-8"></div>
 

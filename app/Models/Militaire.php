@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -12,40 +13,108 @@ use Carbon\Carbon;
 
 class Militaire extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'matricule',
+        'numero_nina',
         'nom',
         'prenom',
+        'photo',
         'date_naissance',
         'lieu_naissance',
         'date_entree_service',
         'grade_actuel',
+        'categorie',
         'date_derniere_promotion',
         'specialite',
+        'origine_formation',
         'position_actuelle',
+        'unite',
+        'region',
+        'date_mutation',
         'fonction_passee',
         'fonction_actuelle',
         'telephone',
         'sexe',
         'groupe_sanguin',
+        'taille',
+        'status_sanitaire',
+        'engagement_ops',
         'personne_a_contacter',
         'telephone_personne_contacter',
         'statut',
         'a_permis_conduire',
         'antecedent_judiciaire',
         'antecedent_disciplinaire',
+        'decorations',
+        'diplomes_academiques',
+        'observations',
+        'date_deces',
+        'circonstances_deces',
+        'motif_radiation',
+        'reference_decision',
+        'unite_transfert',
+        'motif_transfert',
+    ];
+
+    protected $appends = [
+        'photo_url',
     ];
 
     protected $casts = [
         'date_naissance' => 'date',
         'date_entree_service' => 'date',
         'date_derniere_promotion' => 'date',
+        'date_mutation' => 'date',
+        'date_deces' => 'date',
         'a_permis_conduire' => 'boolean',
         'antecedent_judiciaire' => 'boolean',
         'antecedent_disciplinaire' => 'boolean',
     ];
+
+    /**
+     * Actions automatiques du modèle.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Militaire $militaire) {
+            // Si le militaire est actif mais que son âge limite de retraite est déjà dépassé,
+            // on le bascule automatiquement en statut 'retraité'.
+            if ($militaire->statut === 'actif' && $militaire->estRetraiteDepassee()) {
+                $militaire->statut = 'retraité';
+            }
+
+            // Déduction automatique de la catégorie statutaire si le grade est connu
+            if (empty($militaire->categorie) && !empty($militaire->grade_actuel)) {
+                $grade = Grade::where('nom_grade', $militaire->grade_actuel)
+                    ->orWhere('code_grade', $militaire->grade_actuel)
+                    ->first();
+                $militaire->categorie = $grade ? $grade->categorie_statutaire : Grade::determinerCategorie($militaire->grade_actuel);
+            }
+        });
+
+        static::saved(function () {
+            \Illuminate\Support\Facades\Cache::forget('eligibilites:all_computed_data');
+            \Illuminate\Support\Facades\Cache::forget('dashboard:statistiques');
+        });
+
+        static::deleted(function () {
+            \Illuminate\Support\Facades\Cache::forget('eligibilites:all_computed_data');
+            \Illuminate\Support\Facades\Cache::forget('dashboard:statistiques');
+        });
+    }
+
+    public function getPhotoUrlAttribute(): ?string
+    {
+        if ($this->photo) {
+            if (str_starts_with($this->photo, 'http://') || str_starts_with($this->photo, 'https://')) {
+                return $this->photo;
+            }
+            return asset('storage/' . $this->photo);
+        }
+        return null;
+    }
 
     // =========================================================
     // RELATIONS
@@ -72,6 +141,11 @@ class Militaire extends Model
         return $this->hasMany(Contrat::class);
     }
 
+    public function affectations(): HasMany
+    {
+        return $this->hasMany(Affectation::class)->orderBy('date_mutation', 'desc')->orderBy('id', 'desc');
+    }
+
     public function contratActif(): HasOne
     {
         return $this->hasOne(Contrat::class)->where('statut', 'actif')->latest('date_debut');
@@ -86,23 +160,33 @@ class Militaire extends Model
     // MÉTHODES D'ANCIENNETÉ
     // =========================================================
 
+    private static ?Carbon $cachedDateReference = null;
+
     private static function getDateReference(): Carbon
     {
-        $currentYear = Carbon::now()->year;
-        return Carbon::create($currentYear, 12, 31, 23, 59, 59);
+        if (self::$cachedDateReference === null) {
+            $currentYear = Carbon::now()->year;
+            self::$cachedDateReference = Carbon::create($currentYear, 12, 31, 23, 59, 59);
+        }
+        return self::$cachedDateReference;
     }
 
     public function getAgeAttribute(): int
     {
         if (!$this->date_naissance) return 0;
-        return Carbon::parse($this->date_naissance)->age;
+        return $this->date_naissance instanceof Carbon 
+            ? $this->date_naissance->age 
+            : Carbon::parse($this->date_naissance)->age;
     }
 
     public function getAncienneteAttribute(): int
     {
         if (!$this->date_entree_service) return 0;
         $dateReference = self::getDateReference();
-        return Carbon::parse($this->date_entree_service)->diffInYears($dateReference);
+        $dateEntree = $this->date_entree_service instanceof Carbon 
+            ? $this->date_entree_service 
+            : Carbon::parse($this->date_entree_service);
+        return $dateEntree->diffInYears($dateReference);
     }
 
     public function getAncienneteGradeAttribute(): int
@@ -110,7 +194,10 @@ class Militaire extends Model
         $dateReference = self::getDateReference();
 
         if ($this->date_derniere_promotion) {
-            return Carbon::parse($this->date_derniere_promotion)->diffInYears($dateReference);
+            $datePromo = $this->date_derniere_promotion instanceof Carbon 
+                ? $this->date_derniere_promotion 
+                : Carbon::parse($this->date_derniere_promotion);
+            return $datePromo->diffInYears($dateReference);
         }
         return $this->getAncienneteAttribute();
     }
@@ -149,23 +236,35 @@ class Militaire extends Model
 
     public function calculerDateRetraite(): ?Carbon
     {
-        if (!$this->date_naissance) return null;
+        if (!$this->date_naissance || !$this->grade_actuel) return null;
         
-        $grade = Grade::where('nom_grade', $this->grade_actuel)->first();
+        $ageRetraite = Grade::getRetraiteForGrade($this->grade_actuel);
 
-        if ($grade && $grade->retraite_obligatoire) {
-            $ageRetraite = $grade->retraite_obligatoire;
+        if ($ageRetraite) {
             return Carbon::parse($this->date_naissance)->addYears($ageRetraite);
         }
 
         return null;
     }
 
+    /**
+     * Vérifie si le militaire a dépassé sa limite d'âge de départ à la retraite.
+     */
+    public function estRetraiteDepassee(): bool
+    {
+        $dateRetraite = $this->calculerDateRetraite();
+        return $dateRetraite !== null && $dateRetraite->isPast();
+    }
+
+    /**
+     * Vérifie si le militaire est éligible au départ à la retraite dans les 6 mois à venir.
+     */
     public function estEligibleRetraite(): bool
     {
         $dateRetraite = $this->calculerDateRetraite();
         if ($dateRetraite) {
-            return Carbon::now()->diffInMonths($dateRetraite) <= 6;
+            $now = Carbon::now();
+            return $dateRetraite->isFuture() && $now->diffInMonths($dateRetraite) <= 6;
         }
         return false;
     }

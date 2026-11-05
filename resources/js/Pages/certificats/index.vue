@@ -1,20 +1,21 @@
 <template>
     <AuthenticatedLayout>
-        
-        <div class="flex justify-between items-center">
-            <h2 class="font-semibold text-xl text-sky-600">
-                Liste des certificats
-            </h2>
-            <div class="flex items-center gap-3">
-                <Badge :value="`${certificats.total} certificats`" 
-                       style="background: #0284c7; color: white;" 
-                       size="large" />
-                <Button label="Nouveau certificat" 
-                        icon="pi pi-plus"
-                        class="p-button-sm bg-sky-600 hover:bg-sky-700 border-sky-600 text-white"
-                        @click="createCertificat" />
+        <template #header>
+            <div class="flex justify-between items-center">
+                <h2 class="font-semibold text-xl text-white">
+                    Liste des certificats
+                </h2>
+                <div class="flex items-center gap-3">
+                    <span class="bg-white/20 text-white px-3 py-1 rounded-full text-xs font-semibold">
+                        {{ certificats.total }} certificat(s)
+                    </span>
+                    <Button label="Nouveau certificat" 
+                            icon="pi pi-plus"
+                            class="p-button-sm !bg-white/20 hover:!bg-white/30 !text-white !border !border-white/40 font-semibold shadow-xs"
+                            @click="createCertificat" />
+                </div>
             </div>
-        </div>
+        </template>
         
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">

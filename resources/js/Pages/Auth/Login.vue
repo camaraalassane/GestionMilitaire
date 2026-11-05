@@ -1,5 +1,5 @@
 <template>
-    <div class="h-screen flex items-center justify-center bg-gradient-to-br from-sky-500 via-sky-600 to-sky-700 relative overflow-hidden">
+    <div class="h-screen flex items-center justify-center bg-gradient-to-br from-sky-950 via-sky-900 to-slate-950 relative overflow-hidden">
         <!-- Formes décoratives animées -->
         <div class="absolute inset-0 overflow-hidden">
             <div class="absolute -top-40 -right-40 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
@@ -12,15 +12,15 @@
                 <div class="inline-flex items-center justify-center w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl shadow-lg mb-2 transition-all duration-300 hover:scale-105">
                     <i class="pi pi-shield text-2xl text-white"></i>
                 </div>
-                <h1 class="text-white text-xl font-bold tracking-tight">Suivi personnel</h1>
-                <p class="text-white/70 text-[11px] mt-0.5">Application de gestion</p>
+                <h1 class="text-white text-xl font-bold tracking-tight">Suivi du personnel</h1>
+                <p class="text-white/70 text-[11px] mt-0.5">Application de gestion militaire</p>
             </div>
             
             <!-- Carte de connexion - ultra compacte -->
             <Card class="shadow-2xl border-0 transition-all duration-300">
                 <template #header>
                     <div class="text-center py-3 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
-                        <div class="inline-flex items-center justify-center w-10 h-10 bg-gradient-to-r from-sky-500 to-sky-600 rounded-lg shadow-md mb-1">
+                        <div class="inline-flex items-center justify-center w-10 h-10 bg-gradient-to-r from-sky-800 to-sky-700 rounded-lg shadow-md mb-1">
                             <i class="pi pi-user text-base text-white"></i>
                         </div>
                         <h2 class="text-lg font-bold text-gray-800">Se connecter</h2>

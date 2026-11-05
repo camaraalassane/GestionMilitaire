@@ -24,6 +24,10 @@ Route::get('/dashboard', function () {
     if (auth()->user()->isSuperAdmin()) {
         return redirect()->route('users.index');
     }
+    if (!auth()->user()->isAdmin()) {
+        auth()->logout();
+        return redirect()->route('login')->with('error', 'Votre compte est en attente d\'activation par un administrateur.');
+    }
     return app(DashboardController::class)->index();
 })->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -41,6 +45,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/alertes/{alerte}/marquer-vue', [AlerteController::class, 'marquerVue'])->name('alertes.marquer-vue');
     Route::post('/alertes/marquer-tout-vue', [AlerteController::class, 'marquerToutVue'])->name('alertes.marquer-tout-vue');
     Route::post('/alertes/check-renouvellements', [AlerteController::class, 'checkRenouvellements'])->name('alertes.check-renouvellements');
+    Route::post('/alertes/check-mutations', [AlerteController::class, 'checkMutations'])->name('alertes.check-mutations');
     Route::post('/alertes/generer', [AlerteController::class, 'genererAlertes'])->name('alertes.generer');
 
     // Contrats
@@ -50,7 +55,6 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/contrats/historique/{militaire}', [ContratController::class, 'historique'])->name('contrats.historique');
     Route::post('/contrats/check-alerts', [ContratController::class, 'checkAndGenerateAlerts'])->name('contrats.check-alerts');
     Route::get('/contrats/stats', [ContratController::class, 'stats'])->name('contrats.stats');
-    Route::post('/contrats/auto-renew-all', [ContratController::class, 'autoRenewAll'])->name('contrats.auto-renew-all');
     Route::post('/contrats/annuler-renouvellement', [ContratController::class, 'annulerRenouvellement'])->name('contrats.annuler-renouvellement');
 
     // Grades
@@ -61,12 +65,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     // Certificats
     Route::get('/certificats', [CertificatController::class, 'index'])->name('certificats.index');
-    Route::get('/certificats/create', [CertificatController::class, 'create'])->name('certificats.create');
-    Route::post('/certificats', [CertificatController::class, 'store'])->name('certificats.store');
     Route::get('/certificats/{certificat}', [CertificatController::class, 'show'])->name('certificats.show');
-    Route::get('/certificats/{certificat}/edit', [CertificatController::class, 'edit'])->name('certificats.edit');
-    Route::put('/certificats/{certificat}', [CertificatController::class, 'update'])->name('certificats.update');
-    Route::delete('/certificats/{certificat}', [CertificatController::class, 'destroy'])->name('certificats.destroy');
     Route::get('/certificats/document/{id}/download', [CertificatDocumentController::class, 'download'])
         ->name('certificats.document.download');
 
@@ -87,15 +86,13 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     // Eligibilites
     Route::get('/eligibilites', [EligibiliteController::class, 'index'])->name('eligibilites.index');
-    Route::get('/eligibilites/stats', [EligibiliteController::class, 'getStats'])->name('eligibilites.stats');
     Route::get('/eligibilites/filtered', [EligibiliteController::class, 'getFiltered'])->name('eligibilites.filtered');
     Route::get('/eligibilites/export', [EligibiliteController::class, 'export'])->name('eligibilites.export');
-    Route::post('/eligibilites/invalidate-cache', [EligibiliteController::class, 'invalidateCache'])->name('eligibilites.invalidate-cache');
 });
 
 // Routes réservées au Super Administrateur
 Route::middleware(['auth', 'super_admin'])->group(function () {
-    Route::resource('users', App\Http\Controllers\UserController::class);
+    Route::resource('users', App\Http\Controllers\UserController::class)->except(['show']);
     Route::get('/activity-logs', [App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-logs.index');
 });
 

@@ -1,17 +1,17 @@
 <template>
     <AuthenticatedLayout>
-        <div class="bg-gradient-to-r from-emerald-500 to-emerald-700 py-4 px-6">
+        <template #header>
             <div class="flex justify-between items-center">
                 <h2 class="font-semibold text-xl text-white">
                     Gestion des contrats
                 </h2>
                 <div class="flex gap-2">
-                    <span class="bg-white/20 text-white px-3 py-1 rounded-full text-sm">
+                    <span class="bg-white/20 text-white px-3 py-1 rounded-full text-sm font-semibold">
                         {{ militairesRenouveles.length }} militaire(s) renouvelé(s)
                     </span>
                 </div>
             </div>
-        </div>
+        </template>
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">

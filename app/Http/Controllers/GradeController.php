@@ -40,7 +40,11 @@ class GradeController extends Controller
             $query->where('type_grade', $request->type);
         }
 
-        $grades = $query->orderBy('ordre')
+        $grades = $query->withCount([
+                'militaires as effectif_total',
+                'militaires as effectif_actif' => fn ($q) => $q->where('statut', 'actif'),
+            ])
+            ->orderBy('ordre')
             ->paginate(20)
             ->withQueryString()
             ->through(fn ($grade) => [
@@ -49,8 +53,8 @@ class GradeController extends Controller
                 'nom_grade' => $grade->nom_grade,
                 'type_grade' => $grade->type_grade,
                 'ordre' => $grade->ordre,
-                'effectif_actif' => $grade->militaires()->where('statut', 'actif')->count(),
-                'effectif_total' => $grade->militaires()->count(),
+                'effectif_actif' => $grade->effectif_actif,
+                'effectif_total' => $grade->effectif_total,
             ]);
 
         // Statistiques globales
@@ -113,7 +117,7 @@ class GradeController extends Controller
                 'nom' => $militaire->nom,
                 'prenom' => $militaire->prenom,
                 'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
-                'date_retraite' => $militaire->date_retraite?->format('d/m/Y'),
+                'date_retraite' => $militaire->calculerDateRetraite()?->format('d/m/Y'),
                 'specialite' => $militaire->specialite,
                 'age' => $militaire->age,
                 'anciennete' => $militaire->anciennete,

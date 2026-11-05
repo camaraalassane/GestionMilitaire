@@ -29,15 +29,15 @@ class User extends Authenticatable
      */
     public function isSuperAdmin()
     {
-        return $this->role === 1;
+        return (int) $this->role === 1;
     }
 
     /**
-     * Check if user is an admin
+     * Check if user is an admin or super admin
      */
     public function isAdmin()
     {
-        return $this->role === 2;
+        return in_array((int) $this->role, [1, 2]);
     }
 
     /**
@@ -60,6 +60,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => 'integer',
         ];
     }
 }

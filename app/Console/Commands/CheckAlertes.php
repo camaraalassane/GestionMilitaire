@@ -23,15 +23,29 @@ class CheckAlertes extends Command
         $totalForm = 0;
         $totalRetraite = 0;
 
+        $retraitesBasculees = 0;
         foreach ($militaires as $militaire) {
+            // Si la date limite de retraite est dépassée, basculer automatiquement en statut 'retraité'
+            if ($militaire->estRetraiteDepassee()) {
+                $militaire->statut = 'retraité';
+                $militaire->save();
+                $retraitesBasculees++;
+                \Log::info("Militaire {$militaire->matricule} ({$militaire->nom} {$militaire->prenom}) basculé automatiquement en retraité.");
+                continue;
+            }
+
             // Vérifier les promotions
             $totalPromo += $this->checkPromotions($militaire);
             
             // Vérifier les formations (certificats)
-            $totalForm + $this->checkFormationsOfficiers($militaire);
+            $totalForm += $this->checkFormationsOfficiers($militaire);
             
             // Vérifier les retraites
             $totalRetraite += $this->checkRetraites($militaire);
+        }
+
+        if ($retraitesBasculees > 0) {
+            $this->info("{$retraitesBasculees} militaire(s) ayant dépassé l'âge limite ont été basculés en statut 'retraité'.");
         }
 
         $total = $totalPromo + $totalForm + $totalRetraite;
@@ -61,7 +75,8 @@ class CheckAlertes extends Command
         $grade = $militaire->grade_actuel;
         $anciennete = $militaire->anciennete;
         $ancienneteGrade = $militaire->ancienneteGrade;
-        $conditionsBase = !$militaire->a_fait_justice && !$militaire->a_fait_discipline;
+        $age = $militaire->age;
+        $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
 
         // Récupérer les niveaux de certificats obtenus
         $certificatsObtenus = $militaire->certificats->pluck('niveau_certificat')->toArray();
@@ -80,13 +95,15 @@ class CheckAlertes extends Command
         // CAT2 - Caporal vers Sergent
         if ($grade == 'Caporal' && in_array('CAT1', $certificatsObtenus) && !in_array('CAT2', $certificatsObtenus) && $conditionsBase){
             if ($ancienneteGrade >= 3 && $age < 47) {
-                $this->creerAlerte($militaire, 'promotion',
+                $this->createAlerte($militaire, 'promotion',
                     "Proposable pour CAT2 (3 ans au grade de Caporal avec CAT1)",
                     Carbon::now()->addMonth());
+                $alertes++;
             }else if ($age >= 47) {
-                $this->creerAlerte($militaire, 'promotion',
+                $this->createAlerte($militaire, 'promotion',
                     "Proposable pour Caporal-chef (avoir plus de 47 ans etant caporal)",
                     Carbon::now()->addMonth());
+                $alertes++;
             }
         }
 
@@ -208,12 +225,13 @@ class CheckAlertes extends Command
      */
     private function checkRetraites(Militaire $militaire)
     {
-        if ($militaire->estEligibleRetraite()) {
-            $moisRestants = Carbon::now()->diffInMonths($militaire->date_retraite);
+        $dateRetraite = $militaire->calculerDateRetraite();
+        if ($dateRetraite && $militaire->estEligibleRetraite()) {
+            $moisRestants = Carbon::now()->diffInMonths($dateRetraite);
             if ($moisRestants <= 6 && $moisRestants >= 0) {
                 $this->createAlerte($militaire, 'retraite',
-                    "Retraite dans {$moisRestants} mois (le {$militaire->date_retraite->format('d/m/Y')})",
-                    $militaire->date_retraite);
+                    "Retraite dans {$moisRestants} mois (le {$dateRetraite->format('d/m/Y')})",
+                    $dateRetraite);
                 return 1;
             }
         }

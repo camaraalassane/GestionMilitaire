@@ -1,7 +1,7 @@
 <template>
     <AuthenticatedLayout>
         <template #header>
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">Tableau de bord</h2>
+            <h2 class="font-semibold text-xl text-white leading-tight">Tableau de bord</h2>
         </template>
 
         <div class="py-12">
@@ -10,75 +10,89 @@
                     <div class="p-6">
                         
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
-                            <div class="bg-gradient-to-r from-blue-500 to-blue-700 text-white rounded-xl shadow-md p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="pi pi-users text-xl"></i>
-                                    <span class="text-sm font-medium">Total Militaires</span>
+                            <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 border-l-4 border-sky-800">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Total Militaires</span>
+                                    <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-800">
+                                        <i class="pi pi-users text-base"></i>
+                                    </div>
                                 </div>
-                                <div class="text-3xl font-bold">{{ statistiques.total_militaires }}</div>
+                                <div class="text-2xl md:text-3xl font-extrabold text-sky-950">{{ statistiques.total_militaires }}</div>
                             </div>
                             
-                            <div class="bg-gradient-to-r from-green-500 to-green-700 text-white rounded-xl shadow-md p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="pi pi-check-circle text-xl"></i>
-                                    <span class="text-sm font-medium">Militaires Actifs</span>
+                            <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 border-l-4 border-emerald-500">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Militaires Actifs</span>
+                                    <div class="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+                                        <i class="pi pi-check-circle text-base"></i>
+                                    </div>
                                 </div>
-                                <div class="text-3xl font-bold">{{ statistiques.militaires_actifs }}</div>
+                                <div class="text-2xl md:text-3xl font-extrabold text-emerald-600">{{ statistiques.militaires_actifs }}</div>
                             </div>
                             
-                            <div class="bg-gradient-to-r from-yellow-500 to-yellow-700 text-white rounded-xl shadow-md p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="pi pi-bell text-xl"></i>
-                                    <span class="text-sm font-medium">Alertes Non Vues</span>
+                            <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 border-l-4 border-amber-500">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Alertes Non Vues</span>
+                                    <div class="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
+                                        <i class="pi pi-bell text-base"></i>
+                                    </div>
                                 </div>
-                                <div class="text-3xl font-bold">{{ statistiques.alertes_non_vues }}</div>
+                                <div class="text-2xl md:text-3xl font-extrabold text-amber-600">{{ statistiques.alertes_non_vues }}</div>
                             </div>
                             
-                            <div class="bg-gradient-to-r from-red-500 to-red-700 text-white rounded-xl shadow-md p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="pi pi-calendar text-xl"></i>
-                                    <span class="text-sm font-medium">Retraites N</span>
+                            <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 border-l-4 border-purple-500">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Retraites N</span>
+                                    <div class="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
+                                        <i class="pi pi-calendar text-base"></i>
+                                    </div>
                                 </div>
-                                <div class="text-3xl font-bold">{{ retraitesNTotal }}</div>
+                                <div class="text-2xl md:text-3xl font-extrabold text-purple-700">{{ retraitesNTotal }}</div>
                             </div>
                             
-                            <div class="bg-gradient-to-r from-orange-500 to-orange-700 text-white rounded-xl shadow-md p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="pi pi-calendar text-xl"></i>
-                                    <span class="text-sm font-medium">Retraites N+1</span>
+                            <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 border-l-4 border-indigo-500">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Retraites N+1</span>
+                                    <div class="w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+                                        <i class="pi pi-calendar text-base"></i>
+                                    </div>
                                 </div>
-                                <div class="text-3xl font-bold">{{ retraitesN1Total }}</div>
+                                <div class="text-2xl md:text-3xl font-extrabold text-indigo-700">{{ retraitesN1Total }}</div>
                             </div>
                             
-                            <div class="bg-gradient-to-r from-purple-500 to-purple-700 text-white rounded-xl shadow-md p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="pi pi-star text-xl"></i>
-                                    <span class="text-sm font-medium">Proposables N</span>
+                            <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 border-l-4 border-sky-600">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Proposables N</span>
+                                    <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-600">
+                                        <i class="pi pi-star text-base"></i>
+                                    </div>
                                 </div>
-                                <div class="text-3xl font-bold">{{ proposablesNTotal }}</div>
+                                <div class="text-2xl md:text-3xl font-extrabold text-sky-800">{{ proposablesNTotal }}</div>
                             </div>
                             
-                            <div class="bg-gradient-to-r from-indigo-500 to-indigo-700 text-white rounded-xl shadow-md p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="pi pi-star text-xl"></i>
-                                    <span class="text-sm font-medium">Proposables N+1</span>
+                            <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 border-l-4 border-teal-600">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Proposables N+1</span>
+                                    <div class="w-8 h-8 rounded-full bg-teal-50 flex items-center justify-center text-teal-600">
+                                        <i class="pi pi-star text-base"></i>
+                                    </div>
                                 </div>
-                                <div class="text-3xl font-bold">{{ proposablesN1Total }}</div>
+                                <div class="text-2xl md:text-3xl font-extrabold text-teal-700">{{ proposablesN1Total }}</div>
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap gap-3 mb-6 border-b pb-4">
+                        <div class="flex items-center gap-2.5 mb-6 border-b pb-4 overflow-x-auto shrink-0 flex-nowrap">
                             <Button label="Retraites N" 
-                                    :class="activeSection === 'retraitesN' ? 'bg-red-600 text-white border-red-600' : 'p-button-secondary p-button-outlined'"
+                                    :class="activeSection === 'retraitesN' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
                                     @click="loadSection('retraitesN')" />
                             <Button label="Retraites N+1" 
-                                    :class="activeSection === 'retraitesN1' ? 'bg-orange-600 text-white border-orange-600' : 'p-button-secondary p-button-outlined'"
+                                    :class="activeSection === 'retraitesN1' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
                                     @click="loadSection('retraitesN1')" />
                             <Button label="Proposables N" 
-                                    :class="activeSection === 'proposablesN' ? 'bg-purple-600 text-white border-purple-600' : 'p-button-secondary p-button-outlined'"
+                                    :class="activeSection === 'proposablesN' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
                                     @click="loadSection('proposablesN')" />
                             <Button label="Proposables N+1" 
-                                    :class="activeSection === 'proposablesN1' ? 'bg-indigo-600 text-white border-indigo-600' : 'p-button-secondary p-button-outlined'"
+                                    :class="activeSection === 'proposablesN1' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
                                     @click="loadSection('proposablesN1')" />
                         </div>
 
@@ -254,34 +268,26 @@ const props = defineProps({
     alertesNonVues: Array,
     statistiques: Object,
     grades: Array,
+    initialSection: Object,
 });
 
 const toast = useToast();
 const loadingStates = ref({});
-const activeSection = ref(null);
-const sectionData = ref(null);
-const sectionTitle = ref('');
-const sectionIcon = ref('');
-const sectionTotal = ref(0);
-const sortField = ref('');
-const columns = ref([]);
+const activeSection = ref(props.initialSection ? 'retraitesN' : null);
+const sectionData = ref(props.initialSection?.data || null);
+const sectionTitle = ref(props.initialSection?.title || '');
+const sectionIcon = ref(props.initialSection?.icon || '');
+const sectionTotal = ref(props.initialSection?.total || 0);
+const sortField = ref(props.initialSection?.sortField || '');
+const columns = ref(props.initialSection?.columns || []);
 const loading = ref(false);
 
-const retraitesNTotal = ref(0);
-const retraitesN1Total = ref(0);
-const proposablesNTotal = ref(0);
-const proposablesN1Total = ref(0);
+const retraitesNTotal = ref(props.statistiques?.total_retraites_n || props.initialSection?.total || 0);
+const retraitesN1Total = ref(props.statistiques?.total_retraites_n1 || 0);
+const proposablesNTotal = ref(props.statistiques?.total_proposables_n || 0);
+const proposablesN1Total = ref(props.statistiques?.total_proposables_n1 || 0);
 
 const gradesFiltres = computed(() => props.grades.filter(g => g.militaires_count > 0));
-
-// CORRECTION 2 : Fonction interne pour charger silencieusement les compteurs des badges au démarrage
-const fetchSectionTotalSilently = (section, refTarget) => {
-    axios.get(route('dashboard.section'), { params: { section } })
-        .then(response => {
-            refTarget.value = response.data.total;
-        })
-        .catch(error => console.error(`Erreur chargement total ${section}:`, error));
-};
 
 const loadSection = (section) => {
     if (activeSection.value === section && sectionData.value) return;
@@ -321,15 +327,10 @@ const loadSection = (section) => {
         });
 };
 
-// CORRECTION 3 : Lancer les requêtes automatiques au montage du composant
 onMounted(() => {
-    // Charge par défaut la première section (Retraites N) pour que l'écran ne soit pas vide
-    loadSection('retraitesN');
-    
-    // Récupère les totaux des autres sections pour les afficher directement sur les cartes
-    fetchSectionTotalSilently('retraitesN1', retraitesN1Total);
-    fetchSectionTotalSilently('proposablesN', proposablesNTotal);
-    fetchSectionTotalSilently('proposablesN1', proposablesN1Total);
+    if (!sectionData.value) {
+        loadSection('retraitesN');
+    }
 });
 
 const exportCurrentSection = () => {

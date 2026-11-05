@@ -127,7 +127,9 @@ class DashboardController extends Controller
                 ];
 
             case 'retraitesN1':
-                $result = $this->calculerRetraitesPourAnnee(1);
+                $retraitesN = $this->calculerRetraitesPourAnnee(0);
+                $exclusIds = collect($retraitesN['retraites'])->pluck('id')->toArray();
+                $result = $this->calculerRetraitesPourAnnee(1, $exclusIds);
                 return [
                     'data' => $result['retraites'],
                     'title' => "Retraites - Année {$result['annee']}",
@@ -200,23 +202,65 @@ class DashboardController extends Controller
     }
 
     /**
-     * Calcule les retraites pour une année donnée.
+     * Calcule les retraites pour une année donnée (N ou N+1).
+     *
+     * Pour l'année en cours N ($decalageAnnees === 0) :
+     * - Inclut tous les militaires dont l'année limite de retraite est l'année N (qu'ils soient actifs ou déjà passés retraités cette année).
+     * - Inclut les militaires actifs dont l'âge limite était déjà dépassé (< N).
+     * - Exclut les anciens militaires déjà retraités les années antérieures (< N).
+     *
+     * Pour l'année N+1 ($decalageAnnees >= 1) :
+     * - Inclut tous les militaires actifs dont l'année limite de retraite est précisément l'année cible.
      */
     private function calculerRetraitesPourAnnee($decalageAnnees, $idsExclus = [])
     {
         $aujourdhui = Carbon::now();
-        $anneeCible = $aujourdhui->year + $decalageAnnees;
-        $dateDebut = Carbon::create($anneeCible, 1, 1)->startOfDay();
-        $dateFin = Carbon::create($anneeCible, 12, 31)->endOfDay();
+        $anneeCourante = $aujourdhui->year;
+        $anneeCible = $anneeCourante + $decalageAnnees;
         $exclusSet = array_flip($idsExclus);
-        
-        $militairesActifs = Militaire::where('statut', 'actif')->get();
+
+        // Si année en cours (N) : on analyse 'actif' et 'retraité' pour inclure l'ensemble de la promotion de retraite de l'année N
+        // Si année future (N+1) : seuls les militaires actuellement 'actif' sont concernés
+        $query = Militaire::query();
+        if ($decalageAnnees === 0) {
+            $query->whereIn('statut', ['actif', 'retraité']);
+        } else {
+            $query->where('statut', 'actif');
+        }
+
+        $militaires = $query->get();
         $retraites = [];
 
-        foreach ($militairesActifs as $militaire) {
+        foreach ($militaires as $militaire) {
             if (isset($exclusSet[$militaire->id])) continue;
+            if (!$militaire->date_naissance || !$militaire->grade_actuel) continue;
+
+            $ageRetraite = Grade::getRetraiteForGrade($militaire->grade_actuel);
+            if (!$ageRetraite) continue;
+
+            $anneeRetraite = Carbon::parse($militaire->date_naissance)->year + $ageRetraite;
             $dateRetraite = $militaire->calculerDateRetraite();
-            if ($dateRetraite && Carbon::parse($dateRetraite)->between($dateDebut, $dateFin)) {
+
+            $doitInclure = false;
+
+            if ($decalageAnnees === 0) {
+                // Promotion de l'année N :
+                // 1. Tous ceux qui atteignent la limite en année N
+                if ($anneeRetraite === $anneeCible) {
+                    $doitInclure = true;
+                }
+                // 2. Militaires encore 'actifs' ayant dépassé la limite avant l'année N
+                elseif ($militaire->statut === 'actif' && $anneeRetraite < $anneeCible) {
+                    $doitInclure = true;
+                }
+            } else {
+                // Promotion de l'année N+1 :
+                if ($anneeRetraite === $anneeCible) {
+                    $doitInclure = true;
+                }
+            }
+
+            if ($doitInclure && $dateRetraite) {
                 $retraites[] = [
                     'id' => $militaire->id,
                     'matricule' => $militaire->matricule,
@@ -224,12 +268,13 @@ class DashboardController extends Controller
                     'prenom' => $militaire->prenom,
                     'nom_complet' => $militaire->nom . ' ' . $militaire->prenom,
                     'grade_actuel' => $militaire->grade_actuel,
+                    'statut' => $militaire->statut,
                     'date_retraite' => $dateRetraite->format('Y-m-d'),
                     'date_retraite_formatted' => $dateRetraite->format('d/m/Y'),
                 ];
             }
         }
-        
+
         usort($retraites, function($a, $b) {
             $gradeCompare = strcmp($a['grade_actuel'], $b['grade_actuel']);
             if ($gradeCompare !== 0) {
@@ -237,7 +282,7 @@ class DashboardController extends Controller
             }
             return strcmp($a['date_retraite'], $b['date_retraite']);
         });
-        
+
         return [
             'annee' => $anneeCible,
             'retraites' => $retraites,

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
 
 class AlerteController extends Controller
 {
@@ -86,17 +87,19 @@ class AlerteController extends Controller
                 ] : null,
             ]);
 
-        // Statistiques globales
-        $statistiques = [
-            'total' => Alerte::count(),
-            'non_vues' => Alerte::where('est_vue', false)->count(),
-            'vues' => Alerte::where('est_vue', true)->count(),
-            'promotions' => Alerte::where('type_alerte', 'promotion')->count(),
-            'formations' => Alerte::where('type_alerte', 'formation')->count(),
-            'retraites' => Alerte::where('type_alerte', 'retraite')->count(),
-            'contrats' => Alerte::where('type_alerte', 'contrat')->count(),
-            'mutations' => Alerte::where('type_alerte', 'mutation')->count(),
-        ];
+        // Statistiques globales (mises en cache 120s pour navigations instantanées)
+        $statistiques = Cache::remember('alertes:statistiques_globales', 120, function () {
+            return [
+                'total' => Alerte::count(),
+                'non_vues' => Alerte::where('est_vue', false)->count(),
+                'vues' => Alerte::where('est_vue', true)->count(),
+                'promotions' => Alerte::where('type_alerte', 'promotion')->count(),
+                'formations' => Alerte::where('type_alerte', 'formation')->count(),
+                'retraites' => Alerte::where('type_alerte', 'retraite')->count(),
+                'contrats' => Alerte::where('type_alerte', 'contrat')->count(),
+                'mutations' => Alerte::where('type_alerte', 'mutation')->count(),
+            ];
+        });
 
         return Inertia::render('alertes/index', [
             'alertes' => $alertes,

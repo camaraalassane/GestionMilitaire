@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
 use App\Models\Militaire;
 use App\Models\Grade;
 use App\Models\Alerte;
@@ -67,8 +68,8 @@ class MilitaireController extends Controller
         }
 
         $statistiques = [
-            'total'        => Militaire::count(),
-            'actifs'       => Militaire::where('statut', 'actif')->count(),
+            'total'        => Cache::remember('militaires:count_total', 120, fn() => Militaire::count()),
+            'actifs'       => Cache::remember('militaires:count_actifs', 120, fn() => Militaire::where('statut', 'actif')->count()),
             'retraites_n'  => count($idsN),
             'retraites_n1' => count($idsN1),
         ];
@@ -115,7 +116,7 @@ class MilitaireController extends Controller
                 ];
             });
 
-        $grades = Grade::orderBy('ordre', 'desc')->get();
+        $grades = Cache::remember('grades:ordered_desc', 300, fn() => Grade::orderBy('ordre', 'desc')->get());
 
         return Inertia::render('militaires/index', [
             'militaires'   => $militaires,
@@ -1358,32 +1359,34 @@ class MilitaireController extends Controller
      */
     private function getIdsRetraitePourAnnee(int $anneeCible): array
     {
-        $grades = Grade::pluck('retraite_obligatoire', 'nom_grade')->toArray();
-        $militaires = Militaire::whereNotNull('date_naissance')
-            ->whereNotNull('grade_actuel')
-            ->select('id', 'date_naissance', 'grade_actuel', 'statut')
-            ->get();
+        return Cache::remember("militaires:ids_retraite_{$anneeCible}", 300, function () use ($anneeCible) {
+            $grades = Grade::pluck('retraite_obligatoire', 'nom_grade')->toArray();
+            $militaires = Militaire::whereNotNull('date_naissance')
+                ->whereNotNull('grade_actuel')
+                ->select('id', 'date_naissance', 'grade_actuel', 'statut')
+                ->get();
 
-        $ids = [];
-        $anneeCourante = (int) Carbon::now()->year;
+            $ids = [];
+            $anneeCourante = (int) Carbon::now()->year;
 
-        foreach ($militaires as $m) {
-            $ageRetraite = $grades[$m->grade_actuel] ?? null;
-            if (!$ageRetraite) continue;
+            foreach ($militaires as $m) {
+                $ageRetraite = $grades[$m->grade_actuel] ?? null;
+                if (!$ageRetraite) continue;
 
-            $anneeRetraite = (int) (Carbon::parse($m->date_naissance)->year + $ageRetraite);
+                $anneeRetraite = (int) (Carbon::parse($m->date_naissance)->year + $ageRetraite);
 
-            if ($anneeCible === $anneeCourante) {
-                if ($anneeRetraite === $anneeCible || ($m->statut === 'actif' && $anneeRetraite < $anneeCible)) {
-                    $ids[] = $m->id;
-                }
-            } else {
-                if ($m->statut === 'actif' && $anneeRetraite === $anneeCible) {
-                    $ids[] = $m->id;
+                if ($anneeCible === $anneeCourante) {
+                    if ($anneeRetraite === $anneeCible || ($m->statut === 'actif' && $anneeRetraite < $anneeCible)) {
+                        $ids[] = $m->id;
+                    }
+                } else {
+                    if ($m->statut === 'actif' && $anneeRetraite === $anneeCible) {
+                        $ids[] = $m->id;
+                    }
                 }
             }
-        }
 
-        return $ids;
+            return $ids;
+        });
     }
 }

@@ -116,7 +116,7 @@ const page = usePage();
 const alertesCount = computed(() => page.props.alertesCount || 0);
 
 // Logo DTTIA conservé
-const logoExists = ref(false);
+const logoExists = ref(true);
 const logoUrl = ref('/images/logo-dttia.png');
 
 const toggleSidebar = () => {
@@ -159,16 +159,6 @@ const isActive = (href) => {
 const logout = () => {
     router.post(route('logout'));
 };
-
-onMounted(() => {
-    fetch(logoUrl.value, { method: 'HEAD' })
-        .then(res => {
-            logoExists.value = res.ok;
-        })
-        .catch(() => {
-            logoExists.value = false;
-        });
-});
 </script>
 
 <style scoped>

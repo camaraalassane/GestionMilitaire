@@ -163,20 +163,6 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2.5 mb-6 border-b pb-4 overflow-x-auto shrink-0 flex-nowrap">
-                            <Button label="Retraites N" 
-                                    :class="activeSection === 'retraitesN' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
-                                    @click="loadSection('retraitesN')" />
-                            <Button label="Retraites N+1" 
-                                    :class="activeSection === 'retraitesN1' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
-                                    @click="loadSection('retraitesN1')" />
-                            <Button label="Proposables N" 
-                                    :class="activeSection === 'proposablesN' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
-                                    @click="loadSection('proposablesN')" />
-                            <Button label="Proposables N+1" 
-                                    :class="activeSection === 'proposablesN1' ? '!bg-gradient-to-r !from-sky-800 !to-sky-700 !text-white !border-0 shadow-xs whitespace-nowrap shrink-0' : '!bg-white !text-slate-700 !border !border-slate-200 hover:!bg-sky-50 hover:!text-sky-900 whitespace-nowrap shrink-0'"
-                                    @click="loadSection('proposablesN1')" />
-                        </div>
 
                         <div v-if="loading" class="text-center py-12">
                             <i class="pi pi-spin pi-spinner text-3xl text-sky-600"></i>

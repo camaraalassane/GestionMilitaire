@@ -8,6 +8,7 @@ use App\Models\Alerte;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class ContratController extends Controller
 {
@@ -16,10 +17,15 @@ class ContratController extends Controller
      */
     public function index(Request $request)
     {
-        // Récupérer TOUS les militaires avec leurs contrats
-        $militaires = Militaire::with(['grade', 'contrats' => function($query) {
-            $query->latest('date_debut');
-        }])->get();
+        // Récupérer uniquement les militaires avec contrats renouvelés via SQL filtré et cache
+        $militaires = Cache::remember('contrats:militaires_renouveles_list', 120, function () {
+            return Militaire::with(['grade', 'contrats' => function($query) {
+                $query->latest('date_debut');
+            }])
+            ->whereHas('contrats', fn($q) => $q->where('statut', 'actif'))
+            ->whereHas('contrats', fn($q) => $q->where('statut', 'renouvele'))
+            ->get();
+        });
 
         // LISTE DES MILITAIRES QUI ONT RENOUVELÉ LEUR CONTRAT
         // Un militaire est considéré comme "renouvelé" s'il a un contrat actif ET un contrat renouvele

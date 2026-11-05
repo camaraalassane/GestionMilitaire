@@ -252,6 +252,11 @@ class Militaire extends Model
      */
     public function estRetraiteDepassee(): bool
     {
+        $ageRetraite = Grade::getRetraiteForGrade($this->grade_actuel);
+        if ($ageRetraite && $this->date_naissance && $this->age >= $ageRetraite) {
+            return true;
+        }
+
         $dateRetraite = $this->calculerDateRetraite();
         return $dateRetraite !== null && $dateRetraite->isPast();
     }

@@ -21,6 +21,11 @@ class SecurityHeadersMiddleware
         $response->headers->set('X-XSS-Protection', '1; mode=block');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
+        // Cache immuable pour les assets statiques servis par l'application
+        if ($request->is('build/*') || $request->is('images/*') || $request->is('favicon.ico')) {
+            $response->headers->set('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+
         return $response;
     }
 }

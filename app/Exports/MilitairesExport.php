@@ -85,8 +85,9 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
             'Fonction actuelle',
             'Spécialité',
             'Permis conduire',
-            'Certificats obtenus',          // Nouvelle colonne
-            'Formations complémentaires'    // Nouvelle colonne (si vous avez ce champ)
+            'Certificats obtenus',
+            'Décorations',
+            'Diplômes académiques',
         ];
     }
 
@@ -94,8 +95,18 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
     {
         // Récupération des certificats (niveaux)
         $certificats = $militaire->certificats->pluck('niveau_certificat')->filter()->implode(', ');
-        // Si vous avez un champ "formation" dans le militaire, ajoutez-le, sinon laissez vide
-        $formations = $militaire->formations ?? ''; // à adapter selon votre modèle
+
+        $formatList = function($val) {
+            if (!$val) return '';
+            $trimmed = trim((string)$val);
+            if (str_starts_with($trimmed, '[') && str_ends_with($trimmed, ']')) {
+                $decoded = json_decode($trimmed, true);
+                if (is_array($decoded)) {
+                    return implode(', ', array_filter(array_map('trim', $decoded)));
+                }
+            }
+            return $trimmed;
+        };
 
         $row = [
             $militaire->matricule,
@@ -112,7 +123,8 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
             $militaire->specialite ?? '',
             $militaire->a_permis_conduire ? 'Oui' : 'Non',
             $certificats,
-            $formations,
+            $formatList($militaire->decorations),
+            $formatList($militaire->diplomes_academiques),
         ];
 
         return array_map([$this, 'sanitizeFormula'], $row);

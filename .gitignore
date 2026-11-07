@@ -29,3 +29,5 @@ database/*.sqlite-shm
 *.sqlite
 
 scratch/
+
+test_import_militaires.csv

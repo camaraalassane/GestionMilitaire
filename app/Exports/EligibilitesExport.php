@@ -401,7 +401,7 @@ class RetraiteSheet implements FromCollection, WithHeadings, WithColumnWidths, W
     {
         $rows = [];
         foreach ($this->retraites as $item) {
-            $rows[] = [
+            $row = [
                 $item['militaire']['matricule'] ?? '',
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
@@ -409,6 +409,7 @@ class RetraiteSheet implements FromCollection, WithHeadings, WithColumnWidths, W
                 $item['date_retraite_formatted'] ?? '',
                 $item['mois_restants'] ?? '',
             ];
+            $rows[] = array_map([EligibilitesExport::class, 'sanitizeCell'], $row);
         }
         return new Collection($rows);
     }

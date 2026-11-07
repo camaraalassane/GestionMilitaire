@@ -181,6 +181,7 @@ class MilitaireController extends Controller
             'a_permis_conduire' => 'nullable',
             'antecedent_judiciaire' => 'nullable',
             'antecedent_disciplinaire' => 'nullable',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
         $data = $this->extractData($request);
@@ -478,6 +479,7 @@ class MilitaireController extends Controller
             'a_permis_conduire' => 'nullable',
             'antecedent_judiciaire' => 'nullable',
             'antecedent_disciplinaire' => 'nullable',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
         $data = $this->extractData($request, $militaire);

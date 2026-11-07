@@ -14,7 +14,7 @@ use App\Http\Middleware\CheckCartePvcApiKey;
 |
 */
 
-Route::prefix('v1/cartes-pvc')->group(function () {
+Route::prefix('v1/cartes-pvc')->middleware(['throttle:60,1'])->group(function () {
 
     // 1. Route de diagnostic sans clé (Ping pour valider la connectivité réseau depuis Angular)
     Route::get('/ping', [CartePvcApiController::class, 'ping']);

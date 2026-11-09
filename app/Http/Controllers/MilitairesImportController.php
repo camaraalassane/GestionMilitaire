@@ -64,7 +64,7 @@ class MilitairesImportController extends Controller
             ]);
 
             return back()->withErrors([
-                'fichier' => 'Erreur lors de l\'importation : ' . $e->getMessage()
+                'fichier' => 'Une erreur est survenue lors de l\'importation. Veuillez vérifier que le fichier correspond au modèle.'
             ]);
         }
     }

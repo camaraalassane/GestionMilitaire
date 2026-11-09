@@ -29,5 +29,9 @@ database/*.sqlite-shm
 *.sqlite
 
 scratch/
+_ide_helper.php
+_ide_helper_models.php
+.phpstorm.meta.php
+read_template.php
 
 test_import_militaires.csv

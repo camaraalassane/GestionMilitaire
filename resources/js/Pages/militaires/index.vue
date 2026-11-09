@@ -129,9 +129,6 @@
                                     <div class="flex flex-col gap-0.5">
                                         <Tag :value="slotProps.data.matricule"
                                             style="background: #e0f2fe; color: #075985;" class="font-mono text-xs font-semibold" />
-                                        <span v-if="slotProps.data.numero_nina" class="text-[11px] text-slate-500 font-mono">
-                                            NINA: {{ slotProps.data.numero_nina }}
-                                        </span>
                                     </div>
                                 </template>
                             </Column>

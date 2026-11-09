@@ -565,7 +565,8 @@ class MilitaireController extends Controller
             return redirect()->route('militaires.index')->with('success', $message);
 
         } catch (\Exception $e) {
-            return redirect()->route('militaires.import')->with('error', 'Erreur : ' . $e->getMessage());
+            \Log::error('Erreur import militaires : ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return redirect()->route('militaires.import')->with('error', 'Une erreur est survenue lors de l\'importation. Veuillez vérifier la structure du fichier.');
         }
     }
 

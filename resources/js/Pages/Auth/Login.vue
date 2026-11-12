@@ -7,16 +7,16 @@
         </div>
         
         <div class="relative z-10 w-full max-w-md mx-4">
-            <!-- Logo et titre - version ultra compacte -->
+            <!-- Logo et titre -->
             <div class="text-center mb-4 animate-fade-in-down">
-                <div class="inline-flex items-center justify-center w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl shadow-lg mb-2 transition-all duration-300 hover:scale-105">
-                    <i class="pi pi-shield text-2xl text-white"></i>
+                <div class="inline-flex items-center justify-center w-20 h-20 bg-white/20 backdrop-blur-sm rounded-full shadow-lg mb-2 transition-all duration-300 hover:scale-105 p-2">
+                    <img src="/images/logo-gendarmerie-officiel.png?v=2026" alt="Gendarmerie Nationale" class="w-full h-full object-contain" />
                 </div>
-                <h1 class="text-white text-xl font-bold tracking-tight">Suivi du personnel</h1>
-                <p class="text-white/70 text-[11px] mt-0.5">Application de gestion militaire</p>
+                <h1 class="text-white text-xl font-bold tracking-tight">Gestion Militaire</h1>
+                <p class="text-white/80 text-xs mt-0.5 font-semibold uppercase">Gendarmerie Nationale du Mali</p>
             </div>
             
-            <!-- Carte de connexion - ultra compacte -->
+            <!-- Carte de connexion -->
             <Card class="shadow-2xl border-0 transition-all duration-300">
                 <template #header>
                     <div class="text-center py-3 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
@@ -24,7 +24,7 @@
                             <i class="pi pi-user text-base text-white"></i>
                         </div>
                         <h2 class="text-lg font-bold text-gray-800">Se connecter</h2>
-                        <p class="text-gray-500 text-[11px] mt-0.5">Accédez à votre espace</p>
+                        <p class="text-gray-500 text-xs mt-0.5">Accédez à votre espace</p>
                     </div>
                 </template>
 
@@ -41,17 +41,16 @@
                         <!-- Email -->
                         <div class="field">
                             <label class="text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                                <i class="pi pi-envelope text-sky-500 text-[11px]"></i>
-                                Email
+                                <i class="pi pi-envelope text-sky-800 text-[11px]"></i>
+                                Adresse email
                             </label>
                             <div class="relative group">
                                 <InputText 
                                     v-model="form.email" 
                                     type="email" 
-                                    class="w-full pl-8 pr-3 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
+                                    class="w-full pl-8 pr-3 py-2 text-sm border-gray-200 focus:border-sky-800 focus:ring-sky-800"
                                     :class="{ 'p-invalid': form.errors.email }"
-                                    placeholder="exemple@domaine.com"
-                                    autofocus />
+                                    placeholder="admin@gendarmerie.ml" />
                             </div>
                             <small v-if="form.errors.email" class="text-red-500 text-[11px] mt-1 flex items-center gap-1">
                                 <i class="pi pi-exclamation-circle text-[10px]"></i>
@@ -62,17 +61,17 @@
                         <!-- Password -->
                         <div class="field">
                             <label class="text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                                <i class="pi pi-lock text-sky-500 text-[11px]"></i>
+                                <i class="pi pi-lock text-sky-800 text-[11px]"></i>
                                 Mot de passe
                             </label>
                             <div class="relative group">
                                 <InputText 
                                     :type="showPassword ? 'text' : 'password'"
                                     v-model="form.password" 
-                                    class="w-full pl-8 pr-8 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
+                                    class="w-full pl-8 pr-8 py-2 text-sm border-gray-200 focus:border-sky-800 focus:ring-sky-800"
                                     :class="{ 'p-invalid': form.errors.password }"
                                     placeholder="••••••••" />
-                                <button type="button" @click="showPassword = !showPassword" class="absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-sky-500">
+                                <button type="button" @click="showPassword = !showPassword" class="absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-sky-800">
                                     <i :class="showPassword ? 'pi pi-eye-slash text-xs' : 'pi pi-eye text-xs'"></i>
                                 </button>
                             </div>
@@ -86,12 +85,12 @@
                         <div class="flex items-center justify-between">
                             <label class="flex items-center gap-1 cursor-pointer group">
                                 <Checkbox v-model="form.remember" :binary="true" class="scale-75" />
-                                <span class="text-[11px] text-gray-600 group-hover:text-gray-800">Se souvenir</span>
+                                <span class="text-[11px] text-gray-600 group-hover:text-gray-800">Se souvenir de moi</span>
                             </label>
                             <Link 
                                 v-if="canResetPassword" 
                                 :href="route('password.request')" 
-                                class="text-[11px] text-sky-600 hover:text-sky-700 hover:underline">
+                                class="text-[11px] text-sky-800 hover:text-sky-950 hover:underline font-medium">
                                 Mot de passe oublié ?
                             </Link>
                         </div>
@@ -107,11 +106,9 @@
                         <!-- Footer compact -->
                         <div class="text-center pt-2 border-t border-gray-100">
                             <div class="flex justify-center gap-2 text-[10px] text-gray-400">
-                                <span>Suivi personnel</span>
+                                <span>Gendarmerie Nationale</span>
                                 <span>•</span>
-                                <span>Gestion militaire</span>
-                                <span>•</span>
-                                <span>v1.0</span>
+                                <span>Gestion Militaire</span>
                             </div>
                         </div>
                     </form>
@@ -120,7 +117,7 @@
             
             <!-- Footer ultra compact -->
             <div class="text-center mt-3 animate-fade-in-up">
-                <p class="text-white/40 text-[10px]">© {{ new Date().getFullYear() }} - Suivi personnel - Application de gestion</p>
+                <p class="text-white/60 text-[11px]">« Renseigner - Éduquer - au besoin Réprimer »</p>
             </div>
         </div>
     </div>

@@ -318,10 +318,30 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         $militaire->position_actuelle = !empty($row['position_actuelle']) ? trim((string)$row['position_actuelle']) : null;
         $militaire->fonction_passee = !empty($row['fonction_passee']) ? trim((string)$row['fonction_passee']) : null;
         $militaire->fonction_actuelle = !empty($row['fonction_actuelle']) ? trim((string)$row['fonction_actuelle']) : null;
+        $militaire->numero_nina = !empty($row['numero_nina']) ? trim((string)$row['numero_nina']) : null;
+        $militaire->taille = !empty($row['taille']) ? trim((string)$row['taille']) : null;
+        $militaire->categorie = !empty($row['categorie']) ? trim((string)$row['categorie']) : null;
+        $militaire->unite = !empty($row['unite']) ? trim((string)$row['unite']) : null;
+        $militaire->region = !empty($row['region']) ? trim((string)$row['region']) : null;
+        $militaire->date_mutation = $this->parseDate($row['date_mutation'] ?? null);
+        $militaire->status_sanitaire = !empty($row['status_sanitaire']) ? trim((string)$row['status_sanitaire']) : null;
+        $militaire->engagement_ops = !empty($row['engagement_ops']) ? trim((string)$row['engagement_ops']) : null;
+        $militaire->origine_formation = !empty($row['origine_formation']) ? trim((string)$row['origine_formation']) : null;
+        $militaire->decorations = !empty($row['decorations']) ? trim((string)$row['decorations']) : null;
+        $militaire->diplomes_academiques = !empty($row['diplomes_academiques']) ? trim((string)$row['diplomes_academiques']) : null;
+        $militaire->observations = !empty($row['observations']) ? trim((string)$row['observations']) : null;
         $militaire->a_permis_conduire = $this->parseBool($row['a_permis_conduire'] ?? false);
         $militaire->antecedent_judiciaire = $this->parseBool($row['antecedent_judiciaire'] ?? false);
         $militaire->antecedent_disciplinaire = $this->parseBool($row['antecedent_disciplinaire'] ?? false);
         $militaire->save();
+
+        if ($militaire->unite || $militaire->region || $militaire->date_mutation) {
+            $militaire->affectations()->create([
+                'unite' => $militaire->unite,
+                'region' => $militaire->region,
+                'date_mutation' => $militaire->date_mutation,
+            ]);
+        }
 
         return $militaire;
     }
@@ -353,6 +373,20 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         if (!empty($row['position_actuelle'])) $militaire->position_actuelle = trim((string)$row['position_actuelle']);
         if (!empty($row['fonction_passee'])) $militaire->fonction_passee = trim((string)$row['fonction_passee']);
         if (!empty($row['fonction_actuelle'])) $militaire->fonction_actuelle = trim((string)$row['fonction_actuelle']);
+
+        if (!empty($row['numero_nina'])) $militaire->numero_nina = trim((string)$row['numero_nina']);
+        if (!empty($row['taille'])) $militaire->taille = trim((string)$row['taille']);
+        if (!empty($row['categorie'])) $militaire->categorie = trim((string)$row['categorie']);
+        if (!empty($row['unite'])) $militaire->unite = trim((string)$row['unite']);
+        if (!empty($row['region'])) $militaire->region = trim((string)$row['region']);
+        $dateMutation = $this->parseDate($row['date_mutation'] ?? null);
+        if ($dateMutation) $militaire->date_mutation = $dateMutation;
+        if (!empty($row['status_sanitaire'])) $militaire->status_sanitaire = trim((string)$row['status_sanitaire']);
+        if (!empty($row['engagement_ops'])) $militaire->engagement_ops = trim((string)$row['engagement_ops']);
+        if (!empty($row['origine_formation'])) $militaire->origine_formation = trim((string)$row['origine_formation']);
+        if (!empty($row['decorations'])) $militaire->decorations = trim((string)$row['decorations']);
+        if (!empty($row['diplomes_academiques'])) $militaire->diplomes_academiques = trim((string)$row['diplomes_academiques']);
+        if (!empty($row['observations'])) $militaire->observations = trim((string)$row['observations']);
 
         if (isset($row['a_permis_conduire'])) $militaire->a_permis_conduire = $this->parseBool($row['a_permis_conduire']);
         if (isset($row['antecedent_judiciaire'])) $militaire->antecedent_judiciaire = $this->parseBool($row['antecedent_judiciaire']);
@@ -489,6 +523,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         return [
             // Informations personnelles
             'matricule',
+            'numero_nina',
             'nom',
             'prenom',
             'date_naissance',
@@ -496,22 +531,36 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             'sexe',
             'telephone',
             'groupe_sanguin',
+            'taille',
             'personne_a_contacter',
             'telephone_personne_contacter',
-            // Informations professionnelles
+            // Informations professionnelles & carrière
             'date_entree_service',
             'grade_actuel',
+            'categorie',
             'date_derniere_promotion',
             'specialite',
+            'origine_formation',
             'statut',
+            // Affectation & Maillage territorial
+            'unite',
+            'region',
+            'date_mutation',
             // Fonctions et positions
             'position_actuelle',
             'fonction_passee',
             'fonction_actuelle',
+            // Santé & Aptitude
+            'status_sanitaire',
+            'engagement_ops',
             // Permis et justice
             'a_permis_conduire',
             'antecedent_judiciaire',
             'antecedent_disciplinaire',
+            // Décorations, Diplômes & Observations
+            'decorations',
+            'diplomes_academiques',
+            'observations',
             // Certificats sous-officiers
             'a_fait_cat1',
             'date_obtention_cat1',
@@ -555,6 +604,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         return [
             // Informations personnelles
             'MAT-001',
+            '12345678901234',
             'DUPONT',
             'Jean',
             '15/03/1990',
@@ -562,22 +612,36 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
             'Masculin',
             '77000000',
             'A+',
+            '1.78 m',
             'Marie Dupont',
             '77111111',
-            // Informations professionnelles
+            // Informations professionnelles & carrière
             '01/09/2010',
             'Sergent',
+            'Sous-officiers',
             '15/06/2020',
             'Infanterie',
+            'ESOA',
             'actif',
+            // Affectation & Maillage territorial
+            'GSIGN',
+            'Région N°1',
+            '01/01/2024',
             // Fonctions et positions
             'Compagnie Alpha',
             'Chef de section',
             'Adjoint compagnie',
+            // Santé & Aptitude
+            'Apte',
+            'Théâtre Est',
             // Permis et justice
             '1',
             '0',
             '0',
+            // Décorations, Diplômes & Observations
+            'Médaille du Mérite Militaire',
+            'Baccalauréat',
+            'Exemplaire',
             // Certificats sous-officiers
             '1', '15/03/2015',  // cat1
             '1', '20/06/2017',  // cat2

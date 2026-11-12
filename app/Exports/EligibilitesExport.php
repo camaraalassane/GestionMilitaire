@@ -119,6 +119,8 @@ class ContratSheet implements FromCollection, WithHeadings, WithColumnWidths, Wi
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
                 $item['militaire']['grade_actuel'] ?? '',
+                $item['militaire']['unite'] ?? '',
+                $item['militaire']['region'] ?? '',
                 $item['annees_service'] ?? 0,
                 $item['statut_contrat'] ?? '',
                 $item['date_echeance'] ?? '',
@@ -136,6 +138,8 @@ class ContratSheet implements FromCollection, WithHeadings, WithColumnWidths, Wi
             'NOM',
             'PRENOM',
             'GRADE ACTUEL',
+            'UNITÉ / CORPS',
+            'RÉGION',
             'ANNÉES SERVICE',
             'STATUT CONTRAT',
             'DATE ÉCHÉANCE',
@@ -155,20 +159,22 @@ class ContratSheet implements FromCollection, WithHeadings, WithColumnWidths, Wi
             'B' => 20,
             'C' => 20,
             'D' => 25,
-            'E' => 15,
-            'F' => 18,
+            'E' => 20,
+            'F' => 20,
             'G' => 15,
-            'H' => 40,
+            'H' => 18,
+            'I' => 15,
+            'J' => 40,
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
-        $sheet->getStyle('A1:H1')->getFont()->setSize(11);
-        $sheet->getStyle('A1:H1')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID);
-        $sheet->getStyle('A1:H1')->getFill()->getStartColor()->setARGB('FF059669');
-        $sheet->getStyle('A1:H1')->getFont()->getColor()->setARGB('FFFFFFFF');
+        $sheet->getStyle('A1:J1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:J1')->getFont()->setSize(11);
+        $sheet->getStyle('A1:J1')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID);
+        $sheet->getStyle('A1:J1')->getFill()->getStartColor()->setARGB('FF059669');
+        $sheet->getStyle('A1:J1')->getFont()->getColor()->setARGB('FFFFFFFF');
 
         return [];
     }
@@ -218,6 +224,8 @@ class PromotionSheet implements FromCollection, WithHeadings, WithColumnWidths, 
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
                 $item['militaire']['grade_actuel'] ?? '',
+                $item['militaire']['unite'] ?? '',
+                $item['militaire']['region'] ?? '',
                 $item['grade_cible'] ?? '',
                 $item['annee_proposition'] ?? $this->extractAnnee($item['date_estimation'] ?? ''),
                 $this->formatDate($item['date_anciennete'] ?? ''),
@@ -234,6 +242,8 @@ class PromotionSheet implements FromCollection, WithHeadings, WithColumnWidths, 
             'NOM',
             'PRENOM',
             'GRADE ACTUEL',
+            'UNITÉ / CORPS',
+            'RÉGION',
             'GRADE CIBLE',
             'ANNEE PROPOSITION',
             'DATE ANCIENNETE'
@@ -254,15 +264,17 @@ class PromotionSheet implements FromCollection, WithHeadings, WithColumnWidths, 
             'C' => 20,
             'D' => 25,
             'E' => 20,
-            'F' => 18,
-            'G' => 15,
+            'F' => 20,
+            'G' => 20,
+            'H' => 18,
+            'I' => 15,
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:G1')->getFont()->setBold(true);
-        $sheet->getStyle('A1:G1')->getFont()->setSize(11);
+        $sheet->getStyle('A1:I1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:I1')->getFont()->setSize(11);
         $sheet->getStyle('A1:G1')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID);
         $sheet->getStyle('A1:G1')->getFill()->getStartColor()->setARGB('FF0284c7');
         $sheet->getStyle('A1:G1')->getFont()->getColor()->setARGB('FFFFFFFF');
@@ -306,6 +318,8 @@ class FormationSheet implements FromCollection, WithHeadings, WithColumnWidths, 
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
                 $item['militaire']['grade_actuel'] ?? '',
+                $item['militaire']['unite'] ?? '',
+                $item['militaire']['region'] ?? '',
                 $item['nom_formation'] ?? '',
                 $item['annee_proposition'] ?? $this->extractAnnee($item['date_estimation'] ?? ''),
                 $this->formatDate($item['date_conditions'] ?? ''),
@@ -322,6 +336,8 @@ class FormationSheet implements FromCollection, WithHeadings, WithColumnWidths, 
             'NOM',
             'PRENOM',
             'GRADE ACTUEL',
+            'UNITÉ / CORPS',
+            'RÉGION',
             'FORMATION',
             'ANNEE PROPOSITION',
             'DATE CONDITIONS'
@@ -355,16 +371,18 @@ class FormationSheet implements FromCollection, WithHeadings, WithColumnWidths, 
             'B' => 20,
             'C' => 20,
             'D' => 25,
-            'E' => 35,
-            'F' => 18,
-            'G' => 15,
+            'E' => 20,
+            'F' => 20,
+            'G' => 35,
+            'H' => 18,
+            'I' => 15,
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:G1')->getFont()->setBold(true);
-        $sheet->getStyle('A1:G1')->getFont()->setSize(11);
+        $sheet->getStyle('A1:I1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:I1')->getFont()->setSize(11);
         $sheet->getStyle('A1:G1')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID);
         $sheet->getStyle('A1:G1')->getFill()->getStartColor()->setARGB('FFF97316');
         $sheet->getStyle('A1:G1')->getFont()->getColor()->setARGB('FFFFFFFF');
@@ -406,6 +424,8 @@ class RetraiteSheet implements FromCollection, WithHeadings, WithColumnWidths, W
                 $item['militaire']['nom'] ?? '',
                 $item['militaire']['prenom'] ?? '',
                 $item['militaire']['grade_actuel'] ?? '',
+                $item['militaire']['unite'] ?? '',
+                $item['militaire']['region'] ?? '',
                 $item['date_retraite_formatted'] ?? '',
                 $item['mois_restants'] ?? '',
             ];
@@ -421,6 +441,8 @@ class RetraiteSheet implements FromCollection, WithHeadings, WithColumnWidths, W
             'NOM',
             'PRENOM',
             'GRADE ACTUEL',
+            'UNITÉ / CORPS',
+            'RÉGION',
             'DATE RETRAITE',
             'MOIS RESTANTS'
         ];
@@ -438,15 +460,17 @@ class RetraiteSheet implements FromCollection, WithHeadings, WithColumnWidths, W
             'B' => 20,
             'C' => 20,
             'D' => 25,
-            'E' => 15,
-            'F' => 15,
+            'E' => 20,
+            'F' => 20,
+            'G' => 15,
+            'H' => 15,
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:F1')->getFont()->setBold(true);
-        $sheet->getStyle('A1:F1')->getFont()->setSize(11);
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:H1')->getFont()->setSize(11);
         $sheet->getStyle('A1:F1')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID);
         $sheet->getStyle('A1:F1')->getFill()->getStartColor()->setARGB('FFF97316');
         $sheet->getStyle('A1:F1')->getFont()->getColor()->setARGB('FFFFFFFF');

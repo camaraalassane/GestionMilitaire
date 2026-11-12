@@ -127,7 +127,8 @@ class EligibiliteController extends Controller
                 'id', 'matricule', 'nom', 'prenom', 'grade_actuel',
                 'date_entree_service', 'date_derniere_promotion',
                 'statut', 'a_permis_conduire', 'antecedent_judiciaire',
-                'antecedent_disciplinaire', 'date_naissance'
+                'antecedent_disciplinaire', 'date_naissance',
+                'unite', 'region'
             ])
             ->get();
 
@@ -137,6 +138,18 @@ class EligibiliteController extends Controller
             ->where('est_vue', false)
             ->pluck('message', 'militaire_id')
             ->all();
+
+        $makeMilitaireInfo = function ($m, $grade) {
+            return [
+                'id' => $m->id,
+                'matricule' => $m->matricule,
+                'nom' => $m->nom,
+                'prenom' => $m->prenom,
+                'grade_actuel' => $grade,
+                'unite' => $m->unite ?? '',
+                'region' => $m->region ?? '',
+            ];
+        };
 
         $allPromotions = [];
         $allFormations = [];
@@ -296,13 +309,7 @@ class EligibiliteController extends Controller
                 }
 
                 $allPromotions[] = [
-                    'militaire' => [
-                        'id' => $m->id,
-                        'matricule' => $m->matricule,
-                        'nom' => $m->nom,
-                        'prenom' => $m->prenom,
-                        'grade_actuel' => $grade,
-                    ],
+                    'militaire' => $makeMilitaireInfo($m, $grade),
                     'type' => 'Promotion',
                     'grade_cible' => $gradeCible,
                     'message' => $msg,
@@ -327,7 +334,7 @@ class EligibiliteController extends Controller
                     if (!in_array('CAT1', $certs, true)) {
                         $dCond = $dEntree ? $dEntree->copy()->addYears(5) : null;
                         $allFormations[] = [
-                            'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                            'militaire' => $makeMilitaireInfo($m, $grade),
                             'formation' => 'CAT1',
                             'nom_formation' => 'Certificat d\'Aptitude Technique Niveau 1',
                             'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
@@ -351,7 +358,7 @@ class EligibiliteController extends Controller
                             $c1 = $m->certificats->firstWhere('niveau_certificat', 'CAT1');
                             $dCond = ($c1 && $c1->pivot->date_obtention) ? Carbon::parse($c1->pivot->date_obtention)->addYears(3) : null;
                             $allFormations[] = [
-                                'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                                'militaire' => $makeMilitaireInfo($m, $grade),
                                 'formation' => 'CAT2',
                                 'nom_formation' => 'Certificat d\'Aptitude Technique Niveau 2',
                                 'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
@@ -370,7 +377,7 @@ class EligibiliteController extends Controller
                 if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
                 if (!in_array('CIA', $certs, true)) {
                     $allFormations[] = [
-                        'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                        'militaire' => $makeMilitaireInfo($m, $grade),
                         'formation' => 'CIA',
                         'nom_formation' => 'Certificat d\'Instruction d\'Armes',
                         'message' => "Proposable pour {$refYearStr} (permis de conduire requis)",
@@ -391,7 +398,7 @@ class EligibiliteController extends Controller
                         $c = $m->certificats->firstWhere('niveau_certificat', 'CIA');
                         $dCond = ($c && $c->pivot->date_obtention) ? Carbon::parse($c->pivot->date_obtention)->addYears(3) : null;
                         $allFormations[] = [
-                            'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                            'militaire' => $makeMilitaireInfo($m, $grade),
                             'formation' => 'BA1',
                             'nom_formation' => 'Brevet d\'Aptitude Niveau 1',
                             'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
@@ -411,7 +418,7 @@ class EligibiliteController extends Controller
                     $c = $m->certificats->firstWhere('niveau_certificat', 'BA1');
                     $dCond = ($c && $c->pivot->date_obtention) ? Carbon::parse($c->pivot->date_obtention)->addYears(3) : null;
                     $allFormations[] = [
-                        'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                        'militaire' => $makeMilitaireInfo($m, $grade),
                         'formation' => 'BA2',
                         'nom_formation' => 'Brevet d\'Aptitude Niveau 2',
                         'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
@@ -430,7 +437,7 @@ class EligibiliteController extends Controller
                     if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
                     if (!in_array('APLI', $certs, true) && !in_array('CFCU', $certs, true)) {
                         $allFormations[] = [
-                            'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                            'militaire' => $makeMilitaireInfo($m, $grade),
                             'formation' => 'APLI',
                             'nom_formation' => 'Cour d\'Application',
                             'message' => "Proposable pour {$refYearStr} (âge ≤ 50 ans)",
@@ -450,7 +457,7 @@ class EligibiliteController extends Controller
                     if ($grade === 'Capitaine' || in_array('APLI', $certs, true)) {
                         $cond = $grade === 'Capitaine' ? 'grade Capitaine' : 'APLI validé';
                         $allFormations[] = [
-                            'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                            'militaire' => $makeMilitaireInfo($m, $grade),
                             'formation' => 'CFCU',
                             'nom_formation' => 'Cour des Futurs Commandants d\'Unité',
                             'message' => "Proposable pour {$refYearStr} ({$cond})",
@@ -472,7 +479,7 @@ class EligibiliteController extends Controller
                         if ($age === null) $age = $dNaissance ? $dNaissance->age : 0;
                         if ($age <= 45) {
                             $allFormations[] = [
-                                'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                                'militaire' => $makeMilitaireInfo($m, $grade),
                                 'formation' => 'CEM',
                                 'nom_formation' => 'Cour d\'État-Major',
                                 'message' => "Proposable pour {$refYearStr} (âge ≤ 45 ans)",
@@ -493,7 +500,7 @@ class EligibiliteController extends Controller
                     if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
                     if (!in_array('CERT_EM', $certs, true)) {
                         $allFormations[] = [
-                            'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                            'militaire' => $makeMilitaireInfo($m, $grade),
                             'formation' => 'CERT_EM',
                             'nom_formation' => 'Certificat d\'État-Major',
                             'message' => "Proposable pour {$refYearStr} (âge > 45 ans)",
@@ -515,7 +522,7 @@ class EligibiliteController extends Controller
                         if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
                         if (!in_array('ECOLE_GUERRE', $certs, true)) {
                             $allFormations[] = [
-                                'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                                'militaire' => $makeMilitaireInfo($m, $grade),
                                 'formation' => 'ECOLE_GUERRE',
                                 'nom_formation' => 'École de Guerre',
                                 'message' => "Proposable pour {$refYearStr} (âge ≤ 53 ans)",
@@ -536,7 +543,7 @@ class EligibiliteController extends Controller
                 $moisRestants = floor($diffJours / 30);
                 if ($moisRestants <= 12 && $diffJours >= 0) {
                     $allRetraites[] = [
-                        'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                        'militaire' => $makeMilitaireInfo($m, $grade),
                         'date_retraite' => $dRetraite->format('Y-m-d'),
                         'date_retraite_formatted' => $dRetraite->format('d/m/Y'),
                         'mois_restants' => $moisRestants,
@@ -549,7 +556,7 @@ class EligibiliteController extends Controller
                 $contratActif = $m->contratActif;
                 $anneesService = $dEntree ? floor($dEntree->diffInYears($now)) : 0;
                 $allContrats[] = [
-                    'militaire' => ['id' => $m->id, 'matricule' => $m->matricule, 'nom' => $m->nom, 'prenom' => $m->prenom, 'grade_actuel' => $grade],
+                    'militaire' => $makeMilitaireInfo($m, $grade),
                     'annees_service' => $anneesService,
                     'statut_contrat' => $contratActif ? 'actif' : 'sans contrat',
                     'date_echeance' => $contratActif?->date_fin?->format('Y-m-d'),

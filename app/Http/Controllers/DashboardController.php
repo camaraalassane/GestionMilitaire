@@ -241,7 +241,7 @@ class DashboardController extends Controller
             $query->where('statut', 'LIKE', 'actif%');
         }
 
-        $militaires = $query->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'statut', 'date_naissance')->get();
+        $militaires = $query->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'statut', 'date_naissance', 'unite', 'region')->get();
         $retraites = [];
 
         foreach ($militaires as $militaire) {
@@ -282,6 +282,8 @@ class DashboardController extends Controller
                     'nom_complet' => $militaire->nom . ' ' . $militaire->prenom,
                     'grade_actuel' => $militaire->grade_actuel,
                     'statut' => $militaire->statut,
+                    'unite' => $militaire->unite ?? '',
+                    'region' => $militaire->region ?? '',
                     'date_retraite' => $dateRetraite->format('Y-m-d'),
                     'date_retraite_formatted' => $dateRetraite->format('d/m/Y'),
                 ];
@@ -347,7 +349,7 @@ class DashboardController extends Controller
         
         $exclusSet = array_flip($idsExclus);
         $militairesActifs = Militaire::where('statut', 'actif')
-            ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'date_naissance', 'date_entree_service', 'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire')
+            ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'date_naissance', 'date_entree_service', 'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire', 'unite', 'region')
             ->with(['certificats' => fn($q) => $q->select('certificats.id', 'certificats.nom_certificat', 'certificats.niveau_certificat')])
             ->get();
         
@@ -379,6 +381,8 @@ class DashboardController extends Controller
                     'nom_complet' => $militaire->nom . ' ' . $militaire->prenom,
                     'grade_actuel' => $militaire->grade_actuel,
                     'grade_cible' => $gradeCible,
+                    'unite' => $militaire->unite ?? '',
+                    'region' => $militaire->region ?? '',
                     'date_proposition' => $dateProposition->format('Y-m-d'),
                     'date_proposition_formatted' => $dateProposition->format('d/m/Y'),
                     'date_anciennete' => $dateAnciennete->format('Y-m-d'),

@@ -39,11 +39,7 @@ class MilitaireController extends Controller
                         $q->where(function($subQ) use ($term) {
                             $subQ->where('militaires.nom', 'LIKE', "%{$term}%")
                                  ->orWhere('militaires.prenom', 'LIKE', "%{$term}%")
-                                 ->orWhere('militaires.matricule', 'LIKE', "%{$term}%")
-                                 ->orWhere('militaires.mle_grm', 'LIKE', "%{$term}%")
-                                 ->orWhere('militaires.numero_info', 'LIKE', "%{$term}%")
-                                 ->orWhere('militaires.unite', 'LIKE', "%{$term}%")
-                                 ->orWhere('militaires.region', 'LIKE', "%{$term}%");
+                                 ->orWhere('militaires.matricule', 'LIKE', "%{$term}%");
                         });
                     }
                 }
@@ -52,14 +48,6 @@ class MilitaireController extends Controller
 
         if ($request->filled('grade')) {
             $query->where('militaires.grade_actuel', $request->grade);
-        }
-
-        if ($request->filled('region')) {
-            $query->where('militaires.region', $request->region);
-        }
-
-        if ($request->filled('unite')) {
-            $query->where('militaires.unite', 'LIKE', "%{$request->unite}%");
         }
 
         $anneeN = Carbon::now()->year;
@@ -84,57 +72,55 @@ class MilitaireController extends Controller
         }
 
         $statistiques = [
-            'total'        => Cache::remember('gendarme:militaires_total', 120, fn() => Militaire::count()),
-            'actifs'       => Cache::remember('gendarme:militaires_actifs', 120, fn() => Militaire::where('statut', 'LIKE', 'actif%')->count()),
+            'total'        => Cache::remember('militaires:count_total', 120, fn() => Militaire::count()),
+            'actifs'       => Cache::remember('militaires:count_actifs', 120, fn() => Militaire::where('statut', 'LIKE', 'actif%')->count()),
             'retraites_n'  => count($idsN),
             'retraites_n1' => count($idsN1),
         ];
 
-        $query->orderByRaw('COALESCE(grades.ordre, -1) DESC')
+        $query->withCount(['alertes' => fn($q) => $q->where('est_vue', false)])
+              ->orderByRaw('COALESCE(grades.ordre, -1) DESC')
               ->orderBy('militaires.nom')
               ->orderBy('militaires.prenom');
 
+        $now = Carbon::now();
+
         $militaires = $query->select('militaires.*')
-            ->withCount(['alertes' => fn($q) => $q->where('est_vue', false)])
             ->paginate(20)
             ->withQueryString()
-            ->through(fn ($militaire) => [
-                'id' => $militaire->id,
-                'matricule' => $militaire->matricule,
-                'mle_grm' => $militaire->mle_grm,
-                'numero_info' => $militaire->numero_info,
-                'photo_url' => $militaire->photo_url,
-                'nom' => $militaire->nom,
-                'prenom' => $militaire->prenom,
-                'grade_actuel' => $militaire->grade_actuel,
-                'categorie' => $militaire->categorie,
-                'unite' => $militaire->unite,
-                'region' => $militaire->region,
-                'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
-                'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('d/m/Y'),
-                'specialite' => $militaire->specialite,
-                'position_actuelle' => $militaire->position_actuelle,
-                'fonction_passee' => $militaire->fonction_passee,
-                'fonction_actuelle' => $militaire->fonction_actuelle,
-                'telephone' => $militaire->telephone,
-                'sexe' => $militaire->sexe,
-                'groupe_sanguin' => $militaire->groupe_sanguin,
-                'status_sanitaire' => $militaire->status_sanitaire,
-                'engagement_ops' => $militaire->engagement_ops,
-                'personne_a_contacter' => $militaire->personne_a_contacter,
-                'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
-                'statut' => $militaire->statut,
-                'age' => $militaire->age,
-                'anciennete' => $militaire->anciennete,
-                'anciennete_grade' => $militaire->ancienneteGrade,
-                'a_permis_conduire' => $militaire->a_permis_conduire,
-                'alertes_count' => (int) ($militaire->alertes_count ?? 0),
-                'est_eligible_retraite' => $militaire->estEligibleRetraite(),
-                'date_retraite' => $militaire->calculerDateRetraite()?->format('d/m/Y'),
-            ]);
+            ->through(function ($militaire) use ($now) {
+                $dateRetraite = $militaire->calculerDateRetraite();
+                $estEligibleRetraite = $dateRetraite && $dateRetraite->isFuture() && $now->diffInMonths($dateRetraite) <= 6;
 
-        $grades = Grade::orderBy('ordre', 'desc')->get();
-        $regions = Militaire::whereNotNull('region')->where('region', '!=', '')->distinct()->pluck('region')->filter()->values();
+                return [
+                    'id' => $militaire->id,
+                    'matricule' => $militaire->matricule,
+                    'nom' => $militaire->nom,
+                    'prenom' => $militaire->prenom,
+                    'grade_actuel' => $militaire->grade_actuel,
+                    'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
+                    'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('d/m/Y'),
+                    'specialite' => $militaire->specialite,
+                    'position_actuelle' => $militaire->position_actuelle,
+                    'fonction_passee' => $militaire->fonction_passee,
+                    'fonction_actuelle' => $militaire->fonction_actuelle,
+                    'telephone' => $militaire->telephone,
+                    'sexe' => $militaire->sexe,
+                    'groupe_sanguin' => $militaire->groupe_sanguin,
+                    'personne_a_contacter' => $militaire->personne_a_contacter,
+                    'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
+                    'statut' => $militaire->statut,
+                    'age' => $militaire->age,
+                    'anciennete' => $militaire->anciennete,
+                    'anciennete_grade' => $militaire->ancienneteGrade,
+                    'a_permis_conduire' => $militaire->a_permis_conduire,
+                    'alertes_count' => $militaire->alertes_count ?? 0,
+                    'est_eligible_retraite' => $estEligibleRetraite,
+                    'date_retraite' => $dateRetraite?->format('d/m/Y'),
+                ];
+            });
+
+        $grades = Cache::remember('grades:ordered_desc', 300, fn() => Grade::orderBy('ordre', 'desc')->get());
 
         return Inertia::render('militaires/index', [
             'militaires'   => $militaires,
@@ -143,11 +129,8 @@ class MilitaireController extends Controller
                 'search' => $request->search,
                 'grade'  => $request->grade,
                 'statut' => $statutFilter,
-                'region' => $request->region,
-                'unite'  => $request->unite,
             ],
             'grades'       => $grades,
-            'regions'      => $regions,
         ]);
     }
 
@@ -160,7 +143,6 @@ class MilitaireController extends Controller
             'ordre' => $grade->ordre,
             'type_grade' => $grade->type_grade,
             'retraite_obligatoire' => $grade->retraite_obligatoire,
-            'categorie_statutaire' => $grade->categorie_statutaire,
         ]);
 
         $certificats = Certificat::orderBy('id')->get()->map(fn ($certificat) => [
@@ -179,73 +161,54 @@ class MilitaireController extends Controller
     {
         $validated = $request->validate([
             'matricule' => 'required|string|unique:militaires',
-            'mle_grm' => 'nullable|string|max:100',
-            'numero_info' => 'nullable|string|max:100',
-            'numero_nina' => 'nullable|string|max:100',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
-            'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             'date_naissance' => 'nullable|date',
             'lieu_naissance' => 'nullable|string|max:255',
             'date_entree_service' => 'nullable|date|before_or_equal:today',
             'grade_actuel' => 'required|string',
-            'categorie' => 'nullable|string|max:100',
             'date_derniere_promotion' => 'nullable|date|before_or_equal:today',
             'specialite' => 'nullable|string|max:200',
-            'origine_formation' => 'nullable|string|max:255',
             'position_actuelle' => 'nullable|string|max:255',
-            'unite' => 'nullable|string|max:255',
-            'region' => 'nullable|string|max:100',
-            'date_mutation' => 'nullable|date',
             'fonction_passee' => 'nullable|string|max:255',
             'fonction_actuelle' => 'nullable|string|max:255',
             'telephone' => 'nullable|string|max:20',
             'sexe' => 'nullable|string|max:10',
             'groupe_sanguin' => 'nullable|string|max:10',
-            'taille' => 'nullable|string|max:30',
-            'status_sanitaire' => 'nullable|string',
-            'engagement_ops' => 'nullable|string|max:255',
             'personne_a_contacter' => 'nullable|string|max:255',
             'telephone_personne_contacter' => 'nullable|string|max:20',
             'statut' => 'required|string',
             'a_permis_conduire' => 'nullable',
             'antecedent_judiciaire' => 'nullable',
             'antecedent_disciplinaire' => 'nullable',
-            'decorations' => 'nullable|string',
-            'diplomes_academiques' => 'nullable|string',
-            'observations' => 'nullable|string',
-            'date_deces' => 'nullable|date',
-            'circonstances_deces' => 'nullable|string',
-            'motif_radiation' => 'nullable|string|max:255',
-            'reference_decision' => 'nullable|string|max:255',
-            'unite_transfert' => 'nullable|string|max:255',
-            'motif_transfert' => 'nullable|string|max:255',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
         $data = $this->extractData($request);
-        $militaire = DB::transaction(function () use ($data, $request) {
-            $militaire = Militaire::create($data);
 
-            if (auth()->check()) {
-                ActivityLog::create([
-                    'user_id' => auth()->id(),
-                    'action' => 'Création',
-                    'description' => 'A ajouté le militaire : ' . $militaire->nom . ' ' . $militaire->prenom . ' (' . $militaire->matricule . ')',
-                    'ip_address' => request()->ip()
-                ]);
-            }
+        $militaire = DB::transaction(function () use ($data, $request) {
+            $m = Militaire::create($data);
+
+            $this->syncAffectations($m, $request);
 
             if ($request->has('certificats')) {
-                $this->syncCertificatsWithDocuments($militaire, $request->certificats);
+                $this->syncCertificatsWithDocuments($m, $request->certificats);
             }
 
-            // Synchronisation des affectations multiples
-            $this->syncAffectations($militaire, $request);
-
-            return $militaire;
+            return $m;
         });
 
-        $militaire->load('certificats', 'affectations');
+        // Enregistrer l'action dans le journal
+        if (auth()->check()) {
+            ActivityLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'Création',
+                'description' => 'A ajouté le militaire : ' . $militaire->nom . ' ' . $militaire->prenom . ' (' . $militaire->matricule . ')',
+                'ip_address' => request()->ip()
+            ]);
+        }
+
+        $militaire->load('certificats');
 
         $this->verifierAlertes($militaire);
         $this->verifierAlerteContrat($militaire);
@@ -270,7 +233,6 @@ class MilitaireController extends Controller
 
         $contratActif = $militaire->contrats()->where('statut', 'actif')->latest('date_debut')->first();
 
-        // Trier les affectations de la plus récente à la plus ancienne
         $affectationsList = $militaire->affectations->sortByDesc('date_mutation')->values()->map(fn ($aff) => [
             'id' => $aff->id,
             'unite' => $aff->unite,
@@ -324,8 +286,6 @@ class MilitaireController extends Controller
         $militaireData = [
             'id' => $militaire->id,
             'matricule' => $militaire->matricule,
-            'mle_grm' => $militaire->mle_grm,
-            'numero_info' => $militaire->numero_info,
             'numero_nina' => $militaire->numero_nina,
             'photo' => $militaire->photo,
             'photo_url' => $militaire->photo_url,
@@ -397,7 +357,6 @@ class MilitaireController extends Controller
             'ordre' => $grade->ordre,
             'type_grade' => $grade->type_grade,
             'retraite_obligatoire' => $grade->retraite_obligatoire,
-            'categorie_statutaire' => $grade->categorie_statutaire,
         ]);
 
         $certificats = Certificat::orderBy('id')->get()->map(fn ($certificat) => [
@@ -449,8 +408,6 @@ class MilitaireController extends Controller
             'militaire' => [
                 'id' => $militaire->id,
                 'matricule' => $militaire->matricule,
-                'mle_grm' => $militaire->mle_grm,
-                'numero_info' => $militaire->numero_info,
                 'numero_nina' => $militaire->numero_nina,
                 'photo' => $militaire->photo,
                 'photo_url' => $militaire->photo_url,
@@ -473,6 +430,7 @@ class MilitaireController extends Controller
                 'telephone' => $militaire->telephone,
                 'sexe' => $militaire->sexe,
                 'groupe_sanguin' => $militaire->groupe_sanguin,
+                'taille' => $militaire->taille,
                 'status_sanitaire' => $militaire->status_sanitaire,
                 'engagement_ops' => $militaire->engagement_ops,
                 'personne_a_contacter' => $militaire->personne_a_contacter,
@@ -491,8 +449,8 @@ class MilitaireController extends Controller
                 'unite_transfert' => $militaire->unite_transfert,
                 'motif_transfert' => $militaire->motif_transfert,
             ],
-            'grades' => $grades,
             'affectations' => $affectationsList,
+            'grades' => $grades,
             'certificats' => $certificats,
             'certificats_du_militaire' => $certificatsDuMilitaire
         ]);
@@ -502,48 +460,27 @@ class MilitaireController extends Controller
     {
         $validated = $request->validate([
             'matricule' => 'required|string|unique:militaires,matricule,' . $militaire->id,
-            'mle_grm' => 'nullable|string|max:100',
-            'numero_info' => 'nullable|string|max:100',
-            'numero_nina' => 'nullable|string|max:100',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
-            'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
-            'supprimer_photo' => 'nullable|boolean',
             'date_naissance' => 'nullable|date',
             'lieu_naissance' => 'nullable|string|max:255',
             'date_entree_service' => 'nullable|date',
             'grade_actuel' => 'required|string',
-            'categorie' => 'nullable|string|max:100',
             'date_derniere_promotion' => 'nullable|date',
             'specialite' => 'nullable|string|max:200',
-            'origine_formation' => 'nullable|string|max:255',
             'position_actuelle' => 'nullable|string|max:255',
-            'unite' => 'nullable|string|max:255',
-            'region' => 'nullable|string|max:100',
-            'date_mutation' => 'nullable|date',
             'fonction_passee' => 'nullable|string|max:255',
             'fonction_actuelle' => 'nullable|string|max:255',
             'telephone' => 'nullable|string|max:20',
             'sexe' => 'nullable|string|max:10',
             'groupe_sanguin' => 'nullable|string|max:10',
-            'taille' => 'nullable|string|max:30',
-            'status_sanitaire' => 'nullable|string',
-            'engagement_ops' => 'nullable|string|max:255',
             'personne_a_contacter' => 'nullable|string|max:255',
             'telephone_personne_contacter' => 'nullable|string|max:20',
             'statut' => 'required|string',
             'a_permis_conduire' => 'nullable',
             'antecedent_judiciaire' => 'nullable',
             'antecedent_disciplinaire' => 'nullable',
-            'decorations' => 'nullable|string',
-            'diplomes_academiques' => 'nullable|string',
-            'observations' => 'nullable|string',
-            'date_deces' => 'nullable|date',
-            'circonstances_deces' => 'nullable|string',
-            'motif_radiation' => 'nullable|string|max:255',
-            'reference_decision' => 'nullable|string|max:255',
-            'unite_transfert' => 'nullable|string|max:255',
-            'motif_transfert' => 'nullable|string|max:255',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
         $data = $this->extractData($request, $militaire);
@@ -551,26 +488,26 @@ class MilitaireController extends Controller
         DB::transaction(function () use ($militaire, $data, $request) {
             $militaire->update($data);
 
+            $this->syncAffectations($militaire, $request);
+
             if ($request->has('certificats')) {
                 $this->syncCertificatsWithDocuments($militaire, $request->certificats);
             }
-
-            // Synchronisation des affectations multiples
-            $this->syncAffectations($militaire, $request);
-
-            if (auth()->check()) {
-                ActivityLog::create([
-                    'user_id' => auth()->id(),
-                    'action' => 'Modification',
-                    'description' => 'A modifié le militaire : ' . $militaire->nom . ' ' . $militaire->prenom . ' (' . $militaire->matricule . ')',
-                    'ip_address' => request()->ip()
-                ]);
-            }
         });
 
-        $militaire->load('certificats', 'affectations');
+        $militaire->load('certificats');
 
         $this->verifierAlertes($militaire);
+
+        // Enregistrer l'action dans le journal
+        if (auth()->check()) {
+            ActivityLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'Modification',
+                'description' => 'A modifié le militaire : ' . $militaire->nom . ' ' . $militaire->prenom . ' (' . $militaire->matricule . ')',
+                'ip_address' => request()->ip()
+            ]);
+        }
 
         $message = ($militaire->statut === 'retraité' && $request->input('statut') === 'actif')
             ? 'Militaire mis à jour avec le statut "Retraité" (limite d\'âge atteinte/dépassée).'
@@ -628,7 +565,8 @@ class MilitaireController extends Controller
             return redirect()->route('militaires.index')->with('success', $message);
 
         } catch (\Exception $e) {
-            return redirect()->route('militaires.import')->with('error', 'Erreur : ' . $e->getMessage());
+            \Log::error('Erreur import militaires : ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return redirect()->route('militaires.import')->with('error', 'Une erreur est survenue lors de l\'importation. Veuillez vérifier la structure du fichier.');
         }
     }
 
@@ -684,7 +622,7 @@ class MilitaireController extends Controller
     private function extractData(Request $request, ?Militaire $militaire = null): array
     {
         $fields = [
-            'matricule', 'mle_grm', 'numero_info', 'numero_nina',
+            'matricule', 'numero_nina',
             'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'date_entree_service',
             'grade_actuel', 'categorie', 'date_derniere_promotion',
             'specialite', 'origine_formation', 'statut',
@@ -717,7 +655,7 @@ class MilitaireController extends Controller
             }
             $data['photo'] = $request->file('photo')->store('militaires/photos', 'public');
         } elseif ($request->boolean('supprimer_photo') && $militaire && $militaire->photo) {
-            if (Storage::disk('public')->exists($militaire->photo)) {
+            if ($militaire->photo && Storage::disk('public')->exists($militaire->photo)) {
                 Storage::disk('public')->delete($militaire->photo);
             }
             $data['photo'] = null;
@@ -848,9 +786,6 @@ class MilitaireController extends Controller
                     $pivotId = $existingCertificats[$certificatId];
                     $existingDoc = CertificatDocument::where('militaire_certificat_id', $pivotId)->first();
                     if ($existingDoc) {
-                        if (Storage::disk('local')->exists($existingDoc->chemin_fichier)) {
-                            Storage::disk('local')->delete($existingDoc->chemin_fichier);
-                        }
                         if (Storage::disk('public')->exists($existingDoc->chemin_fichier)) {
                             Storage::disk('public')->delete($existingDoc->chemin_fichier);
                         }
@@ -966,6 +901,9 @@ class MilitaireController extends Controller
             $documents = CertificatDocument::whereIn('militaire_certificat_id', $orphanPivotIds)->get();
 
             foreach ($documents as $document) {
+                if (Storage::disk('local')->exists($document->chemin_fichier)) {
+                    Storage::disk('local')->delete($document->chemin_fichier);
+                }
                 if (Storage::disk('public')->exists($document->chemin_fichier)) {
                     Storage::disk('public')->delete($document->chemin_fichier);
                 }
@@ -986,71 +924,6 @@ class MilitaireController extends Controller
         $this->verifierFormations($militaire);
         $this->verifierRetraite($militaire);
         $this->verifierAlerteContrat($militaire);
-        $this->verifierAlerteMutation($militaire);
-    }
-
-    /**
-     * Vérifier et créer l'alerte mutation (durée d'affectation >= 3 ans)
-     */
-    private function verifierAlerteMutation(Militaire $militaire): void
-    {
-        if ($militaire->statut !== 'actif') {
-            Alerte::where('militaire_id', $militaire->id)->where('type_alerte', 'mutation')->delete();
-            return;
-        }
-
-        // Récupérer l'affectation ayant la date de mutation la plus récente
-        $plusRecenteAff = $militaire->affectations()
-            ->whereNotNull('date_mutation')
-            ->orderBy('date_mutation', 'desc')
-            ->first();
-
-        $dateMutation = $plusRecenteAff?->date_mutation 
-            ?? $militaire->date_mutation 
-            ?? $militaire->date_entree_service;
-
-        if (!$dateMutation) {
-            return;
-        }
-
-        // Synchroniser le militaire si nécessaire avec sa plus récente affectation
-        if ($plusRecenteAff && ($militaire->date_mutation != $plusRecenteAff->date_mutation || $militaire->unite != $plusRecenteAff->unite)) {
-            $militaire->update([
-                'unite' => $plusRecenteAff->unite,
-                'region' => $plusRecenteAff->region,
-                'date_mutation' => $plusRecenteAff->date_mutation,
-            ]);
-        }
-
-        $anneesMutation = floor(Carbon::parse($dateMutation)->diffInYears(now()));
-
-        if ($anneesMutation < 3) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'mutation')
-                ->delete();
-            return;
-        }
-
-        $alerteExiste = Alerte::where('militaire_id', $militaire->id)
-            ->where('type_alerte', 'mutation')
-            ->where('est_vue', false)
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->exists();
-
-        if (!$alerteExiste) {
-            $unite = $plusRecenteAff?->unite ?? $militaire->unite ?? 'Unité non précisée';
-            $region = $plusRecenteAff?->region ?? $militaire->region ?? '-';
-            $dateMutFormatted = Carbon::parse($dateMutation)->format('d/m/Y');
-
-            Alerte::create([
-                'militaire_id' => $militaire->id,
-                'type_alerte' => 'mutation',
-                'message' => "Alerte Mutation : {$militaire->grade_actuel} {$militaire->prenom} {$militaire->nom} en poste depuis {$anneesMutation} ans à {$unite} ({$region}) (dernière mutation le {$dateMutFormatted})",
-                'date_echeance' => now()->endOfMonth(),
-                'est_vue' => false,
-            ]);
-        }
     }
 
     /**
@@ -1504,7 +1377,7 @@ class MilitaireController extends Controller
      */
     private function getIdsRetraitePourAnnee(int $anneeCible): array
     {
-        return Cache::remember("gendarme:ids_retraite_{$anneeCible}", 3600, function () use ($anneeCible) {
+        return Cache::remember("militaires:ids_retraite_{$anneeCible}", 3600, function () use ($anneeCible) {
             $militaires = Militaire::whereNotNull('date_naissance')
                 ->whereNotNull('grade_actuel')
                 ->select('id', 'date_naissance', 'grade_actuel', 'statut')

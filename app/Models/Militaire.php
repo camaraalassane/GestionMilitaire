@@ -17,8 +17,6 @@ class Militaire extends Model
 
     protected $fillable = [
         'matricule',
-        'mle_grm',
-        'numero_info',
         'numero_nina',
         'nom',
         'prenom',
@@ -107,6 +105,17 @@ class Militaire extends Model
         });
     }
 
+    public function getPhotoUrlAttribute(): ?string
+    {
+        if ($this->photo) {
+            if (str_starts_with($this->photo, 'http://') || str_starts_with($this->photo, 'https://')) {
+                return $this->photo;
+            }
+            return asset('storage/' . $this->photo);
+        }
+        return null;
+    }
+
     // =========================================================
     // RELATIONS
     // =========================================================
@@ -175,17 +184,6 @@ class Militaire extends Model
             : Carbon::parse($this->date_naissance)->age;
     }
 
-    public function getPhotoUrlAttribute(): ?string
-    {
-        if ($this->photo) {
-            if (str_starts_with($this->photo, 'http://') || str_starts_with($this->photo, 'https://')) {
-                return $this->photo;
-            }
-            return asset('storage/' . $this->photo);
-        }
-        return null;
-    }
-
     public function getAncienneteAttribute(): int
     {
         if (!$this->date_entree_service) return 0;
@@ -193,7 +191,7 @@ class Militaire extends Model
         $dateEntree = $this->date_entree_service instanceof Carbon 
             ? $this->date_entree_service 
             : Carbon::parse($this->date_entree_service);
-        return $dateEntree->diffInYears($dateReference);
+        return (int) $dateEntree->diffInYears($dateReference);
     }
 
     public function getAncienneteGradeAttribute(): int
@@ -204,7 +202,7 @@ class Militaire extends Model
             $datePromo = $this->date_derniere_promotion instanceof Carbon 
                 ? $this->date_derniere_promotion 
                 : Carbon::parse($this->date_derniere_promotion);
-            return $datePromo->diffInYears($dateReference);
+            return (int) $datePromo->diffInYears($dateReference);
         }
         return $this->getAncienneteAttribute();
     }
@@ -256,8 +254,10 @@ class Militaire extends Model
 
     /**
      * Vérifie si le militaire a dépassé sa limite d'âge de départ à la retraite.
-     * Pour les militaires en activité, la radiation des contrôles pour limite d'âge
-     * intervient officiellement au terme de l'année civile où l'âge limite est atteint (31 décembre).
+     * Pour les militaires en activité, la retraite n'intervient qu'au 31 décembre de l'année d'atteinte de la limite.
+     * Par conséquent, seules les personnes dont l'année de retraite est strictement antérieure
+     * à l'année courante (2025, 2024, 2023...) sont considérées comme dépassées.
+     * Les personnes devant partir cette année restent actives jusqu'au 31/12 !
      */
     public function estRetraiteDepassee(): bool
     {
@@ -269,17 +269,8 @@ class Militaire extends Model
         $anneeRetraite = Carbon::parse($this->date_naissance)->year + $ageRetraite;
         $anneeCourante = Carbon::now()->year;
 
-        // Si l'année limite de retraite est antérieure à l'année courante, elle est dépassée
-        if ($anneeRetraite < $anneeCourante) {
-            return true;
-        }
-
-        // Si l'année limite est l'année courante, elle est dépassée après le 31 décembre de cette année
-        if ($anneeRetraite === $anneeCourante) {
-            return Carbon::now()->gt(Carbon::create($anneeCourante, 12, 31, 23, 59, 59));
-        }
-
-        return false;
+        // Strictement avant l'année courante (ex: <= 2025)
+        return $anneeRetraite < $anneeCourante;
     }
 
     /**

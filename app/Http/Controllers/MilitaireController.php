@@ -67,12 +67,15 @@ class MilitaireController extends Controller
             $query->where('militaires.statut', $statutFilter);
         }
 
-        $statistiques = [
-            'total'        => Cache::remember('militaires:count_total', 120, fn() => Militaire::count()),
-            'actifs'       => Cache::remember('militaires:count_actifs', 120, fn() => Militaire::where('statut', 'LIKE', 'actif%')->count()),
-            'retraites_n'  => count($idsN),
-            'retraites_n1' => count($idsN1),
-        ];
+        $v = \App\Models\Militaire::getCacheVersion();
+        $statistiques = Cache::remember("v{$v}:militaires:stats_summary", 600, function () use ($anneeN) {
+            return [
+                'total'        => Militaire::count(),
+                'actifs'       => Militaire::where('statut', 'LIKE', 'actif%')->count(),
+                'retraites_n'  => count($this->getIdsRetraitePourAnnee($anneeN)),
+                'retraites_n1' => count($this->getIdsRetraitePourAnnee($anneeN + 1)),
+            ];
+        });
 
         $query->withCount(['alertes' => fn($q) => $q->where('est_vue', false)])
               ->orderByRaw('COALESCE(grades.ordre, -1) DESC')

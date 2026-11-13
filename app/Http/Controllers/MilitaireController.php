@@ -962,79 +962,13 @@ class MilitaireController extends Controller
         $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
         $certificatsObtenus = $militaire->certificats->pluck('niveau_certificat')->toArray();
 
-        Alerte::where('militaire_id', $militaire->id)->where('type_alerte', 'promotion')->delete();
+        // Suppression en lot uniquement des alertes de promotion non lues pour préserver celles déjà consultées
+        Alerte::where('militaire_id', $militaire->id)
+            ->where('type_alerte', 'promotion')
+            ->where('est_vue', false)
+            ->delete();
+
         $dateProposition = $this->getDateProposition();
-
-        // Supprimer les alertes de promotion si le grade est déjà atteint
-        if ($grade == 'Caporal' || $grade == 'Caporal-chef' || in_array($grade, ['Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Caporal%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Sergent%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Sergent-Chef%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Adjudant', 'Adjudant-Chef', 'Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Adjudant%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Adjudant-Chef', 'Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Adjudant-Chef%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Lieutenant', 'Capitaine', 'Commandant', 'Lieutenant-colonel', 'Colonel', 'Colonel-Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Lieutenant%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Capitaine', 'Commandant', 'Lieutenant-colonel', 'Colonel', 'Colonel-Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Capitaine%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Commandant', 'Lieutenant-colonel', 'Colonel', 'Colonel-Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Commandant%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Lieutenant-colonel', 'Colonel', 'Colonel-Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Lieutenant-colonel%')
-                ->delete();
-        }
-
-        if (in_array($grade, ['Colonel', 'Colonel-Major'])) {
-            Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'promotion')
-                ->where('message', 'LIKE', '%Colonel%')
-                ->delete();
-        }
 
         // Créer les alertes de promotion
         if ($grade == 'Soldat 1' && in_array('CAT1', $certificatsObtenus) && $conditionsBase && $militaire->anciennete >= 5) {
@@ -1119,13 +1053,14 @@ class MilitaireController extends Controller
     $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
     $dateProposition = $this->getDateProposition();
 
-        Alerte::where('militaire_id', $militaire->id)->where('type_alerte', 'formation')->delete();
+        // Suppression en lot uniquement des alertes de formation non lues
+        Alerte::where('militaire_id', $militaire->id)
+            ->where('type_alerte', 'formation')
+            ->where('est_vue', false)
+            ->delete();
 
     // 1. APLI
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Cour d'Application%")
-        ->delete();
+    
 
     if (!in_array('APLI', $certificatsObtenus)) {
         if (in_array($grade, ['Sous-lieutenant', 'Lieutenant', 'Capitaine']) && !in_array('CFCU', $certificatsObtenus) && $age <= 50) {
@@ -1134,10 +1069,7 @@ class MilitaireController extends Controller
     }
 
     // 2. CFCU
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Cour des Futurs Commandants d'Unité%")
-        ->delete();
+    
 
     if (!in_array('CFCU', $certificatsObtenus)) {
         if (in_array($grade, ['Lieutenant', 'Capitaine'])) {
@@ -1148,10 +1080,7 @@ class MilitaireController extends Controller
     }
 
     // 3. CAT1
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Certificat d'Aptitude Technique Niveau 1%")
-        ->delete();
+    
 
     if (!in_array('CAT1', $certificatsObtenus)) {
         if (in_array($grade, ['Soldat 2', 'Soldat 1']) && $ancienneteGrade >= 5 && $conditionsBase) {
@@ -1161,10 +1090,7 @@ class MilitaireController extends Controller
     }
 
     // 4. CAT2
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Certificat d'Aptitude Technique Niveau 2%")
-        ->delete();
+    
 
     if (!in_array('CAT2', $certificatsObtenus)) {
         if ($grade == 'Caporal' && $age < 47 && $ancienneteGrade >= 3 && $conditionsBase && in_array('CAT1', $certificatsObtenus)) {
@@ -1178,10 +1104,7 @@ class MilitaireController extends Controller
     }
 
     // 5. CIA
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Certificat Interarmes%")
-        ->delete();
+    
 
     if (!in_array('CIA', $certificatsObtenus)) {
         if (in_array($grade, ['Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef']) && $conditionsBase && $militaire->a_permis_conduire) {
@@ -1190,10 +1113,7 @@ class MilitaireController extends Controller
     }
 
     // 6. BA1
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Brevet d'Arme N1%")
-        ->delete();
+    
 
     if (!in_array('BA1', $certificatsObtenus)) {
         if (in_array($grade, ['Sergent-Chef', 'Adjudant', 'Adjudant-Chef']) && in_array('CIA', $certificatsObtenus) && $conditionsBase && $anciennete >= 8) {
@@ -1207,10 +1127,7 @@ class MilitaireController extends Controller
     }
 
     // 7. BA2
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Brevet d'Arme N2%")
-        ->delete();
+    
 
     if (!in_array('BA2', $certificatsObtenus)) {
         if (in_array($grade, ['Adjudant', 'Adjudant-Chef']) && in_array('BA1', $certificatsObtenus) && $conditionsBase) {
@@ -1226,10 +1143,7 @@ class MilitaireController extends Controller
 
 
     // 9. CERT_EM
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%Certificat d'État-Major%")
-        ->delete();
+    
 
     if (!in_array('CERT_EM', $certificatsObtenus)) {
         if ($grade == 'Commandant' && $age > 45) {
@@ -1238,10 +1152,7 @@ class MilitaireController extends Controller
     }
 
     // 10. ECOLE_GUERRE
-    Alerte::where('militaire_id', $militaire->id)
-        ->where('type_alerte', 'formation')
-        ->where('message', 'LIKE', "%École de Guerre%")
-        ->delete();
+    
 
     if (!in_array('ECOLE_GUERRE', $certificatsObtenus)) {
         if (in_array($grade, ['Lieutenant-colonel', 'Colonel', 'Colonel-Major']) && $ancienneteGrade >= 2 && $age <= 53) {

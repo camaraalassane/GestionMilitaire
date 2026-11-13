@@ -116,13 +116,17 @@ class Militaire extends Model
      */
     public static function incrementCacheVersion(): void
     {
-        \Illuminate\Support\Facades\Cache::increment('militaires:cache_v');
-        \Illuminate\Support\Facades\Cache::forget('eligibilites:all_computed_data');
-        \Illuminate\Support\Facades\Cache::forget('dashboard:statistiques');
-        \Illuminate\Support\Facades\Cache::forget('dashboard:retraites_both');
-        \Illuminate\Support\Facades\Cache::forget('dashboard:proposables_both');
-        \Illuminate\Support\Facades\Cache::forget('dashboard:statistiques_cards');
+        if (!\Illuminate\Support\Facades\Cache::has('militaires:cache_v')) {
+            \Illuminate\Support\Facades\Cache::forever('militaires:cache_v', 2);
+        } else {
+            \Illuminate\Support\Facades\Cache::increment('militaires:cache_v');
+        }
+
+        // Purge explicite des clés directes non versionnées
         \Illuminate\Support\Facades\Cache::forget('alertes:non_vues_count');
+        \Illuminate\Support\Facades\Cache::forget('alertes:non_vues_count_gendarme');
+        \Illuminate\Support\Facades\Cache::forget('grades_edit_cached');
+        \Illuminate\Support\Facades\Cache::forget('certificats_edit_cached');
     }
 
     public function getPhotoUrlAttribute(): ?string

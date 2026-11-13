@@ -7,13 +7,13 @@
         </div>
         
         <div class="relative z-10 w-full max-w-md mx-4">
-            <!-- Logo et titre - version ultra compacte -->
+            <!-- Logo et titre - version DTTIA Gestion Militaire -->
             <div class="text-center mb-4 animate-fade-in-down">
-                <div class="inline-flex items-center justify-center w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl shadow-lg mb-2 transition-all duration-300 hover:scale-105">
-                    <i class="pi pi-shield text-2xl text-white"></i>
+                <div class="inline-flex items-center justify-center w-14 h-14 bg-white/20 backdrop-blur-sm rounded-2xl shadow-lg mb-2 transition-all duration-300 hover:scale-105 p-1.5">
+                    <img src="/images/logo-dttia.png" alt="DTTIA" class="w-full h-full object-contain" />
                 </div>
-                <h1 class="text-white text-xl font-bold tracking-tight">Suivi du personnel</h1>
-                <p class="text-white/70 text-[11px] mt-0.5">Application de gestion militaire</p>
+                <h1 class="text-white text-xl font-bold tracking-tight">Gestion Militaire</h1>
+                <p class="text-white/80 text-[11px] mt-0.5 font-medium tracking-wide">DTTIA • Direction des Transmissions et des Télécommunications des Armées</p>
             </div>
             
             <!-- Carte de connexion - ultra compacte -->
@@ -50,7 +50,7 @@
                                     type="email" 
                                     class="w-full pl-8 pr-3 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
                                     :class="{ 'p-invalid': form.errors.email }"
-                                    placeholder="exemple@domaine.com" />
+                                    placeholder="admin@dttia.ml" />
                             </div>
                             <small v-if="form.errors.email" class="text-red-500 text-[11px] mt-1 flex items-center gap-1">
                                 <i class="pi pi-exclamation-circle text-[10px]"></i>
@@ -106,9 +106,9 @@
                         <!-- Footer compact -->
                         <div class="text-center pt-2 border-t border-gray-100">
                             <div class="flex justify-center gap-2 text-[10px] text-gray-400">
-                                <span>Suivi personnel</span>
+                                <span>DTTIA</span>
                                 <span>•</span>
-                                <span>Gestion militaire</span>
+                                <span>Gestion Militaire</span>
                                 <span>•</span>
                                 <span>v1.0</span>
                             </div>
@@ -119,7 +119,7 @@
             
             <!-- Footer ultra compact -->
             <div class="text-center mt-3 animate-fade-in-up">
-                <p class="text-white/40 text-[10px]">© {{ new Date().getFullYear() }} - Suivi personnel - Application de gestion</p>
+                <p class="text-white/40 text-[10px]">© {{ new Date().getFullYear() }} - Gestion Militaire (DTTIA)</p>
             </div>
         </div>
     </div>

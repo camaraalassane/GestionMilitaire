@@ -116,6 +116,8 @@ class EligibiliteController extends Controller
         $refYearStr = (string) $refYear;
         $datePropStr = $refDate->format('Y-m-d');
         $now = Carbon::now();
+        $nowYear = (int) $now->year;
+        $retraiteCache = Grade::pluck('retraite_obligatoire', 'nom_grade')->all();
 
         $militaires = Militaire::where('statut', 'actif')
             ->with([
@@ -537,18 +539,25 @@ class EligibiliteController extends Controller
                 }
             }
 
-            // 3. RETRAITES
-            $dRetraite = $m->calculerDateRetraite();
-            if ($dRetraite) {
-                $diffJours = $now->diffInDays($dRetraite, false);
-                $moisRestants = floor($diffJours / 30);
-                if ($moisRestants <= 12 && $diffJours >= 0) {
-                    $allRetraites[] = [
-                        'militaire' => $makeMilitaireInfo($m, $grade),
-                        'date_retraite' => $dRetraite->format('Y-m-d'),
-                        'date_retraite_formatted' => $dRetraite->format('d/m/Y'),
-                        'mois_restants' => $moisRestants,
-                    ];
+            // 3. RETRAITES (Optimisation : calcul uniquement pour les militaires proches de la retraite)
+            $ageRetraite = $retraiteCache[$grade] ?? null;
+            if ($ageRetraite && $m->date_naissance) {
+                $bY = (int) substr((string)$m->date_naissance, 0, 4);
+                $anneeRetraite = $bY + $ageRetraite;
+                if ($anneeRetraite >= $nowYear - 1 && $anneeRetraite <= $nowYear + 1) {
+                    $dRetraite = $m->calculerDateRetraite();
+                    if ($dRetraite) {
+                        $diffJours = $now->diffInDays($dRetraite, false);
+                        $moisRestants = (int) floor($diffJours / 30);
+                        if ($moisRestants <= 12 && $diffJours >= 0) {
+                            $allRetraites[] = [
+                                'militaire' => $makeMilitaireInfo($m, $grade),
+                                'date_retraite' => $dRetraite->format('Y-m-d'),
+                                'date_retraite_formatted' => $dRetraite->format('d/m/Y'),
+                                'mois_restants' => $moisRestants,
+                            ];
+                        }
+                    }
                 }
             }
 

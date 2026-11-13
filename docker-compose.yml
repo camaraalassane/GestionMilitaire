@@ -1,10 +1,25 @@
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: gestionmilitaire-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-gestion_militaire}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - gestionmilitaire-net
+
   app:
     build: .
     container_name: gestionmilitaire-app
     restart: unless-stopped
     volumes:
       - .:/var/www/html
+    depends_on:
+      - db
     networks:
       - gestionmilitaire-net
 
@@ -21,6 +36,10 @@ services:
       - app
     networks:
       - gestionmilitaire-net
+
+volumes:
+  pgdata:
+    driver: local
 
 networks:
   gestionmilitaire-net:

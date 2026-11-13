@@ -26,10 +26,7 @@
                     <div class="lg:hidden w-8"></div>
 
                     <div class="flex items-center gap-4">
-                        <!-- Lien Contrats -->
-                        <button v-if="$page.props.auth.user.role !== 1" @click="showContrats" class="relative text-white hover:text-sky-200" title="Contrats">
-                            <i class="pi pi-file text-xl"></i>
-                        </button>
+                        
 
                         <button v-if="$page.props.auth.user.role !== 1" @click="showNotifications" class="relative text-white hover:text-sky-200"
                             title="Alertes">

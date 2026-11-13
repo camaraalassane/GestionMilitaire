@@ -55,7 +55,8 @@ class DashboardController extends Controller
         // Calcul dynamique en temps réel pour une mise à jour instantanée sans attendre l'expiration du cache
         $statistiques['alertes_non_vues'] = Alerte::where('est_vue', false)->count();
 
-        $grades = Cache::remember('dashboard:grades_distribution', 3600, function () {
+        $v = Militaire::getCacheVersion();
+        $grades = Cache::remember("v{$v}:dashboard:grades_distribution", 3600, function () {
             return Grade::withCount(['militaires' => fn($q) => $q->where('statut', 'actif')])
                 ->get(['id', 'nom_grade', 'type_grade'])
                 ->map(fn($g) => [
@@ -70,8 +71,8 @@ class DashboardController extends Controller
             'alertesNonVues' => $alertesNonVues,
             'statistiques' => $statistiques,
             'grades' => $grades,
-            'statsAvancement' => Inertia::defer(function () {
-                return Cache::remember('dashboard:statistiques', 3600, function () {
+            'statsAvancement' => Inertia::defer(function () use ($v) {
+                return Cache::remember("v{$v}:dashboard:statistiques", 3600, function () {
                     $retraites = $this->getRetraitesBoth();
                     $proposables = $this->getProposablesBoth();
 

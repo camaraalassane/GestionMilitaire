@@ -1196,7 +1196,6 @@ class MilitaireController extends Controller
     {
         $existe = Alerte::where('militaire_id', $militaire->id)
             ->where('type_alerte', $type)
-            ->where('est_vue', false)
             ->where('message', $message)
             ->exists();
 
@@ -1216,7 +1215,8 @@ class MilitaireController extends Controller
      */
     private function getIdsRetraitePourAnnee(int $anneeCible): array
     {
-        return Cache::remember("militaires:ids_retraite_{$anneeCible}", 3600, function () use ($anneeCible) {
+        $v = Militaire::getCacheVersion();
+        return Cache::remember("v{$v}:militaires:ids_retraite_{$anneeCible}", 3600, function () use ($anneeCible) {
             $militaires = Militaire::whereNotNull('date_naissance')
                 ->whereNotNull('grade_actuel')
                 ->select('id', 'date_naissance', 'grade_actuel', 'statut')

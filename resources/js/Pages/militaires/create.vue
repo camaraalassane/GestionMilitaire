@@ -5,7 +5,7 @@
                 <div>
                     <h2 class="font-extrabold text-xl text-white flex items-center gap-2.5">
                         <i class="pi pi-user-plus text-amber-300"></i>
-                        <span>Enrôlement Militaire - Gendarmerie Nationale</span>
+                        <span>Enrôlement Militaire</span>
                     </h2>
                     <p class="text-xs text-sky-100 mt-0.5">Formulaire officiel d'incorporation et de gestion administrative des effectifs</p>
                 </div>
@@ -172,13 +172,7 @@
                                             </small>
                                         </div>
 
-                                        <!-- MLE GRM -->
-                                        <div class="field">
-                                            <label for="mle_grm" class="block text-sm font-semibold text-gray-700 mb-1">
-                                                Matricule Gendarmerie (GRM MLE)
-                                            </label>
-                                            <InputText id="mle_grm" v-model="form.mle_grm" class="w-full" placeholder="Ex: GRM9272M006871" />
-                                        </div>
+
 
                                         <!-- N° Info -->
                                         <div class="field">
@@ -400,10 +394,10 @@
                                             <!-- Région -->
                                             <div class="field">
                                                 <label :for="'region_' + idx" class="block text-xs font-semibold text-gray-700 mb-1">
-                                                    Région de Gendarmerie
+                                                    Région
                                                 </label>
                                                 <InputText :id="'region_' + idx" v-model="aff.region" class="w-full text-xs"
-                                                           placeholder="Ex: REGION N°1, REGION N°5, DGGN..." />
+                                                           placeholder="Ex: 1ère Région Militaire, 3ème Région Militaire..." />
                                             </div>
 
                                             <!-- Date Mutation -->
@@ -969,7 +963,6 @@ const groupeSanguinOptions = [
 
 const form = reactive({
     matricule: '',
-    mle_grm: '',
     numero_info: '',
     numero_nina: '',
     grade_actuel: null,
@@ -1247,7 +1240,7 @@ const submitForm = () => {
     form.diplomes_academiques = cleanDiplomes.length > 0 ? JSON.stringify(cleanDiplomes) : '';
 
     const textFields = [
-        'matricule', 'mle_grm', 'numero_info', 'numero_nina', 'grade_actuel', 'categorie',
+        'matricule', 'numero_info', 'numero_nina', 'grade_actuel', 'categorie',
         'nom', 'prenom', 'lieu_naissance', 'specialite', 'origine_formation',
         'position_actuelle', 'unite', 'region', 'fonction_passee', 'fonction_actuelle',
         'telephone', 'statut', 'sexe', 'groupe_sanguin', 'taille', 'status_sanitaire', 'engagement_ops',
@@ -1312,7 +1305,7 @@ const submitForm = () => {
 
             // Basculement automatique vers l'étape contenant la première erreur (sur 3 étapes)
             const errKeys = Object.keys(err);
-            if (errKeys.some(k => ['matricule', 'mle_grm', 'numero_info', 'numero_nina', 'grade_actuel', 'categorie', 'statut', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'sexe', 'telephone'].includes(k))) {
+            if (errKeys.some(k => ['matricule', 'numero_info', 'numero_nina', 'grade_actuel', 'categorie', 'statut', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'sexe', 'telephone'].includes(k))) {
                 currentStep.value = 0;
             } else if (errKeys.some(k => ['date_entree_service', 'date_derniere_promotion', 'unite', 'region', 'affectations'].includes(k))) {
                 currentStep.value = 1;

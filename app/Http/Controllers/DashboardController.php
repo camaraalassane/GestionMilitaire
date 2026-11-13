@@ -101,7 +101,8 @@ class DashboardController extends Controller
      */
     public function getCachedSection(string $section): array
     {
-        return Cache::remember("dashboard:section:{$section}", 3600, function () use ($section) {
+        $v = \App\Models\Militaire::getCacheVersion();
+        return Cache::remember("v{$v}:dashboard:section:{$section}", 1800, function () use ($section) {
             return $this->buildSectionData($section);
         });
     }
@@ -111,7 +112,8 @@ class DashboardController extends Controller
      */
     public function getRetraitesBoth(): array
     {
-        return Cache::remember('dashboard:retraites_both', 3600, function () {
+        $v = \App\Models\Militaire::getCacheVersion();
+        return Cache::remember("v{$v}:dashboard:retraites_both", 1800, function () {
             $aujourdhui = Carbon::now();
             $anneeCourante = (int) $aujourdhui->year;
             $anneeN1 = $anneeCourante + 1;
@@ -215,7 +217,8 @@ class DashboardController extends Controller
      */
     public function getProposablesBoth(): array
     {
-        return Cache::remember('dashboard:proposables_both', 3600, function () {
+        $v = \App\Models\Militaire::getCacheVersion();
+        return Cache::remember("v{$v}:dashboard:proposables_both", 1800, function () {
             $aujourdhui = Carbon::now();
             $anneeCourante = (int) $aujourdhui->year;
             $anneeN1 = $anneeCourante + 1;

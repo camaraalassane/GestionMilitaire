@@ -14,7 +14,7 @@ import Aura from '@primeuix/themes/aura';
 import { definePreset } from '@primeuix/themes';
 import 'primeicons/primeicons.css';
 
-const GendarmerieTheme = definePreset(Aura, {
+const MilitaryTheme = definePreset(Aura, {
     semantic: {
         primary: {
             50: '{sky.50}',
@@ -32,7 +32,7 @@ const GendarmerieTheme = definePreset(Aura, {
     }
 });
 
-const appName = 'Gestion Militaire - Gendarmerie';
+const appName = import.meta.env.VITE_APP_NAME || 'Gestion Militaire';
 
 // Créer une directive click-outside personnalisée sécurisée
 const ClickOutside = {
@@ -64,7 +64,7 @@ createInertiaApp({
         app.use(ZiggyVue);
         app.use(PrimeVue, {
             theme: {
-                preset: GendarmerieTheme,
+                preset: MilitaryTheme,
                 options: {
                     darkModeSelector: '.p-dark',
                 }

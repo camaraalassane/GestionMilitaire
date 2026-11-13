@@ -28,7 +28,7 @@
             
             <!-- Footer -->
             <div class="text-center mt-6 text-white/60 text-xs">
-                Direction des Transmissions, des Telecommunications et de l'Informatique
+                Direction des Transmissions, des Télécommunications et de l’Informatique des Armées (DTTIA)
             </div>
         </div>
     </div>

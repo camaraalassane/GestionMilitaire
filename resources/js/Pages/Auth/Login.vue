@@ -13,7 +13,7 @@
                     <img src="/images/logo-dttia.png" alt="DTTIA" class="w-full h-full object-contain" />
                 </div>
                 <h1 class="text-white text-xl font-bold tracking-tight">Gestion Militaire</h1>
-                <p class="text-white/80 text-[11px] mt-0.5 font-medium tracking-wide">DTTIA • Direction des Transmissions et des Télécommunications des Armées</p>
+                <p class="text-white/80 text-[11px] mt-0.5 font-medium tracking-wide">DTTIA • Direction des Transmissions, des Télécommunications et de l’Informatique des Armées</p>
             </div>
             
             <!-- Carte de connexion - ultra compacte -->

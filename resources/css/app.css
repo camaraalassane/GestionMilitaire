@@ -37,6 +37,12 @@
     color: #ffffff !important;
 }
 
+/* Prévention des débordements horizontaux sans bloquer position: sticky */
+html, body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
 /* Cache la barre de défilement tout en conservant le défilement si nécessaire */
 .no-scrollbar {
     -ms-overflow-style: none !important;

@@ -28,26 +28,41 @@ class MilitaireController extends Controller
     public function index(Request $request)
     {
         $query = Militaire::query();
-        $query->leftJoin('grades', 'militaires.grade_actuel', '=', 'grades.nom_grade');
+        $query->leftJoin('grades', 'militaires.grade_id', '=', 'grades.id');
 
         if ($request->filled('search')) {
-            $search = preg_replace('/\s+/', ' ', $request->search);
-            $searchTerms = explode(' ', trim($search));
-            $query->where(function($q) use ($searchTerms) {
+            $search = preg_replace('/\s+/', ' ', trim($request->search));
+            $searchTerms = explode(' ', $search);
+            $query->where(function($q) use ($search, $searchTerms) {
+                if (ctype_digit($search)) {
+                    $q->where('militaires.id', (int) $search)
+                      ->orWhere('militaires.matricule', $search);
+                }
                 foreach ($searchTerms as $term) {
-                    if (!empty($term)) {
-                        $q->where(function($subQ) use ($term) {
-                            $subQ->where('militaires.nom', 'LIKE', "%{$term}%")
-                                 ->orWhere('militaires.prenom', 'LIKE', "%{$term}%")
-                                 ->orWhere('militaires.matricule', 'LIKE', "%{$term}%");
+                    $t = mb_strtolower(trim($term));
+                    if (!empty($t)) {
+                        $q->orWhere(function($subQ) use ($t) {
+                            $subQ->where('militaires.nom', 'LIKE', "%{$t}%")
+                                 ->orWhere('militaires.prenom', 'LIKE', "%{$t}%")
+                                 ->orWhere('militaires.matricule', 'LIKE', "%{$t}%");
                         });
                     }
                 }
             });
         }
 
-        if ($request->filled('grade')) {
-            $query->where('militaires.grade_actuel', $request->grade);
+        if ($request->filled('grade_id') || $request->filled('grade')) {
+            $gradeVal = $request->input('grade_id') ?? $request->input('grade');
+            if (is_numeric($gradeVal)) {
+                $query->where('militaires.grade_id', (int) $gradeVal);
+            } else {
+                $gradeId = Grade::where('nom_grade', $gradeVal)->orWhere('code_grade', $gradeVal)->value('id');
+                if ($gradeId) {
+                    $query->where('militaires.grade_id', $gradeId);
+                } else {
+                    $query->where('militaires.grade_actuel', $gradeVal);
+                }
+            }
         }
 
         $anneeN = Carbon::now()->year;

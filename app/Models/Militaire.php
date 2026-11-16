@@ -25,6 +25,7 @@ class Militaire extends Model
         'lieu_naissance',
         'date_entree_service',
         'grade_actuel',
+        'grade_id',
         'categorie',
         'date_derniere_promotion',
         'specialite',
@@ -85,12 +86,29 @@ class Militaire extends Model
                 $militaire->statut = 'retraité';
             }
 
-            // Déduction automatique de la catégorie statutaire si le grade est connu
-            if (empty($militaire->categorie) && !empty($militaire->grade_actuel)) {
+            // Synchronisation grade_id <-> grade_actuel <-> catégorie
+            if ($militaire->grade_id && (!$militaire->grade_actuel || $militaire->isDirty('grade_id'))) {
+                $grade = Grade::find($militaire->grade_id);
+                if ($grade) {
+                    $militaire->grade_actuel = $grade->nom_grade;
+                    if (empty($militaire->categorie)) {
+                        $militaire->categorie = $grade->categorie_statutaire;
+                    }
+                }
+            } elseif (!empty($militaire->grade_actuel)) {
                 $grade = Grade::where('nom_grade', $militaire->grade_actuel)
                     ->orWhere('code_grade', $militaire->grade_actuel)
                     ->first();
-                $militaire->categorie = $grade ? $grade->categorie_statutaire : Grade::determinerCategorie($militaire->grade_actuel);
+                if ($grade) {
+                    $militaire->grade_id = $grade->id;
+                    if (empty($militaire->categorie)) {
+                        $militaire->categorie = $grade->categorie_statutaire;
+                    }
+                } else {
+                    if (empty($militaire->categorie)) {
+                        $militaire->categorie = Grade::determinerCategorie($militaire->grade_actuel);
+                    }
+                }
             }
         });
 
@@ -177,7 +195,7 @@ class Militaire extends Model
 
     public function grade(): BelongsTo
     {
-        return $this->belongsTo(Grade::class, 'grade_actuel', 'nom_grade');
+        return $this->belongsTo(Grade::class, 'grade_id');
     }
 
     public function avancements(): HasMany

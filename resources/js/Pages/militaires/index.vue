@@ -351,7 +351,7 @@ const formatAnciennete = (annees) => {
 onMounted(() => {
     gradeOptions.value = [
         { label: 'Tous les grades', value: null },
-        ...props.grades.map(g => ({ label: g.nom_grade, value: g.nom_grade }))
+        ...props.grades.map(g => ({ label: g.nom_grade, value: g.id ?? g.nom_grade }))
     ];
 });
 

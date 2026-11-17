@@ -38,16 +38,17 @@ class MilitaireController extends Controller
                     $q->where('militaires.id', (int) $search)
                       ->orWhere('militaires.matricule', $search);
                 }
-                foreach ($searchTerms as $term) {
-                    $t = mb_strtolower(trim($term));
-                    if (!empty($t)) {
-                        $q->orWhere(function($subQ) use ($t) {
+                $q->orWhere(function($tous) use ($searchTerms) {
+                    foreach ($searchTerms as $term) {
+                        $t = mb_strtolower(trim($term));
+                        if ($t === '') continue;
+                        $tous->where(function($subQ) use ($t) {
                             $subQ->where('militaires.nom', 'LIKE', "%{$t}%")
                                  ->orWhere('militaires.prenom', 'LIKE', "%{$t}%")
                                  ->orWhere('militaires.matricule', 'LIKE', "%{$t}%");
                         });
                     }
-                }
+                });
             });
         }
 

@@ -349,13 +349,13 @@ class AlerteController extends Controller
 
         // 2. Générer l'ensemble de toutes les alertes via le vérificateur complet (Promotions, Formations, Retraites, Contrats, Mutations)
         $militaireController = app(MilitaireController::class);
-        $militaires = Militaire::where('statut', 'actif')
+        Militaire::where('statut', 'actif')
             ->with(['certificats', 'affectations'])
-            ->get();
-
-        foreach ($militaires as $militaire) {
-            $militaireController->verifierAlertes($militaire);
-        }
+            ->chunkById(500, function ($militaires) use ($militaireController) {
+                foreach ($militaires as $militaire) {
+                    $militaireController->verifierAlertes($militaire);
+                }
+            });
 
         // 3. Purger les caches statistiques et compteurs
         Cache::forget('alertes:non_vues_count');

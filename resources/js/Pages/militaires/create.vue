@@ -20,9 +20,9 @@
             <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
 
                 <!-- ========================================================================================= -->
-                <!-- BANDEAU DE PROGRESSION / STEPPER MULTI-ÉTAPES (COMPACT & FIXE AU SCROLL)                   -->
+                <!-- BANDEAU DE PROGRESSION / STEPPER MULTI-ÉTAPES                                             -->
                 <!-- ========================================================================================= -->
-                <div class="sticky top-2 z-30 bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-slate-200 px-3 sm:px-4 py-2 sm:py-2.5 mb-3 transition-all">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-3 sm:px-4 py-2.5 mb-4 transition-all">
                     <!-- Barre de progression continue -->
                     <div class="flex items-center justify-between text-xs font-bold text-slate-600 mb-1">
                         <span class="text-sky-900 font-extrabold uppercase tracking-wider flex items-center gap-1.5 text-[11px] sm:text-xs">
@@ -473,12 +473,24 @@
                                         <InputText id="specialite" v-model="form.specialite" class="w-full" placeholder="Ex: Motocycliste, OPJ, Télécom..." />
                                     </div>
 
-                                    <!-- Position actuelle -->
-                                    <div class="field sm:col-span-2 lg:col-span-3">
-                                        <label for="position_actuelle" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    <!-- Position administrative -->
+                                    <div class="field sm:col-span-1 lg:col-span-1 min-w-0">
+                                        <label for="position_actuelle" class="block text-sm font-semibold text-gray-700 mb-1 truncate">
                                             Position administrative
                                         </label>
-                                        <InputText id="position_actuelle" v-model="form.position_actuelle" class="w-full" placeholder="Ex: En activité, Détachement, Stage, En mission..." />
+                                        <InputText id="position_actuelle" v-model="form.position_actuelle" class="w-full min-w-0" placeholder="Ex: En activité, Otage, Détachement..." />
+                                    </div>
+
+                                    <!-- Observations particulières / Mention officielle (à côté de la position) -->
+                                    <div class="field sm:col-span-1 lg:col-span-2 min-w-0">
+                                        <label for="observations" class="block text-sm font-semibold text-gray-700 mb-1 flex flex-wrap items-center justify-between gap-1">
+                                            <span class="truncate">Observations particulières / Mention officielle</span>
+                                            <span class="text-[11px] text-slate-400 font-normal italic">Remarques, otage, situation...</span>
+                                        </label>
+                                        <InputText id="observations"
+                                                   v-model="form.observations"
+                                                   class="w-full min-w-0"
+                                                   placeholder="Ex: Otage devant partir à la Retraité depuis 2020 à maintenir dans le Fichier..." />
                                     </div>
                                 </div>
                             </div>
@@ -738,14 +750,6 @@
                                         Aucun diplôme civil ajouté.
                                     </div>
                                 </div>
-
-                                <!-- Observations -->
-                                <div class="pt-4 mt-4 border-t border-slate-200">
-                                    <label for="observations" class="block text-sm font-bold text-gray-700 mb-1">
-                                        Observations particulières
-                                    </label>
-                                    <InputText id="observations" v-model="form.observations" class="w-full" placeholder="Remarques administratives, situations particulières..." />
-                                </div>
                             </div>
 
                             <!-- Fiche Récapitulative de Synthèse -->
@@ -780,9 +784,9 @@
                         </div>
 
                         <!-- ================================================================================= -->
-                        <!-- BARRE DE NAVIGATION INFÉRIEURE DU STEPPER                                          -->
+                        <!-- BARRE DE NAVIGATION DU FORMULAIRE                                                 -->
                         <!-- ================================================================================= -->
-                        <div class="sticky bottom-2 z-30 mt-6 bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-xl border border-slate-200 shadow-lg flex items-center justify-between">
+                        <div class="mt-6 pt-4 border-t border-slate-200 bg-slate-50/70 p-3 sm:p-4 rounded-xl flex flex-wrap items-center justify-between gap-2">
                             <!-- Bouton Précédent -->
                             <Button v-if="currentStep > 0"
                                     type="button"

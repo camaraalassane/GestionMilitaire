@@ -121,7 +121,7 @@ class EligibiliteController extends Controller
         $nowYear = (int) $now->year;
         $retraiteCache = Grade::pluck('retraite_obligatoire', 'nom_grade')->all();
 
-        $militaires = Militaire::where('statut', 'actif')
+        $militaires = Militaire::enActivite()
             ->with([
                 'certificats' => function ($q) {
                     $q->select('certificats.id', 'niveau_certificat');
@@ -568,7 +568,7 @@ class EligibiliteController extends Controller
             $hasContratAlerte = isset($alertesContrat[$m->id]);
             $isEligibleContrat = $hasContratAlerte;
 
-            if (!$isEligibleContrat && $conditionsBase && $m->statut === 'actif') {
+            if (!$isEligibleContrat && $conditionsBase && $m->estEnActivite()) {
                 $gradesContrats = [
                     'Soldat 2', 'Soldat 1', 'Caporal', 'Caporal-chef',
                     'Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major',

@@ -290,7 +290,7 @@ class AlerteController extends Controller
         $now = now();
 
         Militaire::enActivite()
-            ->with(['certificats', 'contrats'])
+            ->with(['certificats', 'contratActif', 'contrats'])
             ->chunkById(500, function ($militaires) use ($militaireController, &$buffer, $now) {
                 foreach ($militaires as $militaire) {
                     $militaireController->verifierAlertes($militaire, true, $buffer, $now);
@@ -318,6 +318,8 @@ class AlerteController extends Controller
         Cache::forget('alertes:non_vues_count_gendarme');
         Cache::forget('dashboard:statistiques_cards');
         Cache::forget('alertes:statistiques_globales');
+        Militaire::incrementCacheVersion();
+        \App\Http\Controllers\CarteController::flush();
 
         $totalNonVues = Alerte::where('type_alerte', '!=', 'mutation')->where('est_vue', false)->count();
 
@@ -342,6 +344,8 @@ class AlerteController extends Controller
 
         if (!empty($retraitesIds)) {
             Militaire::whereIn('id', $retraitesIds)->update(['statut' => 'retraité']);
+            Militaire::incrementCacheVersion();
+            \App\Http\Controllers\CarteController::flush();
         }
 
         return count($retraitesIds);

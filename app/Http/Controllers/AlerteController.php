@@ -18,7 +18,7 @@ class AlerteController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Alerte::with('militaire');
+        $query = Alerte::with('militaire')->where('type_alerte', '!=', 'mutation');
 
         // Filtre par type
         if ($request->filled('type')) {
@@ -83,16 +83,15 @@ class AlerteController extends Controller
             ]);
 
         // Statistiques globales calculées en direct pour garantir des chiffres 100% dynamiques et synchronisés
-        $countsByType = Alerte::selectRaw('type_alerte, count(*) as count')->groupBy('type_alerte')->pluck('count', 'type_alerte');
+        $countsByType = Alerte::where('type_alerte', '!=', 'mutation')->selectRaw('type_alerte, count(*) as count')->groupBy('type_alerte')->pluck('count', 'type_alerte');
         $statistiques = [
-            'total' => Alerte::count(),
-            'non_vues' => Alerte::where('est_vue', false)->count(),
-            'vues' => Alerte::where('est_vue', true)->count(),
+            'total' => Alerte::where('type_alerte', '!=', 'mutation')->count(),
+            'non_vues' => Alerte::where('type_alerte', '!=', 'mutation')->where('est_vue', false)->count(),
+            'vues' => Alerte::where('type_alerte', '!=', 'mutation')->where('est_vue', true)->count(),
             'promotions' => (int) ($countsByType['promotion'] ?? 0),
             'formations' => (int) ($countsByType['formation'] ?? 0),
             'retraites' => (int) ($countsByType['retraite'] ?? 0),
             'contrats' => (int) ($countsByType['contrat'] ?? 0),
-            'mutations' => (int) ($countsByType['mutation'] ?? 0),
         ];
 
         return Inertia::render('alertes/index', [
@@ -145,77 +144,12 @@ class AlerteController extends Controller
     }
 
     /**
-     * Vérifier et créer les alertes pour les mutations (durée d'affectation >= 3 ans)
+     * Supprimer les alertes de mutations (réservées à la Gendarmerie)
      */
     public function checkMutations()
     {
-        $militaires = Militaire::enActivite()->with(['affectations' => function($q) {
-            $q->orderBy('date_mutation', 'desc');
-        }])->get();
-        $createdCount = 0;
-        $alreadyExists = 0;
-
-        foreach ($militaires as $militaire) {
-            $plusRecenteAff = $militaire->affectations->sortByDesc('date_mutation')->first();
-            $dateMutation = $plusRecenteAff?->date_mutation 
-                ?? $militaire->date_mutation 
-                ?? $militaire->date_entree_service;
-
-            if (!$dateMutation) {
-                continue;
-            }
-
-            if ($plusRecenteAff && ($militaire->date_mutation != $plusRecenteAff->date_mutation || $militaire->unite != $plusRecenteAff->unite)) {
-                $militaire->update([
-                    'unite' => $plusRecenteAff->unite,
-                    'region' => $plusRecenteAff->region,
-                    'date_mutation' => $plusRecenteAff->date_mutation,
-                ]);
-            }
-
-            $anneesMutation = floor(Carbon::parse($dateMutation)->diffInYears(now()));
-
-            if ($anneesMutation < 3) {
-                Alerte::where('militaire_id', $militaire->id)
-                    ->where('type_alerte', 'mutation')
-                    ->delete();
-                continue;
-            }
-
-            $alerteExistanteCeMois = Alerte::where('militaire_id', $militaire->id)
-                ->where('type_alerte', 'mutation')
-                ->where('est_vue', false)
-                ->whereMonth('created_at', now()->month)
-                ->whereYear('created_at', now()->year)
-                ->exists();
-
-            if ($alerteExistanteCeMois) {
-                $alreadyExists++;
-            } else {
-                $unite = $plusRecenteAff?->unite ?? $militaire->unite ?? 'Unité non précisée';
-                $region = $plusRecenteAff?->region ?? $militaire->region ?? '-';
-                $dateMutFormatted = Carbon::parse($dateMutation)->format('d/m/Y');
-
-                Alerte::create([
-                    'militaire_id' => $militaire->id,
-                    'type_alerte' => 'mutation',
-                    'message' => "Alerte Mutation : {$militaire->grade_actuel} {$militaire->prenom} {$militaire->nom} en poste depuis {$anneesMutation} ans à {$unite} ({$region}) (dernière mutation le {$dateMutFormatted})",
-                    'date_echeance' => now()->endOfMonth(),
-                    'est_vue' => false,
-                ]);
-                $createdCount++;
-            }
-        }
-
-        if ($createdCount > 0) {
-            $message = "✅ {$createdCount} alerte(s) de mutation créée(s) / rappelées avec succès !";
-        } elseif ($alreadyExists > 0) {
-            $message = "ℹ️ Tous les militaires mutables ({$alreadyExists}) ont déjà reçu leur alerte de mutation ce mois-ci.";
-        } else {
-            $message = "ℹ️ Aucun militaire éligible à la mutation trouvé (en poste depuis ≥ 3 ans).";
-        }
-
-        return redirect()->back()->with('success', $message);
+        Alerte::where('type_alerte', 'mutation')->delete();
+        return redirect()->back()->with('info', "Les alertes de mutation sont réservées à la Gendarmerie.");
     }
 
     /**
@@ -339,14 +273,14 @@ class AlerteController extends Controller
     }
 
     /**
-     * Générer toutes les alertes automatiquement (Promotions, Formations, Mutations, Contrats, Retraites)
+     * Générer toutes les alertes automatiquement (Promotions, Formations, Contrats, Retraites)
      */
     public function genererAlertes()
     {
         // 1. Basculer automatiquement en 'retraité' les militaires ayant dépassé la limite d'âge de leur grade
         $this->actualiserStatutRetraites();
 
-        // 2. Générer l'ensemble de toutes les alertes via le vérificateur complet (Promotions, Formations, Retraites, Contrats, Mutations)
+        // 2. Générer l'ensemble de toutes les alertes via le vérificateur complet (Promotions, Formations, Retraites, Contrats)
         $militaireController = app(MilitaireController::class);
         Militaire::enActivite()
             ->with(['certificats', 'affectations'])
@@ -356,8 +290,8 @@ class AlerteController extends Controller
                 }
             });
 
-        // Synchroniser également les alertes mutations
-        $this->checkMutations();
+        // Purger les alertes de mutations éventuelles (réservées à la Gendarmerie)
+        Alerte::where('type_alerte', 'mutation')->delete();
 
         // 3. Purger les caches statistiques et compteurs
         Cache::forget('alertes:non_vues_count');
@@ -365,9 +299,9 @@ class AlerteController extends Controller
         Cache::forget('dashboard:statistiques_cards');
         Cache::forget('alertes:statistiques_globales');
 
-        $totalNonVues = Alerte::where('est_vue', false)->count();
+        $totalNonVues = Alerte::where('type_alerte', '!=', 'mutation')->where('est_vue', false)->count();
 
-        return redirect()->back()->with('success', "Toutes les alertes (Promotions, Formations, Mutations, Contrats, Retraites) ont été générées et synchronisées avec succès ! ({$totalNonVues} alertes actives)");
+        return redirect()->back()->with('success', "Toutes les alertes (Promotions, Formations, Contrats, Retraites) ont été générées et synchronisées avec succès ! ({$totalNonVues} alertes actives)");
     }
 
     /**

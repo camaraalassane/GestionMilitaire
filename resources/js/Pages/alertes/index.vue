@@ -101,20 +101,6 @@
                                 {{ statistiques.contrats || 0 }}
                             </span>
                         </button>
-
-                        <button @click="setActiveTab('mutation')"
-                            :class="[
-                                'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0',
-                                activeTab === 'mutation'
-                                    ? 'bg-gradient-to-r from-sky-800 to-sky-700 text-white shadow-xs'
-                                    : 'bg-white text-slate-700 hover:bg-sky-50 hover:text-sky-900 border border-slate-200'
-                            ]">
-                            <i class="pi pi-arrows-alt text-xs"></i>
-                            <span>Mutations</span>
-                            <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'mutation' ? 'bg-white/20 text-white font-bold' : 'bg-slate-100 text-slate-700 font-medium'">
-                                {{ statistiques.mutations || 0 }}
-                            </span>
-                        </button>
                     </div>
 
                     <!-- Ligne 2: Recherche sous les onglets (100% alignée et responsive) -->

@@ -866,6 +866,8 @@ class MilitaireController extends Controller
         $this->verifierFormations($militaire);
         $this->verifierRetraite($militaire);
         $this->verifierAlerteContrat($militaire);
+        // Les alertes mutations sont réservées à la Gendarmerie : nettoyer toute alerte résiduelle
+        Alerte::where('militaire_id', $militaire->id)->where('type_alerte', 'mutation')->delete();
     }
 
     /**

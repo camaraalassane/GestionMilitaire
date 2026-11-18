@@ -662,7 +662,9 @@ class MilitaireController extends Controller
             $data['categorie'] = $grade ? $grade->categorie_statutaire : Grade::determinerCategorie($data['grade_actuel']);
         }
 
-        return $data;
+        // Sécurisation stricte : filtrer selon les colonnes réellement présentes dans la table SQL
+        $existingColumns = \Illuminate\Support\Facades\Schema::getColumnListing('militaires');
+        return array_intersect_key($data, array_flip($existingColumns));
     }
 
     /**

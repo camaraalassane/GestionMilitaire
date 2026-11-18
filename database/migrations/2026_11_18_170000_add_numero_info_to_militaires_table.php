@@ -11,9 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasColumn('militaires', 'numero_info')) {
+        if (Schema::hasColumn('militaires', 'numero_info')) {
             Schema::table('militaires', function (Blueprint $table) {
-                $table->string('numero_info')->nullable()->after('matricule');
+                $table->dropColumn('numero_info');
+            });
+        }
+
+        if (Schema::hasColumn('militaires', 'mle_grm')) {
+            Schema::table('militaires', function (Blueprint $table) {
+                $table->dropColumn('mle_grm');
             });
         }
     }
@@ -23,10 +29,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        if (Schema::hasColumn('militaires', 'numero_info')) {
-            Schema::table('militaires', function (Blueprint $table) {
-                $table->dropColumn('numero_info');
-            });
-        }
+        //
     }
 };

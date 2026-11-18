@@ -176,14 +176,6 @@
 
 
 
-                                        <!-- N° Info -->
-                                        <div class="field">
-                                            <label for="numero_info" class="block text-sm font-semibold text-gray-700 mb-1">
-                                                N° Informatique / Solde
-                                            </label>
-                                            <InputText id="numero_info" v-model="form.numero_info" class="w-full" placeholder="Ex: 1668" />
-                                        </div>
-
                                         <!-- N° Nina -->
                                         <div class="field">
                                             <label for="numero_nina" class="block text-sm font-semibold text-gray-700 mb-1">
@@ -1138,7 +1130,6 @@ const parsePropDate = (val) => {
 const form = reactive({
     id: props.militaire.id,
     matricule: props.militaire.matricule || '',
-    numero_info: props.militaire.numero_info || '',
     numero_nina: props.militaire.numero_nina || '',
     grade_actuel: props.militaire.grade_actuel || null,
     categorie: props.militaire.categorie || null,
@@ -1459,7 +1450,7 @@ const submitForm = () => {
     form.diplomes_academiques = cleanDiplomes.length > 0 ? JSON.stringify(cleanDiplomes) : '';
 
     const textFields = [
-        'matricule', 'numero_info', 'numero_nina', 'grade_actuel', 'categorie',
+        'matricule', 'numero_nina', 'grade_actuel', 'categorie',
         'nom', 'prenom', 'lieu_naissance', 'specialite', 'origine_formation',
         'position_actuelle', 'unite', 'region', 'fonction_passee', 'fonction_actuelle',
         'telephone', 'statut', 'sexe', 'groupe_sanguin', 'taille', 'status_sanitaire', 'engagement_ops',
@@ -1531,7 +1522,7 @@ const submitForm = () => {
 
             // Basculement automatique vers l'étape contenant la première erreur (sur 3 étapes)
             const errKeys = Object.keys(err);
-            if (errKeys.some(k => ['matricule', 'numero_info', 'numero_nina', 'grade_actuel', 'categorie', 'statut', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'sexe', 'telephone'].includes(k))) {
+            if (errKeys.some(k => ['matricule', 'numero_nina', 'grade_actuel', 'categorie', 'statut', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'sexe', 'telephone'].includes(k))) {
                 currentStep.value = 0;
             } else if (errKeys.some(k => ['date_entree_service', 'date_derniere_promotion', 'unite', 'region', 'affectations'].includes(k))) {
                 currentStep.value = 1;

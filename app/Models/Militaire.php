@@ -385,4 +385,20 @@ class Militaire extends Model
     {
         return $this->contrats()->where('statut', 'actif')->latest('date_debut')->first();
     }
+
+    /**
+     * Vérifie si le militaire est en activité (actif, détaché, stage, mission)
+     */
+    public function estEnActivite(): bool
+    {
+        return in_array(strtolower((string) $this->statut), ['actif', 'détaché', 'detache', 'en stage', 'en mission']);
+    }
+
+    /**
+     * Scope pour filtrer les militaires en activité
+     */
+    public function scopeEnActivite($query)
+    {
+        return $query->whereIn('statut', ['actif', 'détaché', 'detache', 'en stage', 'en mission']);
+    }
 }

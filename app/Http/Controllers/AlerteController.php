@@ -82,19 +82,18 @@ class AlerteController extends Controller
                 ] : null,
             ]);
 
-        // Statistiques globales (mises en cache 120s pour navigations instantanées)
-        $statistiques = Cache::remember('alertes:statistiques_globales', 120, function () {
-            return [
-                'total' => Alerte::count(),
-                'non_vues' => Alerte::where('est_vue', false)->count(),
-                'vues' => Alerte::where('est_vue', true)->count(),
-                'promotions' => Alerte::where('type_alerte', 'promotion')->count(),
-                'formations' => Alerte::where('type_alerte', 'formation')->count(),
-                'retraites' => Alerte::where('type_alerte', 'retraite')->count(),
-                'contrats' => Alerte::where('type_alerte', 'contrat')->count(),
-                'mutations' => Alerte::where('type_alerte', 'mutation')->count(),
-            ];
-        });
+        // Statistiques globales calculées en direct pour garantir des chiffres 100% dynamiques et synchronisés
+        $countsByType = Alerte::selectRaw('type_alerte, count(*) as count')->groupBy('type_alerte')->pluck('count', 'type_alerte');
+        $statistiques = [
+            'total' => Alerte::count(),
+            'non_vues' => Alerte::where('est_vue', false)->count(),
+            'vues' => Alerte::where('est_vue', true)->count(),
+            'promotions' => (int) ($countsByType['promotion'] ?? 0),
+            'formations' => (int) ($countsByType['formation'] ?? 0),
+            'retraites' => (int) ($countsByType['retraite'] ?? 0),
+            'contrats' => (int) ($countsByType['contrat'] ?? 0),
+            'mutations' => (int) ($countsByType['mutation'] ?? 0),
+        ];
 
         return Inertia::render('alertes/index', [
             'alertes' => $alertes,
@@ -150,7 +149,7 @@ class AlerteController extends Controller
      */
     public function checkMutations()
     {
-        $militaires = Militaire::where('statut', 'actif')->with(['affectations' => function($q) {
+        $militaires = Militaire::enActivite()->with(['affectations' => function($q) {
             $q->orderBy('date_mutation', 'desc');
         }])->get();
         $createdCount = 0;
@@ -349,13 +348,16 @@ class AlerteController extends Controller
 
         // 2. Générer l'ensemble de toutes les alertes via le vérificateur complet (Promotions, Formations, Retraites, Contrats, Mutations)
         $militaireController = app(MilitaireController::class);
-        Militaire::where('statut', 'actif')
+        Militaire::enActivite()
             ->with(['certificats', 'affectations'])
             ->chunkById(500, function ($militaires) use ($militaireController) {
                 foreach ($militaires as $militaire) {
                     $militaireController->verifierAlertes($militaire);
                 }
             });
+
+        // Synchroniser également les alertes mutations
+        $this->checkMutations();
 
         // 3. Purger les caches statistiques et compteurs
         Cache::forget('alertes:non_vues_count');

@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Contrat;
 use App\Models\Militaire;
 use App\Models\Alerte;
+use App\Models\ActivityLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -17,32 +19,25 @@ class ContratController extends Controller
      */
     public function index(Request $request)
     {
-        // Récupérer uniquement les militaires avec contrats renouvelés via SQL filtré et cache
-        $militaires = Cache::remember('contrats:militaires_renouveles_list', 120, function () {
-            return Militaire::with(['grade', 'contrats' => function($query) {
-                $query->latest('date_debut');
-            }])
-            ->whereHas('contrats', fn($q) => $q->where('statut', 'actif'))
-            ->whereHas('contrats', fn($q) => $q->where('statut', 'renouvele'))
-            ->get();
-        });
+        // Récupérer uniquement les militaires ayant à la fois un contrat actif et un contrat renouvelé (requête SQL directe sans cache figé)
+        $militaires = Militaire::whereHas('contrats', function($q) {
+            $q->where('statut', 'actif');
+        })->whereHas('contrats', function($q) {
+            $q->where('statut', 'renouvele');
+        })->with(['grade', 'contrats' => function($query) {
+            $query->latest('date_debut');
+        }])->get();
 
         // LISTE DES MILITAIRES QUI ONT RENOUVELÉ LEUR CONTRAT
-        // Un militaire est considéré comme "renouvelé" s'il a un contrat actif ET un contrat renouvele
-        $militairesRenouveles = $militaires->filter(function($militaire) {
-            $contratActif = $militaire->contrats->where('statut', 'actif')->first();
-            $contratRenouvele = $militaire->contrats->where('statut', 'renouvele')->first();
-            return $contratActif !== null && $contratRenouvele !== null;
-        })->map(function($militaire) {
+        $militairesRenouveles = $militaires->map(function($militaire) {
             $contratActif = $militaire->contrats->where('statut', 'actif')->first();
             $contratRenouvele = $militaire->contrats->where('statut', 'renouvele')->first();
 
-            // Calcul des années de service
+            // Calcul des années de service réelles
+            $dateRef = $militaire->date_entree_service ?? $contratRenouvele?->date_debut ?? $contratActif?->date_debut;
             $anneesService = 0;
-            if ($contratActif && $contratActif->date_debut) {
-                $dateDebut = Carbon::parse($contratActif->date_debut);
-                $anneesService = $dateDebut->diffInYears(now());
-                $anneesService = max(0, $anneesService);
+            if ($dateRef) {
+                $anneesService = max(0, (int) floor(Carbon::parse($dateRef)->diffInYears(now())));
             }
 
             return [
@@ -89,11 +84,10 @@ class ContratController extends Controller
             if ($militaireCible) {
                 $contratActif = $militaireCible->contrats->where('statut', 'actif')->first();
                 $contratRenouvele = $militaireCible->contrats->where('statut', 'renouvele')->first();
+                $dateRef = $militaireCible->date_entree_service ?? $contratRenouvele?->date_debut ?? $contratActif?->date_debut;
                 $anneesService = 0;
-                if ($contratActif && $contratActif->date_debut) {
-                    $dateDebut = Carbon::parse($contratActif->date_debut);
-                    $anneesService = $dateDebut->diffInYears(now());
-                    $anneesService = max(0, $anneesService);
+                if ($dateRef) {
+                    $anneesService = max(0, (int) floor(Carbon::parse($dateRef)->diffInYears(now())));
                 }
 
                 $militaireCible = [
@@ -157,38 +151,75 @@ class ContratController extends Controller
             $dateDebut = Carbon::parse($dateDebut);
         }
 
-        // Récupérer l'ancien contrat actif
-        $ancienContrat = Contrat::where('militaire_id', $request->militaire_id)
-            ->where('statut', 'actif')
-            ->latest('date_debut')
-            ->first();
+        DB::transaction(function () use ($request, $dateDebut) {
+            $militaire = Militaire::findOrFail($request->militaire_id);
 
-        if ($ancienContrat) {
-            // Marquer l'ancien contrat comme renouvelé
-            $ancienContrat->update([
-                'statut' => 'renouvele',
-                'date_fin' => $dateDebut->copy()->subDay(),
+            // Récupérer l'ancien contrat actif
+            $ancienContrat = Contrat::where('militaire_id', $request->militaire_id)
+                ->where('statut', 'actif')
+                ->latest('date_debut')
+                ->first();
+
+            if ($ancienContrat) {
+                // Marquer l'ancien contrat comme renouvelé
+                $ancienContrat->update([
+                    'statut' => 'renouvele',
+                    'date_fin' => $dateDebut->copy()->subDay(),
+                    'date_renouvellement' => now(),
+                ]);
+            } else {
+                // Si le militaire n'avait aucun contrat formalisé dans la table contrats,
+                // on matérialise son contrat initial basé sur sa date d'entrée en service
+                $dateDebutInitial = $militaire->date_entree_service 
+                    ? Carbon::parse($militaire->date_entree_service) 
+                    : $dateDebut->copy()->subYears(5);
+                $dureeInitiale = max(1, (int) round($dateDebutInitial->diffInYears($dateDebut)));
+
+                Contrat::create([
+                    'militaire_id' => $militaire->id,
+                    'date_debut' => $dateDebutInitial,
+                    'date_fin' => $dateDebut->copy()->subDay(),
+                    'duree_annees' => $dureeInitiale,
+                    'statut' => 'renouvele',
+                    'observations' => 'Contrat initial statutaire',
+                    'date_renouvellement' => now(),
+                ]);
+            }
+
+            // Créer le nouveau contrat
+            $dateFin = $dateDebut->copy()->addYears($request->duree_annees);
+
+            Contrat::create([
+                'militaire_id' => $request->militaire_id,
+                'date_debut' => $dateDebut,
+                'date_fin' => $dateFin,
+                'duree_annees' => $request->duree_annees,
+                'statut' => 'actif',
+                'observations' => $request->observations,
                 'date_renouvellement' => now(),
             ]);
-        }
 
-        // Créer le nouveau contrat
-        $dateFin = $dateDebut->copy()->addYears($request->duree_annees);
+            // Supprimer les alertes de renouvellement pour ce militaire
+            Alerte::where('militaire_id', $request->militaire_id)
+                ->where('type_alerte', 'contrat')
+                ->delete();
 
-        $contrat = Contrat::create([
-            'militaire_id' => $request->militaire_id,
-            'date_debut' => $dateDebut,
-            'date_fin' => $dateFin,
-            'duree_annees' => $request->duree_annees,
-            'statut' => 'actif',
-            'observations' => $request->observations,
-            'date_renouvellement' => now(),
-        ]);
+            // Journaliser l'opération
+            if (auth()->check()) {
+                ActivityLog::create([
+                    'user_id' => auth()->id(),
+                    'action' => 'Renouvellement Contrat',
+                    'description' => "Contrat renouvelé pour le militaire ID {$request->militaire_id} (durée : {$request->duree_annees} an(s))",
+                    'ip_address' => request()->ip()
+                ]);
+            }
+        });
 
-        // Supprimer les alertes de renouvellement pour ce militaire
-        Alerte::where('militaire_id', $request->militaire_id)
-            ->where('type_alerte', 'contrat')
-            ->delete();
+        // Invalidation atomique de tous les caches pour actualisation dynamique immédiate
+        Cache::forget('contrats:militaires_renouveles_list');
+        Cache::forget('alertes:statistiques_globales');
+        Cache::forget('alertes:non_vues_count');
+        Cache::forget('dashboard:statistiques_cards');
 
         return redirect()->back()->with('success', 'Contrat renouvelé avec succès.');
     }
@@ -354,27 +385,44 @@ class ContratController extends Controller
             return redirect()->back()->with('error', 'Aucun contrat renouvelé trouvé.');
         }
 
-        // Restaurer l'ancien contrat
-        $ancienContrat->update([
-            'statut' => 'actif',
-            'date_fin' => $nouveauContrat->date_fin,
-            'date_renouvellement' => null,
-        ]);
+        DB::transaction(function () use ($militaireId, $nouveauContrat, $ancienContrat) {
+            // Restaurer l'ancien contrat
+            $ancienContrat->update([
+                'statut' => 'actif',
+                'date_fin' => $nouveauContrat->date_fin,
+                'date_renouvellement' => null,
+            ]);
 
-        // Supprimer le nouveau contrat
-        $nouveauContrat->delete();
+            // Supprimer le nouveau contrat
+            $nouveauContrat->delete();
 
-        // Recréer l'alerte
-        $serviceYears = $ancienContrat->date_debut->diffInYears(now());
-        $serviceYears = max(0, $serviceYears);
+            // Recréer l'alerte
+            $serviceYears = $ancienContrat->date_debut->diffInYears(now());
+            $serviceYears = max(0, $serviceYears);
 
-        Alerte::create([
-            'militaire_id' => $militaireId,
-            'type_alerte' => 'contrat',
-            'message' => "Renouvellement de contrat requis pour le militaire (renouvellement annulé) - {$serviceYears} ans de service",
-            'date_echeance' => $ancienContrat->date_fin ?? now()->addMonths(6),
-            'est_vue' => false,
-        ]);
+            Alerte::create([
+                'militaire_id' => $militaireId,
+                'type_alerte' => 'contrat',
+                'message' => "Renouvellement de contrat requis pour le militaire (renouvellement annulé) - {$serviceYears} ans de service",
+                'date_echeance' => $ancienContrat->date_fin ?? now()->addMonths(6),
+                'est_vue' => false,
+            ]);
+
+            if (auth()->check()) {
+                ActivityLog::create([
+                    'user_id' => auth()->id(),
+                    'action' => 'Annulation Renouvellement',
+                    'description' => "Annulation du renouvellement de contrat pour le militaire ID {$militaireId}",
+                    'ip_address' => request()->ip()
+                ]);
+            }
+        });
+
+        // Invalidation atomique des caches
+        Cache::forget('contrats:militaires_renouveles_list');
+        Cache::forget('alertes:statistiques_globales');
+        Cache::forget('alertes:non_vues_count');
+        Cache::forget('dashboard:statistiques_cards');
 
         return redirect()->back()->with('success', 'Renouvellement annulé avec succès.');
     }

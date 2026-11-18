@@ -73,111 +73,38 @@
                 </div>
             </div>
 
-            <!-- Bandeau de synthèse KPI : Adapté à l'onglet actif -->
-            <!-- CAS 1 : OFFICIERS -->
-            <div v-if="activeTab === 'officiers'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 print:hidden">
-                <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
-                            <i class="pi pi-users text-base"></i>
-                        </div>
-                        <div>
-                            <p class="text-xs text-slate-500 font-medium">Officiers éligibles</p>
-                            <h3 class="text-lg font-extrabold text-slate-800">{{ stats.total_officiers }}</h3>
-                        </div>
-                    </div>
-                    <span class="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-bold">
-                        Session {{ currentAnnee }}
-                    </span>
-                </div>
 
-                <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
-                            <i class="pi pi-star text-base"></i>
-                        </div>
-                        <div>
-                            <p class="text-xs text-slate-500 font-medium">Grades Officiers</p>
-                            <h3 class="text-lg font-extrabold text-slate-800">{{ activeAvailableGrades.length }}</h3>
-                        </div>
-                    </div>
-                    <span class="text-xs text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded font-bold">Du + élevé au - élevé</span>
-                </div>
-
-                <!-- Règle Limite d'âge -->
-                <div class="bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl p-3 border border-amber-200 shadow-xs flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-amber-200 text-amber-900 flex items-center justify-center shrink-0">
-                        <i class="pi pi-clock text-base"></i>
-                    </div>
-                    <div class="text-[11px] leading-tight text-amber-900">
-                        <strong class="uppercase font-bold block text-amber-950">Règle Limite d'Âge</strong>
-                        <span>Reste 2 ans = <b class="text-red-700">-1 pt</b> | Reste 1 an = <b class="text-red-700">-2 pts</b></span>
-                    </div>
-                </div>
-
-                <!-- Règle Punitions -->
-                <div class="bg-gradient-to-r from-red-50 to-rose-50 rounded-xl p-3 border border-red-200 shadow-xs flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-red-200 text-red-900 flex items-center justify-center shrink-0">
-                        <i class="pi pi-exclamation-triangle text-base"></i>
-                    </div>
-                    <div class="text-[11px] leading-tight text-red-900">
-                        <strong class="uppercase font-bold block text-red-950">Règle des Punitions</strong>
-                        <span>Chaque jour de punition = <b class="text-red-700">-0,1 point</b> du total</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- CAS 2 : SOUS-OFFICIERS & RANG (AUCUN VERT - SLATE/NAVY PROJET) -->
-            <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4 print:hidden">
-                <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
-                            <i class="pi pi-users text-base"></i>
-                        </div>
-                        <div>
-                            <p class="text-xs text-slate-500 font-medium">Sous-Officiers & Rang éligibles</p>
-                            <h3 class="text-lg font-extrabold text-slate-800">{{ stats.total_sous_officiers }}</h3>
-                        </div>
-                    </div>
-                    <span class="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-bold">
-                        Session {{ currentAnnee }}
-                    </span>
-                </div>
-
-                <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
-                            <i class="pi pi-star text-base"></i>
-                        </div>
-                        <div>
-                            <p class="text-xs text-slate-500 font-medium">Grades représentés</p>
-                            <h3 class="text-lg font-extrabold text-slate-800">{{ activeAvailableGrades.length }}</h3>
-                        </div>
-                    </div>
-                    <span class="text-xs text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded font-bold">Du + élevé au - élevé</span>
-                </div>
-
-                <!-- Explication Ancienneté (Projet Slate/Sky) -->
-                <div class="bg-gradient-to-r from-slate-50 to-sky-50 rounded-xl p-3 border border-slate-200 shadow-xs flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
-                        <i class="pi pi-history text-base"></i>
-                    </div>
-                    <div class="text-[11px] leading-tight text-slate-800">
-                        <strong class="uppercase font-bold block text-slate-900">Règle Statutaire d'Ancienneté</strong>
-                        <span>1. Date nomination au grade ➔ 2. Date entrée service ➔ 3. Âge</span>
-                    </div>
-                </div>
-            </div>
 
             <!-- DEUX CARTES ALIGNÉES : 1) Filtres & Affichage  2) Actions -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 mb-4 print:hidden">
                 <!-- Carte 1 : Filtres & Recherche -->
                 <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-xs p-3 flex flex-col justify-between">
-                    <div class="flex items-center gap-2 mb-2 pb-1.5 border-b border-slate-100">
-                        <i class="pi pi-filter text-sky-800 text-xs font-bold"></i>
-                        <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                            Filtres ({{ activeTab === 'officiers' ? 'Officiers' : 'Sous-Officiers' }})
-                        </span>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <i class="pi pi-filter text-sky-800 text-xs font-bold"></i>
+                            <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                                Filtres ({{ activeTab === 'officiers' ? 'Officiers' : 'Sous-Officiers' }})
+                            </span>
+                        </div>
+
+                        <!-- 2 Informations clés intégrées et alignées au-dessus du champ Grade -->
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200">
+                                <i class="pi pi-users text-sky-700 text-xs"></i>
+                                <span>{{ activeTab === 'officiers' ? stats.total_officiers : stats.total_sous_officiers }} éligible(s)</span>
+                                <span class="text-[10px] px-1.5 py-0.2 rounded bg-white text-sky-800 border border-sky-200 font-extrabold">
+                                    Session {{ currentAnnee }}
+                                </span>
+                            </span>
+
+                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200">
+                                <i class="pi pi-star text-sky-700 text-xs"></i>
+                                <span>{{ activeAvailableGrades.length }} Grades</span>
+                                <span class="text-[10px] px-1.5 py-0.2 rounded bg-white text-slate-600 border border-slate-200 font-medium">
+                                    Du + élevé au - élevé
+                                </span>
+                            </span>
+                        </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2.5">

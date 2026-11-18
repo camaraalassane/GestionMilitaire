@@ -652,34 +652,47 @@
                                                 </label>
                                             </div>
 
-                                            <div v-if="form.certificats[certificat.id].obtenu" class="mt-3 pl-6 space-y-2">
+                                            <div v-if="form.certificats[certificat.id].obtenu" class="mt-2.5 pl-6 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
                                                 <div>
-                                                    <label :for="'date_certif_' + certificat.id" class="block text-xs font-semibold text-gray-600 mb-1">
+                                                    <label :for="'date_certif_' + certificat.id" class="block text-[11px] font-semibold text-gray-600 mb-1">
                                                         Date d'obtention <span class="text-red-500">*</span>
                                                     </label>
                                                     <DatePicker :id="'date_certif_' + certificat.id"
                                                                 v-model="form.certificats[certificat.id].date_obtention"
-                                                                dateFormat="dd/mm/yy" showIcon class="w-full" size="small"
+                                                                dateFormat="dd/mm/yy" showIcon class="w-full text-xs" size="small"
                                                                 :class="{ 'p-invalid': dateErrors[certificat.id] }" />
-                                                    <small v-if="dateErrors[certificat.id]" class="text-red-500 text-xs font-medium">
+                                                    <small v-if="dateErrors[certificat.id]" class="text-red-500 text-[10px] font-medium block mt-0.5">
                                                         Date d'obtention obligatoire
                                                     </small>
                                                 </div>
 
                                                 <div>
-                                                    <label :for="'doc_' + certificat.id" class="block text-xs text-gray-600 mb-1">Document justificatif (optionnel)</label>
-                                                    <div class="flex items-center gap-2">
-                                                        <FileUpload :id="'doc_' + certificat.id" mode="basic"
-                                                                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                                                                    chooseLabel="📎 Choisir" customUpload
-                                                                    @select="(event) => onFileSelect(certificat.id, event)"
-                                                                    class="w-full" />
-                                                        <Button v-if="form.certificats[certificat.id].document"
-                                                                icon="pi pi-times"
-                                                                class="p-button-rounded p-button-danger p-button-text cursor-pointer"
-                                                                size="small"
-                                                                @click="removeDocument(certificat.id)"
-                                                                title="Supprimer le document" />
+                                                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">Document justificatif (optionnel)</label>
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <label :for="'doc_' + certificat.id"
+                                                               class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors shadow-2xs shrink-0">
+                                                            <i class="pi pi-paperclip text-[11px]"></i>
+                                                            <span>{{ form.certificats[certificat.id].document ? 'Changer' : 'Joindre' }}</span>
+                                                            <input :id="'doc_' + certificat.id"
+                                                                   type="file"
+                                                                   accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                                                   class="hidden"
+                                                                   @change="(e) => onFileSelect(certificat.id, e)" />
+                                                        </label>
+                                                        <div v-if="form.certificats[certificat.id].document"
+                                                             class="flex items-center gap-1 min-w-0 bg-emerald-50 px-2 py-1 rounded border border-emerald-200 text-xs">
+                                                            <span class="truncate text-emerald-950 font-medium text-[11px] max-w-[100px]" :title="form.certificats[certificat.id].document.name || 'Fichier joint'">
+                                                                {{ form.certificats[certificat.id].document.name }}
+                                                            </span>
+                                                            <button type="button" @click="removeDocument(certificat.id)"
+                                                                    class="text-red-500 hover:text-red-700 cursor-pointer shrink-0 ml-0.5"
+                                                                    title="Supprimer le document">
+                                                                <i class="pi pi-times text-[10px]"></i>
+                                                            </button>
+                                                        </div>
+                                                        <span v-else class="text-[11px] text-slate-400 italic">
+                                                            Aucun fichier
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1310,8 +1323,9 @@ const onCertificatChange = (certifId) => {
 };
 
 const onFileSelect = (certifId, event) => {
-    if (event.files && event.files[0]) {
-        form.certificats[certifId].document = event.files[0];
+    const file = event.target?.files?.[0] || (event.files && event.files[0]);
+    if (file) {
+        form.certificats[certifId].document = file;
     }
 };
 

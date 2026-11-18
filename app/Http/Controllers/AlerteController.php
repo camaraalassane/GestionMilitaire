@@ -319,7 +319,6 @@ class AlerteController extends Controller
         Cache::forget('dashboard:statistiques_cards');
         Cache::forget('alertes:statistiques_globales');
         Militaire::incrementCacheVersion();
-        \App\Http\Controllers\CarteController::flush();
 
         $totalNonVues = Alerte::where('type_alerte', '!=', 'mutation')->where('est_vue', false)->count();
 
@@ -345,7 +344,6 @@ class AlerteController extends Controller
         if (!empty($retraitesIds)) {
             Militaire::whereIn('id', $retraitesIds)->update(['statut' => 'retraité']);
             Militaire::incrementCacheVersion();
-            \App\Http\Controllers\CarteController::flush();
         }
 
         return count($retraitesIds);

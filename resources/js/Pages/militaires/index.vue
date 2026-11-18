@@ -87,14 +87,12 @@
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Grade</label>
                                 <Select v-model="filters.grade" :options="gradeOptions" optionLabel="label"
-                                    optionValue="value" placeholder="Tous les grades" class="w-full text-sm" showClear
-                                    @change="onFilterChange" />
+                                    optionValue="value" placeholder="Tous les grades" class="w-full text-sm" showClear />
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Statut</label>
                                 <Select v-model="filters.statut" :options="statutOptions" optionLabel="label"
-                                    optionValue="value" placeholder="Tous les statuts" class="w-full text-sm" showClear
-                                    @change="onFilterChange" />
+                                    optionValue="value" placeholder="Tous les statuts" class="w-full text-sm" showClear />
                             </div>
                             <div>
                                 <Button label="Réinitialiser" icon="pi pi-times"

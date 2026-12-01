@@ -1,3 +1,164 @@
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue';
+import { router } from '@inertiajs/vue3';
+import axios from 'axios';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Card from 'primevue/card';
+import Button from 'primevue/button';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
+import Tag from 'primevue/tag';
+import ProgressBar from 'primevue/progressbar';
+import Toast from 'primevue/toast';
+import { useToast } from 'primevue/usetoast';
+
+const props = defineProps({
+    alertesNonVues: Array,
+    statistiques: Object,
+    grades: Array,
+    initialSection: Object,
+    statsAvancement: Object,
+});
+
+const toast = useToast();
+const loadingStates = ref({});
+const alertesLocales = ref(props.alertesNonVues ? [...props.alertesNonVues] : []);
+watch(() => props.alertesNonVues, (newVal) => {
+    alertesLocales.value = newVal ? [...newVal] : [];
+});
+const activeSection = ref(props.initialSection ? 'retraitesN' : null);
+const sectionData = ref(props.initialSection?.data || null);
+const sectionTitle = ref(props.initialSection?.title || '');
+const sectionIcon = ref(props.initialSection?.icon || '');
+const sectionTotal = ref(props.initialSection?.total || 0);
+const sortField = ref(props.initialSection?.sortField || '');
+const columns = ref(props.initialSection?.columns || []);
+const loading = ref(false);
+
+const retraitesNTotal = ref(props.statsAvancement?.total_retraites_n ?? (props.initialSection?.total ?? null));
+const retraitesN1Total = ref(props.statsAvancement?.total_retraites_n1 ?? null);
+const proposablesNTotal = ref(props.statsAvancement?.total_proposables_n ?? null);
+const proposablesN1Total = ref(props.statsAvancement?.total_proposables_n1 ?? null);
+
+watch(() => props.statsAvancement, (newVal) => {
+    if (newVal) {
+        if (newVal.total_retraites_n !== undefined) retraitesNTotal.value = newVal.total_retraites_n;
+        if (newVal.total_retraites_n1 !== undefined) retraitesN1Total.value = newVal.total_retraites_n1;
+        if (newVal.total_proposables_n !== undefined) proposablesNTotal.value = newVal.total_proposables_n;
+        if (newVal.total_proposables_n1 !== undefined) proposablesN1Total.value = newVal.total_proposables_n1;
+    }
+}, { immediate: true });
+
+const gradesFiltres = computed(() => props.grades.filter(g => g.militaires_count > 0));
+
+const loadSection = (section) => {
+    if (activeSection.value === section && sectionData.value) return;
+    loading.value = true;
+    activeSection.value = section;
+
+    axios.get(route('dashboard.section'), { params: { section } })
+        .then(response => {
+            const data = response.data;
+            sectionData.value = data.data;
+            sectionTitle.value = data.title;
+            sectionIcon.value = data.icon;
+            sectionTotal.value = data.total;
+            sortField.value = data.sortField;
+            columns.value = data.columns;
+            
+            switch (section) {
+                case 'retraitesN':
+                    retraitesNTotal.value = data.total;
+                    break;
+                case 'retraitesN1':
+                    retraitesN1Total.value = data.total;
+                    break;
+                case 'proposablesN':
+                    proposablesNTotal.value = data.total;
+                    break;
+                case 'proposablesN1':
+                    proposablesN1Total.value = data.total;
+                    break;
+            }
+            loading.value = false;
+        })
+        .catch(error => {
+            console.error(error);
+            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger la section', life: 3000 });
+            loading.value = false;
+        });
+};
+
+onMounted(() => {
+    if (!sectionData.value) {
+        loadSection('retraitesN');
+    }
+});
+
+const exportCurrentSection = () => {
+    let routeName = '';
+    if (activeSection.value === 'retraitesN') routeName = 'dashboard.export-retraites-annee-n';
+    else if (activeSection.value === 'retraitesN1') routeName = 'dashboard.export-retraites-annee-n1';
+    else if (activeSection.value === 'proposablesN') routeName = 'dashboard.export-proposables-annee-n';
+    else if (activeSection.value === 'proposablesN1') routeName = 'dashboard.export-proposables-annee-n1';
+    if (routeName) window.open(route(routeName), '_blank');
+};
+
+const formatDate = (date) => {
+    if (!date) return '-';
+    return new Date(date).toLocaleDateString('fr-FR');
+};
+
+const joursRestants = (date) => {
+    if (!date) return 0;
+    const diff = Math.ceil((new Date(date) - new Date()) / (1000 * 60 * 60 * 24));
+    return diff > 0 ? diff : 0;
+};
+
+const getJoursRestantsSeverity = (jours) => {
+    if (jours <= 7) return 'danger';
+    if (jours <= 30) return 'warning';
+    return 'info';
+};
+
+const getAlerteClass = (type) => {
+    const classes = {
+        'promotion': 'border-blue-200 bg-blue-50',
+        'formation': 'border-yellow-200 bg-yellow-50',
+        'retraite': 'border-red-200 bg-red-50',
+    };
+    return classes[type] || 'border-gray-200 bg-gray-50';
+};
+
+const calculerPourcentage = (count) => {
+    if (!props.statistiques || props.statistiques.militaires_actifs === 0) return 0;
+    return (count / props.statistiques.militaires_actifs) * 100;
+};
+
+const marquerAlerteVue = (alerteId) => {
+    loadingStates.value[alerteId] = true;
+    router.post(route('alertes.marquer-vue', alerteId), {}, {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast.add({ severity: 'success', summary: 'Succès', detail: 'Alerte marquée comme vue', life: 3000 });
+            loadingStates.value[alerteId] = false;
+            // Retrait immédiat de l'alerte locale et décrémentation instantanée du compteur visuel
+            const idx = alertesLocales.value.findIndex(a => a.id === alerteId);
+            if (idx !== -1) {
+                alertesLocales.value.splice(idx, 1);
+            }
+            if (props.statistiques && props.statistiques.alertes_non_vues > 0) {
+                props.statistiques.alertes_non_vues--;
+            }
+        },
+        onError: () => {
+            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de marquer l\'alerte', life: 3000 });
+            loadingStates.value[alerteId] = false;
+        }
+    });
+};
+</script>
+
 <template>
     <AuthenticatedLayout>
         <template #header>
@@ -329,167 +490,6 @@
         <Toast position="top-right" />
     </AuthenticatedLayout>
 </template>
-
-<script setup>
-import { ref, computed, onMounted, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
-import axios from 'axios';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import Card from 'primevue/card';
-import Button from 'primevue/button';
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
-import Tag from 'primevue/tag';
-import ProgressBar from 'primevue/progressbar';
-import Toast from 'primevue/toast';
-import { useToast } from 'primevue/usetoast';
-
-const props = defineProps({
-    alertesNonVues: Array,
-    statistiques: Object,
-    grades: Array,
-    initialSection: Object,
-    statsAvancement: Object,
-});
-
-const toast = useToast();
-const loadingStates = ref({});
-const alertesLocales = ref(props.alertesNonVues ? [...props.alertesNonVues] : []);
-watch(() => props.alertesNonVues, (newVal) => {
-    alertesLocales.value = newVal ? [...newVal] : [];
-});
-const activeSection = ref(props.initialSection ? 'retraitesN' : null);
-const sectionData = ref(props.initialSection?.data || null);
-const sectionTitle = ref(props.initialSection?.title || '');
-const sectionIcon = ref(props.initialSection?.icon || '');
-const sectionTotal = ref(props.initialSection?.total || 0);
-const sortField = ref(props.initialSection?.sortField || '');
-const columns = ref(props.initialSection?.columns || []);
-const loading = ref(false);
-
-const retraitesNTotal = ref(props.statsAvancement?.total_retraites_n ?? (props.initialSection?.total ?? null));
-const retraitesN1Total = ref(props.statsAvancement?.total_retraites_n1 ?? null);
-const proposablesNTotal = ref(props.statsAvancement?.total_proposables_n ?? null);
-const proposablesN1Total = ref(props.statsAvancement?.total_proposables_n1 ?? null);
-
-watch(() => props.statsAvancement, (newVal) => {
-    if (newVal) {
-        if (newVal.total_retraites_n !== undefined) retraitesNTotal.value = newVal.total_retraites_n;
-        if (newVal.total_retraites_n1 !== undefined) retraitesN1Total.value = newVal.total_retraites_n1;
-        if (newVal.total_proposables_n !== undefined) proposablesNTotal.value = newVal.total_proposables_n;
-        if (newVal.total_proposables_n1 !== undefined) proposablesN1Total.value = newVal.total_proposables_n1;
-    }
-}, { immediate: true });
-
-const gradesFiltres = computed(() => props.grades.filter(g => g.militaires_count > 0));
-
-const loadSection = (section) => {
-    if (activeSection.value === section && sectionData.value) return;
-    loading.value = true;
-    activeSection.value = section;
-
-    axios.get(route('dashboard.section'), { params: { section } })
-        .then(response => {
-            const data = response.data;
-            sectionData.value = data.data;
-            sectionTitle.value = data.title;
-            sectionIcon.value = data.icon;
-            sectionTotal.value = data.total;
-            sortField.value = data.sortField;
-            columns.value = data.columns;
-            
-            switch (section) {
-                case 'retraitesN':
-                    retraitesNTotal.value = data.total;
-                    break;
-                case 'retraitesN1':
-                    retraitesN1Total.value = data.total;
-                    break;
-                case 'proposablesN':
-                    proposablesNTotal.value = data.total;
-                    break;
-                case 'proposablesN1':
-                    proposablesN1Total.value = data.total;
-                    break;
-            }
-            loading.value = false;
-        })
-        .catch(error => {
-            console.error(error);
-            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger la section', life: 3000 });
-            loading.value = false;
-        });
-};
-
-onMounted(() => {
-    if (!sectionData.value) {
-        loadSection('retraitesN');
-    }
-});
-
-const exportCurrentSection = () => {
-    let routeName = '';
-    if (activeSection.value === 'retraitesN') routeName = 'dashboard.export-retraites-annee-n';
-    else if (activeSection.value === 'retraitesN1') routeName = 'dashboard.export-retraites-annee-n1';
-    else if (activeSection.value === 'proposablesN') routeName = 'dashboard.export-proposables-annee-n';
-    else if (activeSection.value === 'proposablesN1') routeName = 'dashboard.export-proposables-annee-n1';
-    if (routeName) window.open(route(routeName), '_blank');
-};
-
-const formatDate = (date) => {
-    if (!date) return '-';
-    return new Date(date).toLocaleDateString('fr-FR');
-};
-
-const joursRestants = (date) => {
-    if (!date) return 0;
-    const diff = Math.ceil((new Date(date) - new Date()) / (1000 * 60 * 60 * 24));
-    return diff > 0 ? diff : 0;
-};
-
-const getJoursRestantsSeverity = (jours) => {
-    if (jours <= 7) return 'danger';
-    if (jours <= 30) return 'warning';
-    return 'info';
-};
-
-const getAlerteClass = (type) => {
-    const classes = {
-        'promotion': 'border-blue-200 bg-blue-50',
-        'formation': 'border-yellow-200 bg-yellow-50',
-        'retraite': 'border-red-200 bg-red-50',
-    };
-    return classes[type] || 'border-gray-200 bg-gray-50';
-};
-
-const calculerPourcentage = (count) => {
-    if (!props.statistiques || props.statistiques.militaires_actifs === 0) return 0;
-    return (count / props.statistiques.militaires_actifs) * 100;
-};
-
-const marquerAlerteVue = (alerteId) => {
-    loadingStates.value[alerteId] = true;
-    router.post(route('alertes.marquer-vue', alerteId), {}, {
-        preserveScroll: true,
-        onSuccess: () => {
-            toast.add({ severity: 'success', summary: 'Succès', detail: 'Alerte marquée comme vue', life: 3000 });
-            loadingStates.value[alerteId] = false;
-            // Retrait immédiat de l'alerte locale et décrémentation instantanée du compteur visuel
-            const idx = alertesLocales.value.findIndex(a => a.id === alerteId);
-            if (idx !== -1) {
-                alertesLocales.value.splice(idx, 1);
-            }
-            if (props.statistiques && props.statistiques.alertes_non_vues > 0) {
-                props.statistiques.alertes_non_vues--;
-            }
-        },
-        onError: () => {
-            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de marquer l\'alerte', life: 3000 });
-            loadingStates.value[alerteId] = false;
-        }
-    });
-};
-</script>
 
 <style scoped>
 :deep(.p-card) { border-radius: 12px; overflow: hidden; }

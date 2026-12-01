@@ -33,44 +33,13 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
 
     public function query()
     {
-        $query = Militaire::query()
-            ->with(['certificats', 'affectations']); // Préchargement pour éviter le problème N+1
-
-        if ($this->search) {
-            $search = preg_replace('/\s+/', ' ', $this->search);
-            $searchTerms = explode(' ', trim($search));
-            $query->where(function ($q) use ($searchTerms) {
-                foreach ($searchTerms as $term) {
-                    if (!empty($term)) {
-                        $q->where(function ($subQ) use ($term) {
-                            $subQ->where('nom', 'LIKE', "%{$term}%")
-                                 ->orWhere('prenom', 'LIKE', "%{$term}%")
-                                 ->orWhere('matricule', 'LIKE', "%{$term}%");
-                        });
-                    }
-                }
-            });
-        }
-
-        if ($this->grade) {
-            \Log::info('✅ Export - application du filtre grade : ' . $this->grade);
-            $query->where('grade_actuel', $this->grade);
-        }
-
-        if ($this->statut === 'all') {
-            // Tous les militaires (sans restriction de statut)
-        } elseif ($this->statut === 'retraites_n') {
-            $query->whereIn('id', $this->idsN ?: [0]);
-        } elseif ($this->statut === 'retraites_n1') {
-            $query->whereIn('id', $this->idsN1 ?: [0]);
-        } elseif ($this->statut) {
-            $query->where('statut', $this->statut);
-        }
-
-        // Tri pour l'export
-        $query->orderBy('nom')->orderBy('prenom');
-
-        return $query;
+        return Militaire::query()
+            ->with(['certificats', 'affectations']) // Préchargement pour éviter le problème N+1
+            ->search($this->search)
+            ->filterGrade($this->grade)
+            ->filterStatut($this->statut, $this->idsN ?: [], $this->idsN1 ?: [])
+            ->orderBy('nom')
+            ->orderBy('prenom');
     }
 
     public function headings(): array

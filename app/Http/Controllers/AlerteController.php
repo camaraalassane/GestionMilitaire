@@ -75,6 +75,7 @@ class AlerteController extends Controller
                 'created_at' => $alerte->created_at?->format('d/m/Y H:i'),
                 'militaire' => $alerte->militaire ? [
                     'id' => $alerte->militaire->id,
+                    'uuid' => $alerte->militaire->uuid,
                     'nom' => $alerte->militaire->nom,
                     'prenom' => $alerte->militaire->prenom,
                     'matricule' => $alerte->militaire->matricule,

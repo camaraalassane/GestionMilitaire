@@ -1,3 +1,253 @@
+<script setup>
+import { ref, reactive, computed, watch } from 'vue';
+import { router } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Button from 'primevue/button';
+import InputText from 'primevue/inputtext';
+import Select from 'primevue/select';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
+import Tag from 'primevue/tag';
+import Badge from 'primevue/badge';
+import Dialog from 'primevue/dialog';
+import Toast from 'primevue/toast';
+import Checkbox from 'primevue/checkbox';
+import { useToast } from 'primevue/usetoast';
+import debounce from 'lodash/debounce';
+import { downloadExport } from '@/Utils/exportHelper';
+
+const toast = useToast();
+const loading = ref(false);
+const deleteDialogVisible = ref(false);
+const militaireToDelete = ref(null);
+const exportDialogVisible = ref(false);
+const exporting = ref(false);
+const exportProgressText = ref('');
+
+const statutOptions = [
+    { label: 'Tous les statuts', value: 'all' },
+    { label: 'Actif', value: 'actif' },
+    { label: 'Retraites N', value: 'retraites_n' },
+    { label: 'Retraites N+1', value: 'retraites_n1' },
+    { label: 'Retraité', value: 'retraité' },
+    { label: 'Décédé', value: 'décédé' },
+    { label: 'Déserteur', value: 'déserteur' },
+    { label: 'Formation', value: 'formation' },
+    { label: 'Stage', value: 'stage' }
+];
+
+const props = defineProps({
+    militaires: { type: Object, required: true },
+    statistiques: { type: Object, required: true },
+    filters: { type: Object, default: () => ({}) },
+    grades: { type: Array, default: () => [] }
+});
+
+const formatAnciennete = (annees) => {
+    if (!annees && annees !== 0) return '0 ans';
+    return `${Math.floor(annees)} ans`;
+};
+
+const gradeOptions = computed(() => [
+    { label: 'Tous les grades', value: null },
+    ...props.grades.map(g => ({ label: g.nom_grade, value: g.id ?? g.nom_grade }))
+]);
+
+const normalizeGrade = (val) => {
+    if (val === null || val === undefined || val === '') return null;
+    return /^\d+$/.test(String(val)) ? Number(val) : val;
+};
+
+const filters = reactive({
+    search: props.filters?.search || '',
+    grade: normalizeGrade(props.filters?.grade),
+    statut: props.filters?.statut || 'actif'
+});
+
+const selectedGradeLabel = computed(() => {
+    if (filters.grade === null || filters.grade === undefined || filters.grade === '') return null;
+    const found = gradeOptions.value.find(g => g.value === filters.grade);
+    return found ? found.label : String(filters.grade);
+});
+
+const selectedStatutLabel = computed(() => {
+    const found = statutOptions.find(s => s.value === filters.statut);
+    return found ? found.label : filters.statut;
+});
+
+const activeFilterSummary = computed(() => {
+    const parts = [];
+    if (selectedGradeLabel.value) parts.push(selectedGradeLabel.value);
+    if (filters.search && filters.search.trim() !== '') parts.push(`« ${filters.search.trim()} »`);
+    return parts.join(' · ');
+});
+
+const setStatutFilter = (statut) => {
+    filters.statut = statut;
+};
+
+const exportFilters = reactive({
+    grade: null,
+    statut: null,
+    useCurrentFilters: true,
+    includeSearch: true
+});
+
+const debouncedSearch = debounce(() => {
+    loadMilitaires(1);
+}, 400);
+
+const triggerImmediateSearch = () => {
+    debouncedSearch.cancel();
+    loadMilitaires(1);
+};
+
+watch(() => filters.search, () => debouncedSearch());
+watch([() => filters.grade, () => filters.statut], () => {
+    if (!filters.statut) {
+        filters.statut = 'all';
+        return;
+    }
+    debouncedSearch.cancel();
+    loadMilitaires(1);
+});
+
+const getStatutStyle = (statut) => {
+    const styles = {
+        'actif': { background: '#7dd3fc', color: '#0369a1' },
+        'retraité': { background: '#e5e7eb', color: '#374151' },
+        'déserteur': { background: '#fecaca', color: '#991b1b' },
+        'décédé': { background: '#fecaca', color: '#991b1b' },
+        'formation': { background: '#bae6fd', color: '#0369a1' },
+        'stage': { background: '#fed7aa', color: '#c2410c' }
+    };
+    return styles[statut] || { background: '#e5e7eb', color: '#374151' };
+};
+
+const loadMilitaires = (page = 1) => {
+    loading.value = true;
+    const params = {
+        page,
+        statut: filters.statut || 'all'
+    };
+    if (filters.search && filters.search.trim() !== '') {
+        params.search = filters.search.trim();
+    }
+    if (filters.grade !== null && filters.grade !== undefined && filters.grade !== '') {
+        params.grade = filters.grade;
+    }
+
+    router.get(route('militaires.index'), params, {
+        preserveState: true,
+        preserveScroll: true,
+        onFinish: () => { loading.value = false; },
+        onError: () => {
+            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger les militaires', life: 3000 });
+        }
+    });
+};
+
+const resetFilters = () => {
+    filters.search = '';
+    filters.grade = null;
+    filters.statut = 'actif';
+};
+
+const onPageChange = (event) => changePage(event.page + 1);
+
+const changePage = (page) => {
+    if (page >= 1 && page <= props.militaires.last_page) loadMilitaires(page);
+};
+
+const viewMilitaire = (uuid) => router.visit(route('militaires.show', uuid));
+const editMilitaire = (uuid) => router.visit(route('militaires.edit', uuid));
+const createMilitaire = () => router.visit(route('militaires.create'));
+const importExcel = () => router.visit(route('militaires.import'));
+
+const openExportModal = () => {
+    exportFilters.grade = filters.grade;
+    exportFilters.statut = filters.statut;
+    exportFilters.useCurrentFilters = true;
+    exportFilters.includeSearch = true;
+    exportDialogVisible.value = true;
+};
+
+const exportMilitaires = async () => {
+    let params = {};
+
+    if (exportFilters.useCurrentFilters) {
+        if (filters.search) params.search = filters.search;
+        if (filters.grade) params.grade = filters.grade;
+        if (filters.statut) params.statut = filters.statut;
+    } else {
+        if (exportFilters.includeSearch && filters.search) params.search = filters.search;
+        if (exportFilters.grade) params.grade = exportFilters.grade;
+        if (exportFilters.statut) params.statut = exportFilters.statut;
+    }
+
+    // Fallback
+    if (Object.keys(params).length === 0) {
+        if (exportFilters.grade) params.grade = exportFilters.grade;
+        if (exportFilters.statut) params.statut = exportFilters.statut;
+        if (exportFilters.includeSearch && filters.search) params.search = filters.search;
+    }
+
+    // Nettoyer les valeurs null/undefined
+    Object.keys(params).forEach(key => {
+        if (params[key] === null || params[key] === undefined || params[key] === '') delete params[key];
+    });
+
+    const baseUrl = '/militaires/export';
+    const queryString = new URLSearchParams(params).toString();
+    const url = baseUrl + (queryString ? '?' + queryString : '');
+
+    await downloadExport(url, {
+        defaultFilename: `militaires_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        toast,
+        onStart: () => {
+            exporting.value = true;
+            exportProgressText.value = 'Génération du fichier Excel en cours...';
+        },
+        onProgress: (percent) => {
+            if (percent !== null) {
+                exportProgressText.value = `Téléchargement : ${percent}%`;
+            } else {
+                exportProgressText.value = 'Téléchargement du fichier en cours...';
+            }
+        },
+        onSuccess: () => {
+            exporting.value = false;
+            exportProgressText.value = '';
+            exportDialogVisible.value = false;
+        },
+        onError: () => {
+            exporting.value = false;
+            exportProgressText.value = '';
+        }
+    });
+};
+
+const confirmDelete = (militaire) => {
+    militaireToDelete.value = militaire;
+    deleteDialogVisible.value = true;
+};
+
+const deleteMilitaire = () => {
+    if (!militaireToDelete.value) return;
+    router.delete(route('militaires.destroy', militaireToDelete.value.uuid), {
+        onSuccess: () => {
+            deleteDialogVisible.value = false;
+            militaireToDelete.value = null;
+            toast.add({ severity: 'success', summary: 'Succès', detail: 'Militaire supprimé avec succès', life: 3000 });
+            loadMilitaires(1);
+        },
+        onError: () => {
+            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de supprimer le militaire', life: 3000 });
+        }
+    });
+};
+</script>
+
 <template>
     <AuthenticatedLayout>
         <template #header>
@@ -42,6 +292,7 @@
                             <i class="pi pi-users text-sky-800 text-sm"></i>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-sky-950">{{ statistiques.total }}</div>
+                        <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
                     </div>
                     <div @click="setStatutFilter('actif')" 
                          :class="filters.statut === 'actif' ? 'ring-2 ring-emerald-500 shadow-md bg-emerald-50/50' : 'bg-white shadow-sm hover:shadow-md'"
@@ -51,6 +302,7 @@
                             <i class="pi pi-check-circle text-emerald-600 text-sm"></i>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-emerald-600">{{ statistiques.actifs }}</div>
+                        <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
                     </div>
                     <div @click="setStatutFilter('retraites_n')" 
                          :class="filters.statut === 'retraites_n' ? 'ring-2 ring-purple-500 shadow-md bg-purple-50/50' : 'bg-white shadow-sm hover:shadow-md'"
@@ -60,6 +312,7 @@
                             <i class="pi pi-calendar text-purple-600 text-sm"></i>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-purple-700">{{ statistiques.retraites_n ?? 0 }}</div>
+                        <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
                     </div>
                     <div @click="setStatutFilter('retraites_n1')" 
                          :class="filters.statut === 'retraites_n1' ? 'ring-2 ring-indigo-500 shadow-md bg-indigo-50/50' : 'bg-white shadow-sm hover:shadow-md'"
@@ -69,6 +322,7 @@
                             <i class="pi pi-calendar text-indigo-600 text-sm"></i>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-indigo-700">{{ statistiques.retraites_n1 ?? 0 }}</div>
+                        <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
                     </div>
                 </div>
 
@@ -80,8 +334,8 @@
                                 <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Recherche</label>
                                 <div class="relative w-full">
                                     <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs z-10"></i>
-                                    <InputText v-model="filters.search" placeholder="Nom, matricule, NINA..." class="w-full text-sm !pl-8"
-                                        @input="onSearchInput" />
+                                    <InputText v-model="filters.search" placeholder="Nom, prénom, matricule, NINA..." class="w-full text-sm !pl-8"
+                                        @keyup.enter="triggerImmediateSearch" />
                                 </div>
                             </div>
                             <div>
@@ -106,6 +360,22 @@
                 <!-- DataTable -->
                 <div class="bg-white overflow-hidden shadow-sm rounded-lg">
                     <div class="p-4 md:p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs text-slate-600">
+                            <span class="font-semibold text-slate-700">
+                                {{ militaires.total }} militaire{{ militaires.total > 1 ? 's' : '' }} trouvé{{ militaires.total > 1 ? 's' : '' }}
+                            </span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span v-if="selectedStatutLabel" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
+                                    Statut : {{ selectedStatutLabel }}
+                                </span>
+                                <span v-if="selectedGradeLabel" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-medium">
+                                    Grade : {{ selectedGradeLabel }}
+                                </span>
+                                <span v-if="filters.search && filters.search.trim()" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">
+                                    Recherche : {{ filters.search.trim() }}
+                                </span>
+                            </div>
+                        </div>
                         <DataTable :value="militaires.data" stripedRows responsiveLayout="scroll" :loading="loading"
                             paginator lazy :rows="militaires.per_page" :totalRecords="militaires.total"
                             @page="onPageChange" class="p-datatable-sm">
@@ -137,7 +407,7 @@
                                     <div class="flex items-center gap-1.5">
                                         <Button :label="slotProps.data.nom + ' ' + slotProps.data.prenom"
                                             class="p-button-link p-0 text-sky-900 hover:text-sky-700 font-bold text-left text-sm"
-                                            @click="viewMilitaire(slotProps.data.id)" />
+                                            @click="viewMilitaire(slotProps.data.uuid)" />
                                         <Badge v-if="slotProps.data.alertes_count > 0" value="!"
                                             style="background: #f97316; color: white;" class="ml-1" />
                                     </div>
@@ -217,10 +487,10 @@
                                     <div class="flex gap-1">
                                         <Button icon="pi pi-eye"
                                             class="p-button-rounded p-button-text p-button-sm text-sky-500 hover:text-sky-600"
-                                            @click="viewMilitaire(slotProps.data.id)" v-tooltip.top="'Voir'" />
+                                            @click="viewMilitaire(slotProps.data.uuid)" v-tooltip.top="'Voir'" />
                                         <Button icon="pi pi-pencil"
                                             class="p-button-rounded p-button-text p-button-sm text-amber-500 hover:text-amber-600"
-                                            @click="editMilitaire(slotProps.data.id)" v-tooltip.top="'Modifier'" />
+                                            @click="editMilitaire(slotProps.data.uuid)" v-tooltip.top="'Modifier'" />
                                         <Button icon="pi pi-trash"
                                             class="p-button-rounded p-button-text p-button-sm text-red-500 hover:text-red-600"
                                             @click="confirmDelete(slotProps.data)" v-tooltip.top="'Supprimer'" />
@@ -281,12 +551,22 @@
                     <Checkbox v-model="exportFilters.includeSearch" binary />
                     <label class="text-sm text-gray-700">Appliquer la recherche en cours</label>
                 </div>
+
+                <!-- Indicateur visuel pendant la préparation de l'export -->
+                <div v-if="exporting" class="p-3 bg-sky-50 border border-sky-200 rounded-lg flex items-center gap-3 text-sky-900 text-xs">
+                    <i class="pi pi-spin pi-spinner text-sky-600 text-base shrink-0"></i>
+                    <div class="flex-1">
+                        <p class="font-semibold">{{ exportProgressText || 'Génération du fichier Excel en cours...' }}</p>
+                        <p class="text-[11px] text-sky-700">Traitement sécurisé en arrière-plan (aucun onglet ouvert).</p>
+                    </div>
+                </div>
             </div>
             <template #footer>
                 <div class="flex justify-end gap-2">
                     <Button label="Annuler" icon="pi pi-times" class="p-button-text text-gray-500 hover:text-gray-700"
+                        :disabled="exporting"
                         @click="exportDialogVisible = false" />
-                    <Button label="Exporter" icon="pi pi-file-excel"
+                    <Button :label="exporting ? 'Exportation...' : 'Exporter'" icon="pi pi-file-excel"
                         class="bg-green-500 hover:bg-green-600 border-green-500 text-white" :loading="exporting"
                         @click="exportMilitaires" />
                 </div>
@@ -296,207 +576,6 @@
         <Toast position="top-right" />
     </AuthenticatedLayout>
 </template>
-
-<script setup>
-import { ref, reactive, onMounted, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import Button from 'primevue/button';
-import InputText from 'primevue/inputtext';
-import Select from 'primevue/select';
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
-import Tag from 'primevue/tag';
-import Badge from 'primevue/badge';
-import Dialog from 'primevue/dialog';
-import Toast from 'primevue/toast';
-import Checkbox from 'primevue/checkbox';
-import { useToast } from 'primevue/usetoast';
-import debounce from 'lodash/debounce';
-
-const toast = useToast();
-const loading = ref(false);
-const deleteDialogVisible = ref(false);
-const militaireToDelete = ref(null);
-const exportDialogVisible = ref(false);
-const exporting = ref(false);
-
-const gradeOptions = ref([]);
-const statutOptions = [
-    { label: 'Tous les statuts', value: 'all' },
-    { label: 'Actif', value: 'actif' },
-    { label: 'Retraites N', value: 'retraites_n' },
-    { label: 'Retraites N+1', value: 'retraites_n1' },
-    { label: 'Retraité', value: 'retraité' },
-    { label: 'Décédé', value: 'décédé' },
-    { label: 'Déserteur', value: 'déserteur' },
-    { label: 'Formation', value: 'formation' },
-    { label: 'Stage', value: 'stage' }
-];
-
-const props = defineProps({
-    militaires: { type: Object, required: true },
-    statistiques: { type: Object, required: true },
-    filters: { type: Object, default: () => ({}) },
-    grades: { type: Array, default: () => [] }
-});
-
-const formatAnciennete = (annees) => {
-    if (!annees && annees !== 0) return '0 ans';
-    return `${Math.floor(annees)} ans`;
-};
-
-onMounted(() => {
-    gradeOptions.value = [
-        { label: 'Tous les grades', value: null },
-        ...props.grades.map(g => ({ label: g.nom_grade, value: g.id ?? g.nom_grade }))
-    ];
-});
-
-const filters = reactive({
-    search: props.filters?.search || '',
-    grade: props.filters?.grade || null,
-    statut: props.filters?.statut || 'actif'
-});
-
-const setStatutFilter = (statut) => {
-    filters.statut = statut;
-};
-
-const exportFilters = reactive({
-    grade: null,
-    statut: null,
-    useCurrentFilters: true,
-    includeSearch: true
-});
-
-const debouncedSearch = debounce(() => {
-    loadMilitaires(1);
-}, 500);
-
-const onSearchInput = () => {
-    debouncedSearch();
-};
-
-const onFilterChange = () => {
-    loadMilitaires(1);
-};
-
-watch(() => filters.search, () => debouncedSearch());
-watch([() => filters.grade, () => filters.statut], () => loadMilitaires(1));
-
-const getStatutStyle = (statut) => {
-    const styles = {
-        'actif': { background: '#7dd3fc', color: '#0369a1' },
-        'retraité': { background: '#e5e7eb', color: '#374151' },
-        'déserteur': { background: '#fecaca', color: '#991b1b' },
-        'décédé': { background: '#fecaca', color: '#991b1b' },
-        'formation': { background: '#bae6fd', color: '#0369a1' },
-        'stage': { background: '#fed7aa', color: '#c2410c' }
-    };
-    return styles[statut] || { background: '#e5e7eb', color: '#374151' };
-};
-
-const loadMilitaires = (page = 1) => {
-    loading.value = true;
-    router.get(route('militaires.index'), {
-        page,
-        search: filters.search,
-        grade: filters.grade,
-        statut: filters.statut
-    }, {
-        preserveState: true,
-        preserveScroll: true,
-        onSuccess: () => { loading.value = false; },
-        onError: () => {
-            loading.value = false;
-            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger les militaires', life: 3000 });
-        }
-    });
-};
-
-const resetFilters = () => {
-    filters.search = '';
-    filters.grade = null;
-    filters.statut = 'actif';
-};
-
-const onPageChange = (event) => changePage(event.page + 1);
-
-const changePage = (page) => {
-    if (page >= 1 && page <= props.militaires.last_page) loadMilitaires(page);
-};
-
-const viewMilitaire = (id) => router.visit(route('militaires.show', id));
-const editMilitaire = (id) => router.visit(route('militaires.edit', id));
-const createMilitaire = () => router.visit(route('militaires.create'));
-const importExcel = () => router.visit(route('militaires.import'));
-
-const openExportModal = () => {
-    exportFilters.grade = filters.grade;
-    exportFilters.statut = filters.statut;
-    exportFilters.useCurrentFilters = true;
-    exportFilters.includeSearch = true;
-    exportDialogVisible.value = true;
-};
-
-const exportMilitaires = () => {
-    exporting.value = true;
-
-    let params = {};
-
-    if (exportFilters.useCurrentFilters) {
-        if (filters.search) params.search = filters.search;
-        if (filters.grade) params.grade = filters.grade;
-        if (filters.statut) params.statut = filters.statut;
-    } else {
-        if (exportFilters.includeSearch && filters.search) params.search = filters.search;
-        if (exportFilters.grade) params.grade = exportFilters.grade;
-        if (exportFilters.statut) params.statut = exportFilters.statut;
-    }
-
-    // Fallback
-    if (Object.keys(params).length === 0) {
-        if (exportFilters.grade) params.grade = exportFilters.grade;
-        if (exportFilters.statut) params.statut = exportFilters.statut;
-        if (exportFilters.includeSearch && filters.search) params.search = filters.search;
-    }
-
-    // Nettoyer les valeurs null/undefined
-    Object.keys(params).forEach(key => {
-        if (params[key] === null || params[key] === undefined || params[key] === '') delete params[key];
-    });
-
-    const baseUrl = '/militaires/export';
-    const queryString = new URLSearchParams(params).toString();
-    const url = baseUrl + (queryString ? '?' + queryString : '');
-
-    window.open(url, '_blank');
-
-    exporting.value = false;
-    exportDialogVisible.value = false;
-};
-
-const confirmDelete = (militaire) => {
-    militaireToDelete.value = militaire;
-    deleteDialogVisible.value = true;
-};
-
-const deleteMilitaire = () => {
-    if (!militaireToDelete.value) return;
-    router.delete(route('militaires.destroy', militaireToDelete.value.id), {
-        onSuccess: () => {
-            deleteDialogVisible.value = false;
-            militaireToDelete.value = null;
-            toast.add({ severity: 'success', summary: 'Succès', detail: 'Militaire supprimé avec succès', life: 3000 });
-            loadMilitaires(1);
-        },
-        onError: () => {
-            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de supprimer le militaire', life: 3000 });
-        }
-    });
-};
-</script>
 
 <style scoped>
 /* ============================================================

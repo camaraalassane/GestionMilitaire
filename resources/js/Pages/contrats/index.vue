@@ -1,3 +1,225 @@
+<script setup>
+import { ref, reactive, watch, onMounted } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
+import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import DatePicker from 'primevue/datepicker';
+import InputNumber from 'primevue/inputnumber';
+import Textarea from 'primevue/textarea';
+import Toast from 'primevue/toast';
+import Tag from 'primevue/tag';
+import { useToast } from 'primevue/usetoast';
+
+const props = defineProps({
+    militairesRenouveles: {
+        type: Array,
+        default: () => []
+    },
+    militaireUuid: {
+        type: String,
+        default: null
+    },
+    openModal: {
+        type: Boolean,
+        default: false
+    },
+    militaireCible: {
+        type: Object,
+        default: null
+    }
+});
+
+const toast = useToast();
+const page = usePage();
+const showModal = ref(false);
+const showAnnulationDialog = ref(false);
+const submitting = ref(false);
+const selectedMilitaire = ref(null);
+const annulationLoading = ref({});
+const selectedDate = ref(null);
+const militaireIdAAnnuler = ref(null);
+
+const form = reactive({
+    militaire_uuid: null,
+    duree_annees: 5,
+    observations: ''
+});
+
+// Watcher pour les messages flash
+watch(() => page.props.flash, (flash) => {
+    if (flash?.success) {
+        toast.add({
+            severity: 'success',
+            summary: 'Succès',
+            detail: flash.success,
+            life: 5000
+        });
+    }
+    if (flash?.error) {
+        toast.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: flash.error,
+            life: 5000
+        });
+    }
+}, { immediate: true });
+
+// Formater une date locale
+const formatDateLocal = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+// Ouvrir le modal de renouvellement
+const openRenewModal = (militaire) => {
+    selectedMilitaire.value = militaire;
+    form.militaire_uuid = militaire.uuid;
+    selectedDate.value = new Date();
+    form.duree_annees = 5;
+    form.observations = '';
+    showModal.value = true;
+};
+
+// Fermer le modal
+const closeModal = () => {
+    showModal.value = false;
+    form.militaire_uuid = null;
+    selectedDate.value = null;
+    form.duree_annees = 5;
+    form.observations = '';
+};
+
+// Renouveler le contrat
+const renewContract = () => {
+    if (!selectedDate.value) {
+        toast.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Veuillez sélectionner une date de début',
+            life: 3000
+        });
+        return;
+    }
+
+    submitting.value = true;
+
+    const data = {
+        militaire_uuid: form.militaire_uuid,
+        date_debut: formatDateLocal(selectedDate.value),
+        duree_annees: form.duree_annees,
+        observations: form.observations
+    };
+
+    router.post(route('contrats.store'), data, {
+        preserveScroll: true,
+        onSuccess: () => {
+            submitting.value = false;
+            showModal.value = false;
+            toast.add({
+                severity: 'success',
+                summary: 'Succès',
+                detail: 'Contrat renouvelé avec succès',
+                life: 3000
+            });
+            router.reload();
+        },
+        onError: (errors) => {
+            submitting.value = false;
+            toast.add({
+                severity: 'error',
+                summary: 'Erreur',
+                detail: Object.values(errors).flat()[0] || 'Impossible de renouveler le contrat',
+                life: 3000
+            });
+        }
+    });
+};
+
+// Annuler un renouvellement - OUVRE LA DIALOG
+const annulerRenouvellement = (militaireId) => {
+    militaireIdAAnnuler.value = militaireId;
+    showAnnulationDialog.value = true;
+};
+
+// Confirmer l'annulation
+const confirmAnnulation = () => {
+    showAnnulationDialog.value = false;
+    const militaireId = militaireIdAAnnuler.value;
+
+    if (!militaireId) return;
+
+    annulationLoading.value[militaireId] = true;
+
+    router.post(route('contrats.annuler-renouvellement'), { militaire_uuid: militaireId }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            annulationLoading.value[militaireId] = false;
+            toast.add({
+                severity: 'success',
+                summary: 'Succès',
+                detail: 'Renouvellement annulé avec succès',
+                life: 5000
+            });
+            router.reload();
+        },
+        onError: (errors) => {
+            annulationLoading.value[militaireId] = false;
+            toast.add({
+                severity: 'error',
+                summary: 'Erreur',
+                detail: Object.values(errors).flat()[0] || 'Impossible d\'annuler le renouvellement',
+                life: 5000
+            });
+        }
+    });
+};
+
+// Ouvrir le modal depuis la redirection
+const openRenewalFromRedirect = () => {
+    if (!props.militaireUuid || !props.openModal) {
+        return;
+    }
+
+    let militaire = props.militairesRenouveles.find(m => m.uuid === props.militaireUuid);
+
+    if (!militaire && props.militaireCible) {
+        militaire = props.militaireCible;
+        toast.add({
+            severity: 'info',
+            summary: 'Information',
+            detail: 'Ce militaire n\'est pas dans la liste des renouvelés mais vous pouvez toujours renouveler son contrat.',
+            life: 5000
+        });
+    }
+
+    if (militaire) {
+        openRenewModal(militaire);
+    } else {
+        toast.add({
+            severity: 'warn',
+            summary: 'Militaire non trouvé',
+            detail: 'Impossible de trouver ce militaire.',
+            life: 5000
+        });
+    }
+};
+
+// Initialisation
+onMounted(() => {
+    if (props.openModal) {
+        setTimeout(() => {
+            openRenewalFromRedirect();
+        }, 300);
+    }
+});
+</script>
+
 <template>
     <AuthenticatedLayout>
         <template #header>
@@ -116,8 +338,8 @@
 
                                         <Button label="Annuler" icon="pi pi-undo"
                                             class="p-button-sm bg-red-600 hover:bg-red-700 border-red-600 text-white text-xs"
-                                            :loading="annulationLoading[slotProps.data.id]"
-                                            @click="annulerRenouvellement(slotProps.data.id)" />
+                                            :loading="annulationLoading[slotProps.data.uuid]"
+                                            @click="annulerRenouvellement(slotProps.data.uuid)" />
                                     </div>
                                 </template>
                             </Column>
@@ -207,228 +429,6 @@
         <Toast position="top-right" />
     </AuthenticatedLayout>
 </template>
-
-<script setup>
-import { ref, reactive, watch, onMounted } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
-import DatePicker from 'primevue/datepicker';
-import InputNumber from 'primevue/inputnumber';
-import Textarea from 'primevue/textarea';
-import Toast from 'primevue/toast';
-import Tag from 'primevue/tag';
-import { useToast } from 'primevue/usetoast';
-
-const props = defineProps({
-    militairesRenouveles: {
-        type: Array,
-        default: () => []
-    },
-    militaireId: {
-        type: Number,
-        default: null
-    },
-    openModal: {
-        type: Boolean,
-        default: false
-    },
-    militaireCible: {
-        type: Object,
-        default: null
-    }
-});
-
-const toast = useToast();
-const page = usePage();
-const showModal = ref(false);
-const showAnnulationDialog = ref(false);
-const submitting = ref(false);
-const selectedMilitaire = ref(null);
-const annulationLoading = ref({});
-const selectedDate = ref(null);
-const militaireIdAAnnuler = ref(null);
-
-const form = reactive({
-    militaire_id: null,
-    duree_annees: 5,
-    observations: ''
-});
-
-// Watcher pour les messages flash
-watch(() => page.props.flash, (flash) => {
-    if (flash?.success) {
-        toast.add({
-            severity: 'success',
-            summary: 'Succès',
-            detail: flash.success,
-            life: 5000
-        });
-    }
-    if (flash?.error) {
-        toast.add({
-            severity: 'error',
-            summary: 'Erreur',
-            detail: flash.error,
-            life: 5000
-        });
-    }
-}, { immediate: true });
-
-// Formater une date locale
-const formatDateLocal = (date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-};
-
-// Ouvrir le modal de renouvellement
-const openRenewModal = (militaire) => {
-    selectedMilitaire.value = militaire;
-    form.militaire_id = militaire.id;
-    selectedDate.value = new Date();
-    form.duree_annees = 5;
-    form.observations = '';
-    showModal.value = true;
-};
-
-// Fermer le modal
-const closeModal = () => {
-    showModal.value = false;
-    form.militaire_id = null;
-    selectedDate.value = null;
-    form.duree_annees = 5;
-    form.observations = '';
-};
-
-// Renouveler le contrat
-const renewContract = () => {
-    if (!selectedDate.value) {
-        toast.add({
-            severity: 'error',
-            summary: 'Erreur',
-            detail: 'Veuillez sélectionner une date de début',
-            life: 3000
-        });
-        return;
-    }
-
-    submitting.value = true;
-
-    const data = {
-        militaire_id: form.militaire_id,
-        date_debut: formatDateLocal(selectedDate.value),
-        duree_annees: form.duree_annees,
-        observations: form.observations
-    };
-
-    router.post(route('contrats.store'), data, {
-        preserveScroll: true,
-        onSuccess: () => {
-            submitting.value = false;
-            showModal.value = false;
-            toast.add({
-                severity: 'success',
-                summary: 'Succès',
-                detail: 'Contrat renouvelé avec succès',
-                life: 3000
-            });
-            router.reload();
-        },
-        onError: (errors) => {
-            submitting.value = false;
-            toast.add({
-                severity: 'error',
-                summary: 'Erreur',
-                detail: Object.values(errors).flat()[0] || 'Impossible de renouveler le contrat',
-                life: 3000
-            });
-        }
-    });
-};
-
-// Annuler un renouvellement - OUVRE LA DIALOG
-const annulerRenouvellement = (militaireId) => {
-    militaireIdAAnnuler.value = militaireId;
-    showAnnulationDialog.value = true;
-};
-
-// Confirmer l'annulation
-const confirmAnnulation = () => {
-    showAnnulationDialog.value = false;
-    const militaireId = militaireIdAAnnuler.value;
-
-    if (!militaireId) return;
-
-    annulationLoading.value[militaireId] = true;
-
-    router.post(route('contrats.annuler-renouvellement'), { militaire_id: militaireId }, {
-        preserveScroll: true,
-        onSuccess: () => {
-            annulationLoading.value[militaireId] = false;
-            toast.add({
-                severity: 'success',
-                summary: 'Succès',
-                detail: 'Renouvellement annulé avec succès',
-                life: 5000
-            });
-            router.reload();
-        },
-        onError: (errors) => {
-            annulationLoading.value[militaireId] = false;
-            toast.add({
-                severity: 'error',
-                summary: 'Erreur',
-                detail: Object.values(errors).flat()[0] || 'Impossible d\'annuler le renouvellement',
-                life: 5000
-            });
-        }
-    });
-};
-
-// Ouvrir le modal depuis la redirection
-const openRenewalFromRedirect = () => {
-    if (!props.militaireId || !props.openModal) {
-        return;
-    }
-
-    let militaire = props.militairesRenouveles.find(m => m.id === props.militaireId);
-
-    if (!militaire && props.militaireCible) {
-        militaire = props.militaireCible;
-        toast.add({
-            severity: 'info',
-            summary: 'Information',
-            detail: 'Ce militaire n\'est pas dans la liste des renouvelés mais vous pouvez toujours renouveler son contrat.',
-            life: 5000
-        });
-    }
-
-    if (militaire) {
-        openRenewModal(militaire);
-    } else {
-        toast.add({
-            severity: 'warn',
-            summary: 'Militaire non trouvé',
-            detail: 'Impossible de trouver ce militaire.',
-            life: 5000
-        });
-    }
-};
-
-// Initialisation
-onMounted(() => {
-    if (props.openModal) {
-        setTimeout(() => {
-            openRenewalFromRedirect();
-        }, 300);
-    }
-});
-</script>
 
 <style scoped>
 :deep(.p-datatable) {

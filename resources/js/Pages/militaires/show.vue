@@ -1,3 +1,133 @@
+<script setup>
+import { ref, computed } from 'vue';
+import { router } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Button from 'primevue/button';
+import Tag from 'primevue/tag';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
+import Dialog from 'primevue/dialog';
+import Toast from 'primevue/toast';
+import { useToast } from 'primevue/usetoast';
+
+const props = defineProps({
+    militaire: { type: Object, required: true },
+    affectations: { type: Array, default: () => [] },
+    certificats: { type: Array, default: () => [] },
+    alertes: { type: Array, default: () => [] },
+    contratActif: { type: Object, default: null }
+});
+
+// Helper pour parser les listes JSON ou texte
+const parseList = (val) => {
+    if (!val) return [];
+    if (Array.isArray(val)) return val.map(s => String(s).trim()).filter(Boolean);
+    if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) {
+                    return parsed.map(s => String(s).trim()).filter(Boolean);
+                }
+            } catch (e) {}
+        }
+        if (trimmed.includes('\n')) {
+            return trimmed.split('\n').map(s => s.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
+        }
+        if (trimmed.includes(',')) {
+            return trimmed.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        return [trimmed].filter(Boolean);
+    }
+    return [];
+};
+
+const decorationsList = computed(() => parseList(props.militaire.decorations));
+const diplomesList = computed(() => parseList(props.militaire.diplomes_academiques));
+
+// Trier les affectations de la plus récente à la plus ancienne (l'actuelle est toujours la plus récente)
+const sortedAffectations = computed(() => {
+    if (!props.affectations || !props.affectations.length) return [];
+    return [...props.affectations].sort((a, b) => {
+        const dateA = a.date_mutation_raw ? new Date(a.date_mutation_raw).getTime() : 0;
+        const dateB = b.date_mutation_raw ? new Date(b.date_mutation_raw).getTime() : 0;
+        return dateB - dateA;
+    });
+});
+
+const currentAffectation = computed(() => {
+    return sortedAffectations.value[0] || null;
+});
+
+const toast = useToast();
+const deleteDialogVisible = ref(false);
+
+const getStatutStyle = (statut) => {
+    const styles = {
+        'actif': { background: '#22c55e', color: '#ffffff' },
+        'retraité': { background: '#64748b', color: '#ffffff' },
+        'déserteur': { background: '#ef4444', color: '#ffffff' },
+        'décédé': { background: '#1e293b', color: '#ffffff' },
+        'formation': { background: '#0284c7', color: '#ffffff' },
+        'stage': { background: '#f59e0b', color: '#ffffff' }
+    };
+    return styles[statut] || { background: '#64748b', color: '#ffffff' };
+};
+
+const getAlerteStyle = (type) => {
+    const styles = {
+        'promotion': { background: '#bae6fd', color: '#0369a1' },
+        'formation': { background: '#fed7aa', color: '#c2410c' },
+        'retraite': { background: '#fecaca', color: '#991b1b' },
+        'contrat': { background: '#dbeafe', color: '#1e40af' },
+        'mutation': { background: '#ede9fe', color: '#6d28d9' }
+    };
+    return styles[type] || { background: '#e5e7eb', color: '#374151' };
+};
+
+const getTypeLabel = (type) => {
+    const labels = {
+        'promotion': 'Promotion',
+        'formation': 'Formation',
+        'retraite': 'Retraite',
+        'contrat': 'Contrat',
+        'mutation': 'Mutation'
+    };
+    return labels[type] || type;
+};
+
+const formatAnciennete = (annees) => {
+    if (!annees && annees !== 0) return '0 an';
+    return `${Math.floor(annees)} ans`;
+};
+
+const editMilitaire = () => {
+    router.visit(route('militaires.edit', props.militaire.uuid));
+};
+
+const goBack = () => {
+    router.visit(route('militaires.index'));
+};
+
+const confirmDelete = () => {
+    deleteDialogVisible.value = true;
+};
+
+const deleteMilitaire = () => {
+    router.delete(route('militaires.destroy', props.militaire.uuid), {
+        onSuccess: () => {
+            deleteDialogVisible.value = false;
+            toast.add({ severity: 'success', summary: 'Succès', detail: 'Militaire supprimé avec succès', life: 3000 });
+            router.visit(route('militaires.index'));
+        },
+        onError: () => {
+            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de supprimer le militaire', life: 3000 });
+        }
+    });
+};
+</script>
+
 <template>
     <AuthenticatedLayout>
         <template #header>
@@ -416,8 +546,8 @@
                             </Column>
                             <Column header="Document" style="min-width: 160px;">
                                 <template #body="slotProps">
-                                    <div v-if="slotProps.data.document_id">
-                                        <a :href="route('certificats.document.download', slotProps.data.document_id)"
+                                    <div v-if="slotProps.data.document_uuid">
+                                        <a :href="route('certificats.document.download', slotProps.data.document_uuid)"
                                             target="_blank"
                                             class="text-sky-600 hover:text-sky-800 inline-flex items-center gap-2 px-3 py-1.5 bg-sky-50 rounded-lg hover:bg-sky-100 transition-all text-xs font-semibold">
                                             <i class="pi pi-file-pdf text-red-500 text-sm"></i>
@@ -502,136 +632,6 @@
         <Toast position="top-right" />
     </AuthenticatedLayout>
 </template>
-
-<script setup>
-import { ref, computed } from 'vue';
-import { router } from '@inertiajs/vue3';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import Button from 'primevue/button';
-import Tag from 'primevue/tag';
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
-import Dialog from 'primevue/dialog';
-import Toast from 'primevue/toast';
-import { useToast } from 'primevue/usetoast';
-
-const props = defineProps({
-    militaire: { type: Object, required: true },
-    affectations: { type: Array, default: () => [] },
-    certificats: { type: Array, default: () => [] },
-    alertes: { type: Array, default: () => [] },
-    contratActif: { type: Object, default: null }
-});
-
-// Helper pour parser les listes JSON ou texte
-const parseList = (val) => {
-    if (!val) return [];
-    if (Array.isArray(val)) return val.map(s => String(s).trim()).filter(Boolean);
-    if (typeof val === 'string') {
-        const trimmed = val.trim();
-        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-            try {
-                const parsed = JSON.parse(trimmed);
-                if (Array.isArray(parsed)) {
-                    return parsed.map(s => String(s).trim()).filter(Boolean);
-                }
-            } catch (e) {}
-        }
-        if (trimmed.includes('\n')) {
-            return trimmed.split('\n').map(s => s.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
-        }
-        if (trimmed.includes(',')) {
-            return trimmed.split(',').map(s => s.trim()).filter(Boolean);
-        }
-        return [trimmed].filter(Boolean);
-    }
-    return [];
-};
-
-const decorationsList = computed(() => parseList(props.militaire.decorations));
-const diplomesList = computed(() => parseList(props.militaire.diplomes_academiques));
-
-// Trier les affectations de la plus récente à la plus ancienne (l'actuelle est toujours la plus récente)
-const sortedAffectations = computed(() => {
-    if (!props.affectations || !props.affectations.length) return [];
-    return [...props.affectations].sort((a, b) => {
-        const dateA = a.date_mutation_raw ? new Date(a.date_mutation_raw).getTime() : 0;
-        const dateB = b.date_mutation_raw ? new Date(b.date_mutation_raw).getTime() : 0;
-        return dateB - dateA;
-    });
-});
-
-const currentAffectation = computed(() => {
-    return sortedAffectations.value[0] || null;
-});
-
-const toast = useToast();
-const deleteDialogVisible = ref(false);
-
-const getStatutStyle = (statut) => {
-    const styles = {
-        'actif': { background: '#22c55e', color: '#ffffff' },
-        'retraité': { background: '#64748b', color: '#ffffff' },
-        'déserteur': { background: '#ef4444', color: '#ffffff' },
-        'décédé': { background: '#1e293b', color: '#ffffff' },
-        'formation': { background: '#0284c7', color: '#ffffff' },
-        'stage': { background: '#f59e0b', color: '#ffffff' }
-    };
-    return styles[statut] || { background: '#64748b', color: '#ffffff' };
-};
-
-const getAlerteStyle = (type) => {
-    const styles = {
-        'promotion': { background: '#bae6fd', color: '#0369a1' },
-        'formation': { background: '#fed7aa', color: '#c2410c' },
-        'retraite': { background: '#fecaca', color: '#991b1b' },
-        'contrat': { background: '#dbeafe', color: '#1e40af' },
-        'mutation': { background: '#ede9fe', color: '#6d28d9' }
-    };
-    return styles[type] || { background: '#e5e7eb', color: '#374151' };
-};
-
-const getTypeLabel = (type) => {
-    const labels = {
-        'promotion': 'Promotion',
-        'formation': 'Formation',
-        'retraite': 'Retraite',
-        'contrat': 'Contrat',
-        'mutation': 'Mutation'
-    };
-    return labels[type] || type;
-};
-
-const formatAnciennete = (annees) => {
-    if (!annees && annees !== 0) return '0 an';
-    return `${Math.floor(annees)} ans`;
-};
-
-const editMilitaire = () => {
-    router.visit(route('militaires.edit', props.militaire.id));
-};
-
-const goBack = () => {
-    router.visit(route('militaires.index'));
-};
-
-const confirmDelete = () => {
-    deleteDialogVisible.value = true;
-};
-
-const deleteMilitaire = () => {
-    router.delete(route('militaires.destroy', props.militaire.id), {
-        onSuccess: () => {
-            deleteDialogVisible.value = false;
-            toast.add({ severity: 'success', summary: 'Succès', detail: 'Militaire supprimé avec succès', life: 3000 });
-            router.visit(route('militaires.index'));
-        },
-        onError: () => {
-            toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de supprimer le militaire', life: 3000 });
-        }
-    });
-};
-</script>
 
 <style scoped>
 :deep(.p-tag) {

@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
 
 class ContratController extends Controller
@@ -42,6 +43,7 @@ class ContratController extends Controller
 
             return [
                 'id' => (int) $militaire->id,
+                'uuid' => $militaire->uuid,
                 'matricule' => $militaire->matricule,
                 'nom' => $militaire->nom,
                 'prenom' => $militaire->prenom,
@@ -71,15 +73,15 @@ class ContratController extends Controller
         })->values();
 
         // Si un militaireId est passé, le mettre en avant
-        $militaireId = $request->input('militaire') ? (int) $request->input('militaire') : null;
+        $militaireUuid = Str::isUuid($request->input('militaire')) ? $request->input('militaire') : null;
         $openModal = $request->input('openModal', false) ? true : false;
 
         // Récupérer le militaire spécifique même s'il n'est pas dans la liste
         $militaireCible = null;
-        if ($militaireId) {
+        if ($militaireUuid) {
             $militaireCible = Militaire::with(['grade', 'contrats' => function($query) {
                 $query->orderBy('date_debut', 'desc');
-            }])->find($militaireId);
+            }])->where('uuid', $militaireUuid)->first();
 
             if ($militaireCible) {
                 $contratActif = $militaireCible->contrats->where('statut', 'actif')->first();
@@ -92,6 +94,7 @@ class ContratController extends Controller
 
                 $militaireCible = [
                     'id' => (int) $militaireCible->id,
+                    'uuid' => $militaireCible->uuid,
                     'matricule' => $militaireCible->matricule,
                     'nom' => $militaireCible->nom,
                     'prenom' => $militaireCible->prenom,
@@ -123,7 +126,7 @@ class ContratController extends Controller
 
         return Inertia::render('contrats/index', [
             'militairesRenouveles' => $militairesRenouveles,
-            'militaireId' => $militaireId,
+            'militaireUuid' => $militaireUuid,
             'openModal' => $openModal,
             'militaireCible' => $militaireCible,
         ]);
@@ -135,7 +138,7 @@ class ContratController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'militaire_id' => 'required|exists:militaires,id',
+            'militaire_uuid' => 'required|uuid|exists:militaires,uuid',
             'date_debut' => 'required|date',
             'duree_annees' => 'required|integer|min:1|max:10',
             'observations' => 'nullable|string',
@@ -151,11 +154,11 @@ class ContratController extends Controller
             $dateDebut = Carbon::parse($dateDebut);
         }
 
-        DB::transaction(function () use ($request, $dateDebut) {
-            $militaire = Militaire::findOrFail($request->militaire_id);
+        $militaire = Militaire::where('uuid', $request->militaire_uuid)->firstOrFail();
 
+        DB::transaction(function () use ($request, $dateDebut, $militaire) {
             // Récupérer l'ancien contrat actif
-            $ancienContrat = Contrat::where('militaire_id', $request->militaire_id)
+            $ancienContrat = Contrat::where('militaire_id', $militaire->id)
                 ->where('statut', 'actif')
                 ->latest('date_debut')
                 ->first();
@@ -190,7 +193,7 @@ class ContratController extends Controller
             $dateFin = $dateDebut->copy()->addYears($request->duree_annees);
 
             Contrat::create([
-                'militaire_id' => $request->militaire_id,
+                'militaire_id' => $militaire->id,
                 'date_debut' => $dateDebut,
                 'date_fin' => $dateFin,
                 'duree_annees' => $request->duree_annees,
@@ -200,7 +203,7 @@ class ContratController extends Controller
             ]);
 
             // Supprimer les alertes de renouvellement pour ce militaire
-            Alerte::where('militaire_id', $request->militaire_id)
+            Alerte::where('militaire_id', $militaire->id)
                 ->where('type_alerte', 'contrat')
                 ->delete();
 
@@ -209,7 +212,7 @@ class ContratController extends Controller
                 ActivityLog::create([
                     'user_id' => auth()->id(),
                     'action' => 'Renouvellement Contrat',
-                    'description' => "Contrat renouvelé pour le militaire ID {$request->militaire_id} (durée : {$request->duree_annees} an(s))",
+                    'description' => "Contrat renouvelé pour le militaire ID {$militaire->id} (durée : {$request->duree_annees} an(s))",
                     'ip_address' => request()->ip()
                 ]);
             }
@@ -225,19 +228,11 @@ class ContratController extends Controller
     }
 
     /**
-     * Afficher les détails d'un contrat
-     */
-    public function show(Contrat $contrat)
-    {
-        return response()->json($contrat->load('militaire'));
-    }
-
-    /**
      * Afficher l'historique des contrats d'un militaire
      */
-    public function historique(int $militaireId)
+    public function historique(Militaire $militaire)
     {
-        $contrats = Contrat::where('militaire_id', $militaireId)
+        $contrats = Contrat::where('militaire_id', $militaire->id)
             ->orderBy('date_debut', 'desc')
             ->get()
             ->map(function($contrat) {
@@ -362,10 +357,10 @@ class ContratController extends Controller
     public function annulerRenouvellement(Request $request)
     {
         $request->validate([
-            'militaire_id' => 'required|exists:militaires,id',
+            'militaire_uuid' => 'required|uuid|exists:militaires,uuid',
         ]);
 
-        $militaireId = $request->militaire_id;
+        $militaireId = Militaire::where('uuid', $request->militaire_uuid)->firstOrFail()->id;
 
         // Récupérer le contrat actif (le nouveau créé lors du renouvellement)
         $nouveauContrat = Contrat::where('militaire_id', $militaireId)

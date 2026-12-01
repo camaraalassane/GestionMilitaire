@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -13,7 +14,7 @@ use Carbon\Carbon;
 
 class Militaire extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasPublicUuid, SoftDeletes;
 
     protected $fillable = [
         'matricule',
@@ -400,5 +401,122 @@ class Militaire extends Model
     public function scopeEnActivite($query)
     {
         return $query->whereIn('statut', ['actif', 'détaché', 'detache', 'en stage', 'en mission']);
+    }
+
+    /**
+     * Filtre par recherche textuelle (nom complet, nom, prénom, matricule, NINA ou ID).
+     */
+    public function scopeSearch($query, ?string $search)
+    {
+        if ($search === null || trim($search) === '') {
+            return $query;
+        }
+
+        $normalized = preg_replace('/\s+/u', ' ', trim($search));
+        $terms = array_values(array_filter(explode(' ', $normalized), fn ($t) => trim($t) !== ''));
+
+        if (empty($terms)) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($normalized, $terms) {
+            $hasIdCondition = false;
+            if (ctype_digit($normalized) && strlen($normalized) <= 10 && (int) $normalized <= 2147483647) {
+                $q->where('militaires.id', (int) $normalized)
+                  ->orWhere('militaires.matricule', $normalized);
+                $hasIdCondition = true;
+            }
+
+            $matchAllTerms = function ($tous) use ($terms) {
+                foreach ($terms as $term) {
+                    $t = mb_strtolower(trim($term));
+                    $like = "%{$t}%";
+                    $tous->where(function ($subQ) use ($like) {
+                        $subQ->whereRaw('LOWER(militaires.nom) LIKE ?', [$like])
+                             ->orWhereRaw('LOWER(militaires.prenom) LIKE ?', [$like])
+                             ->orWhereRaw('LOWER(militaires.matricule) LIKE ?', [$like])
+                             ->orWhereRaw('LOWER(militaires.numero_nina) LIKE ?', [$like]);
+                    });
+                }
+            };
+
+            if ($hasIdCondition) {
+                $q->orWhere($matchAllTerms);
+            } else {
+                $q->where($matchAllTerms);
+            }
+        });
+    }
+
+    /**
+     * Filtre par grade (ID, nom de grade ou code de grade).
+     */
+    public function scopeFilterGrade($query, mixed $gradeVal)
+    {
+        if ($gradeVal === null || $gradeVal === '' || $gradeVal === 'null') {
+            return $query;
+        }
+
+        $gradeObj = is_numeric($gradeVal)
+            ? Grade::find((int) $gradeVal)
+            : Grade::whereRaw('TRIM(LOWER(nom_grade)) = ?', [mb_strtolower(trim((string) $gradeVal))])
+                ->orWhereRaw('TRIM(LOWER(code_grade)) = ?', [mb_strtolower(trim((string) $gradeVal))])
+                ->first();
+
+        $nomGrade = $gradeObj ? trim($gradeObj->nom_grade) : (is_numeric($gradeVal) ? null : trim((string) $gradeVal));
+        $codeGrade = $gradeObj?->code_grade ? trim($gradeObj->code_grade) : null;
+        $gradeId = $gradeObj ? $gradeObj->id : (is_numeric($gradeVal) ? (int) $gradeVal : null);
+
+        return $query->where(function ($q) use ($gradeId, $nomGrade, $codeGrade) {
+            $hasCondition = false;
+            if ($gradeId) {
+                $q->where('militaires.grade_id', $gradeId);
+                $hasCondition = true;
+            }
+            if ($nomGrade) {
+                $method = $hasCondition ? 'orWhereRaw' : 'whereRaw';
+                $q->$method('TRIM(LOWER(militaires.grade_actuel)) = ?', [mb_strtolower($nomGrade)]);
+                $q->orWhereRaw("REPLACE(REPLACE(TRIM(LOWER(militaires.grade_actuel)), '\r', ''), '\n', '') = ?", [mb_strtolower($nomGrade)]);
+                $hasCondition = true;
+            }
+            if ($codeGrade) {
+                $method = $hasCondition ? 'orWhereRaw' : 'whereRaw';
+                $q->$method('TRIM(LOWER(militaires.grade_actuel)) = ?', [mb_strtolower($codeGrade)]);
+            }
+        });
+    }
+
+    /**
+     * Filtre par statut ou cohorte de retraite.
+     */
+    public function scopeFilterStatut($query, ?string $statutFilter, array $idsN = [], array $idsN1 = [])
+    {
+        if ($statutFilter === null || $statutFilter === '' || $statutFilter === 'all') {
+            return $query;
+        }
+
+        if ($statutFilter === 'retraites_n') {
+            return empty($idsN)
+                ? $query->whereRaw('1 = 0')
+                : $query->whereIntegerInRaw('militaires.id', array_map('intval', $idsN));
+        }
+
+        if ($statutFilter === 'retraites_n1') {
+            return empty($idsN1)
+                ? $query->whereRaw('1 = 0')
+                : $query->whereIntegerInRaw('militaires.id', array_map('intval', $idsN1));
+        }
+
+        $lower = mb_strtolower(trim($statutFilter));
+
+        if (str_starts_with($lower, 'retrait')) {
+            return $query->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['retrait%']);
+        }
+
+        if (str_starts_with($lower, 'déc') || str_starts_with($lower, 'dec')) {
+            return $query->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['d%c%d%']);
+        }
+
+        return $query->whereRaw('TRIM(LOWER(militaires.statut)) = ?', [$lower]);
     }
 }

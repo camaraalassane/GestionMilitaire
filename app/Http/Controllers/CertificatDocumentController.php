@@ -8,10 +8,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CertificatDocumentController extends Controller
 {
-    public function download($id): StreamedResponse
+    public function download(CertificatDocument $document): StreamedResponse
     {
-        $document = CertificatDocument::findOrFail($id);
-
         // Vérifier d'abord sur le stockage privé sécurisé 'local', puis rétrocompatibilité 'public'
         $disk = Storage::disk('local')->exists($document->chemin_fichier)
             ? 'local'

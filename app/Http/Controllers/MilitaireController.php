@@ -27,91 +27,26 @@ class MilitaireController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Militaire::query();
-        $query->leftJoin('grades', function($join) {
-            $join->on('militaires.grade_id', '=', 'grades.id')
-                 ->orOn('militaires.grade_actuel', '=', 'grades.nom_grade');
-        });
-
-        if ($request->filled('search')) {
-            $search = preg_replace('/\s+/', ' ', trim($request->search));
-            $searchTerms = explode(' ', $search);
-            $query->where(function($q) use ($search, $searchTerms) {
-                if (ctype_digit($search)) {
-                    $q->where('militaires.id', (int) $search)
-                      ->orWhere('militaires.matricule', $search);
-                }
-                $q->orWhere(function($tous) use ($searchTerms) {
-                    foreach ($searchTerms as $term) {
-                        $t = mb_strtolower(trim($term));
-                        if ($t === '') continue;
-                        $tous->where(function($subQ) use ($t) {
-                            $subQ->where('militaires.nom', 'LIKE', "%{$t}%")
-                                 ->orWhere('militaires.prenom', 'LIKE', "%{$t}%")
-                                 ->orWhere('militaires.matricule', 'LIKE', "%{$t}%");
-                        });
-                    }
-                });
-            });
-        }
-
-        if ($request->filled('grade_id') || $request->filled('grade')) {
-            $gradeVal = $request->input('grade_id') ?? $request->input('grade');
-
-            $gradeObj = is_numeric($gradeVal)
-                ? Grade::find((int) $gradeVal)
-                : Grade::whereRaw('TRIM(LOWER(nom_grade)) = ?', [mb_strtolower(trim($gradeVal))])
-                    ->orWhereRaw('TRIM(LOWER(code_grade)) = ?', [mb_strtolower(trim($gradeVal))])
-                    ->first();
-
-            $nomGrade = $gradeObj ? trim($gradeObj->nom_grade) : (is_numeric($gradeVal) ? null : trim($gradeVal));
-            $codeGrade = $gradeObj?->code_grade ? trim($gradeObj->code_grade) : null;
-            $gradeId = $gradeObj ? $gradeObj->id : (is_numeric($gradeVal) ? (int) $gradeVal : null);
-
-            $query->where(function($q) use ($gradeId, $nomGrade, $codeGrade) {
-                $hasCondition = false;
-                if ($gradeId) {
-                    $q->where('militaires.grade_id', $gradeId);
-                    $hasCondition = true;
-                }
-                if ($nomGrade) {
-                    $method = $hasCondition ? 'orWhereRaw' : 'whereRaw';
-                    $q->$method('TRIM(LOWER(militaires.grade_actuel)) = ?', [mb_strtolower($nomGrade)]);
-                    $q->orWhereRaw("REPLACE(REPLACE(TRIM(LOWER(militaires.grade_actuel)), '\r', ''), '\n', '') = ?", [mb_strtolower($nomGrade)]);
-                    $hasCondition = true;
-                }
-                if ($codeGrade) {
-                    $q->orWhereRaw('TRIM(LOWER(militaires.grade_actuel)) = ?', [mb_strtolower($codeGrade)]);
-                }
-            });
-        }
-
         $anneeN = Carbon::now()->year;
-        $statutFilter = $request->input('statut', 'actif');
+        $search = $request->filled('search') ? (string) $request->input('search') : null;
+        $gradeVal = $request->filled('grade_id')
+            ? $request->input('grade_id')
+            : ($request->filled('grade') ? $request->input('grade') : null);
+        $statutFilter = $request->filled('statut') ? (string) $request->input('statut') : 'actif';
 
-        if ($statutFilter === 'all') {
-            // Afficher tous les militaires (sans restriction de statut)
-        } elseif ($statutFilter === 'retraites_n') {
-            $query->whereIn('militaires.id', $this->getIdsRetraitePourAnnee($anneeN));
-        } elseif ($statutFilter === 'retraites_n1') {
-            $query->whereIn('militaires.id', $this->getIdsRetraitePourAnnee($anneeN + 1));
-        } elseif (str_starts_with(mb_strtolower($statutFilter), 'retrait')) {
-            $query->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['retrait%']);
-        } elseif (str_starts_with(mb_strtolower($statutFilter), 'd')) {
-            $query->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['d%c%d%']);
-        } elseif (!empty($statutFilter)) {
-            $query->whereRaw('TRIM(LOWER(militaires.statut)) = ?', [mb_strtolower(trim($statutFilter))]);
-        }
+        $idsN = $this->getIdsRetraitePourAnnee($anneeN);
+        $idsN1 = $this->getIdsRetraitePourAnnee($anneeN + 1);
 
-        $v = \App\Models\Militaire::getCacheVersion();
-        $statistiques = Cache::remember("v{$v}:militaires:stats_summary", 600, function () use ($anneeN) {
-            return [
-                'total'        => Militaire::count(),
-                'actifs'       => Militaire::where('statut', 'LIKE', 'actif%')->count(),
-                'retraites_n'  => count($this->getIdsRetraitePourAnnee($anneeN)),
-                'retraites_n1' => count($this->getIdsRetraitePourAnnee($anneeN + 1)),
-            ];
-        });
+        $query = Militaire::query()
+            ->leftJoin('grades', function ($join) {
+                $join->on('militaires.grade_id', '=', 'grades.id')
+                     ->orOn('militaires.grade_actuel', '=', 'grades.nom_grade');
+            })
+            ->search($search)
+            ->filterGrade($gradeVal)
+            ->filterStatut($statutFilter, $idsN, $idsN1);
+
+        $statistiques = $this->computeIndexStats($search, $gradeVal, $idsN, $idsN1);
 
         $query->withCount(['alertes' => fn($q) => $q->where('est_vue', false)])
               ->orderByRaw('COALESCE(grades.ordre, -1) DESC')
@@ -129,6 +64,7 @@ class MilitaireController extends Controller
 
                 return [
                     'id' => $militaire->id,
+                    'uuid' => $militaire->uuid,
                     'matricule' => $militaire->matricule,
                     'nom' => $militaire->nom,
                     'prenom' => $militaire->prenom,
@@ -161,8 +97,8 @@ class MilitaireController extends Controller
             'militaires'   => $militaires,
             'statistiques' => $statistiques,
             'filters'      => [
-                'search' => $request->search,
-                'grade'  => $request->grade,
+                'search' => $search,
+                'grade'  => $gradeVal !== null ? (is_numeric($gradeVal) ? (int) $gradeVal : $gradeVal) : null,
                 'statut' => $statutFilter,
             ],
             'grades'       => $grades,
@@ -310,7 +246,7 @@ class MilitaireController extends Controller
                 'date_obtention' => $certificat->pivot->date_obtention
                     ? Carbon::parse($certificat->pivot->date_obtention)->format('d/m/Y')
                     : null,
-                'document_id' => $document?->id,
+                'document_uuid' => $document?->uuid,
                 'document_nom' => $document?->nom_fichier,
             ];
         });
@@ -319,6 +255,7 @@ class MilitaireController extends Controller
 
         $militaireData = [
             'id' => $militaire->id,
+            'uuid' => $militaire->uuid,
             'matricule' => $militaire->matricule,
             'numero_nina' => $militaire->numero_nina,
             'photo' => $militaire->photo,
@@ -440,6 +377,7 @@ class MilitaireController extends Controller
         return Inertia::render('militaires/edit', [
             'militaire' => [
                 'id' => $militaire->id,
+                'uuid' => $militaire->uuid,
                 'matricule' => $militaire->matricule,
                 'numero_nina' => $militaire->numero_nina,
                 'photo' => $militaire->photo,
@@ -1352,5 +1290,34 @@ class MilitaireController extends Controller
 
             return $ids;
         });
+    }
+
+    /**
+     * Calcule les statistiques des cartes en tenant compte des filtres actifs (recherche et grade).
+     */
+    private function computeIndexStats(?string $search, mixed $gradeVal, array $idsN, array $idsN1): array
+    {
+        $hasDynamicFilters = ($search !== null && trim($search) !== '')
+            || ($gradeVal !== null && $gradeVal !== '' && $gradeVal !== 'null');
+
+        $buildStats = function () use ($search, $gradeVal, $idsN, $idsN1) {
+            $baseQuery = Militaire::query()
+                ->search($search)
+                ->filterGrade($gradeVal);
+
+            return [
+                'total'        => (clone $baseQuery)->count(),
+                'actifs'       => (clone $baseQuery)->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['actif%'])->count(),
+                'retraites_n'  => empty($idsN) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN))->count(),
+                'retraites_n1' => empty($idsN1) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN1))->count(),
+            ];
+        };
+
+        if (!$hasDynamicFilters) {
+            $v = Militaire::getCacheVersion();
+            return Cache::remember("v{$v}:militaires:stats_summary", 600, $buildStats);
+        }
+
+        return $buildStats();
     }
 }

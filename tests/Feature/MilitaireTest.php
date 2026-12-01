@@ -76,7 +76,7 @@ class MilitaireTest extends TestCase
             'statut' => 'actif',
         ]);
 
-        $response = $this->actingAs($user)->put(route('militaires.update', $militaire->id), [
+        $response = $this->actingAs($user)->put(route('militaires.update', $militaire), [
             'matricule' => 'MIL-10002',
             'nom' => 'Yao',
             'prenom' => 'Paul Henri',
@@ -89,7 +89,7 @@ class MilitaireTest extends TestCase
             'groupe_sanguin' => 'A+',
         ]);
 
-        $response->assertRedirect(route('militaires.show', $militaire->id));
+        $response->assertRedirect(route('militaires.show', $militaire));
 
         $this->assertDatabaseHas('militaires', [
             'id' => $militaire->id,
@@ -138,7 +138,7 @@ class MilitaireTest extends TestCase
         ]);
 
         // Mise à jour du militaire avec ré-envoi du certificat
-        $response = $this->actingAs($user)->put(route('militaires.update', $militaire->id), [
+        $response = $this->actingAs($user)->put(route('militaires.update', $militaire), [
             'matricule' => 'MIL-10003',
             'nom' => 'Konan',
             'prenom' => 'Yves Modified',
@@ -154,7 +154,7 @@ class MilitaireTest extends TestCase
             ]
         ]);
 
-        $response->assertRedirect(route('militaires.show', $militaire->id));
+        $response->assertRedirect(route('militaires.show', $militaire));
 
         // Vérifier que le document n'a PAS été supprimé
         $this->assertDatabaseHas('certificat_documents', [

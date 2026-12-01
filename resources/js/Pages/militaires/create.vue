@@ -1,3 +1,622 @@
+<script setup>
+import { ref, reactive, computed, watch } from 'vue';
+import { router } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import InputText from 'primevue/inputtext';
+import Select from 'primevue/select';
+import DatePicker from 'primevue/datepicker';
+import Checkbox from 'primevue/checkbox';
+import Button from 'primevue/button';
+import Tag from 'primevue/tag';
+import Toast from 'primevue/toast';
+import FileUpload from 'primevue/fileupload';
+import { useToast } from 'primevue/usetoast';
+
+const props = defineProps({
+    grades: { type: Array, required: true },
+    certificats: { type: Array, default: () => [] }
+});
+
+const toast = useToast();
+const saving = ref(false);
+const errors = ref({});
+const dateErrors = ref({});
+const photoPreview = ref(null);
+const photoFile = ref(null);
+
+// =========================================================================================
+// CONFIGURATION DU STEPPER (3 ÉTAPES)
+// Étape 1 : Identité & État Civil (Card 1 Photo/Matricule + Card 2 État Civil/Contact)
+// Étape 2 : Affectation & Carrière (Unités, Région, Dates, Fonctions)
+// Étape 3 : Aptitude, Formations & Synthèse (Card 1 Santé/Discipline + Card 2 Certificats/Diplômes + Synthèse)
+// =========================================================================================
+const steps = [
+    { label: 'Identité & État Civil', title: '1. Identité Militaire & État Civil', subtitle: 'Photo d\'identité, matricules officiels, grade et état civil complet.', icon: 'pi pi-id-card' },
+    { label: 'Affectation & Carrière', title: '2. Affectations Territoriales & Parcours', subtitle: 'Historique des unités d\'affectation, dates clés et fonctions exercées.', icon: 'pi pi-briefcase' },
+    { label: 'Aptitude, Formations & Synthèse', title: '3. Santé, Discipline, Formations & Synthèse', subtitle: 'Profil médical, antécédents, certificats, diplômes civils et validation.', icon: 'pi pi-check-circle' }
+];
+
+const currentStep = ref(0);
+const maxStepVisited = ref(0);
+const stepErrors = reactive({
+    0: {},
+    1: {},
+    2: {}
+});
+
+const progress = computed(() => {
+    return ((currentStep.value + 1) / steps.length) * 100;
+});
+
+const validateStep = (stepIndex) => {
+    stepErrors[stepIndex] = {};
+    let isValid = true;
+
+    if (stepIndex === 0) {
+        // Validation Card 1 : Identifiants & Grade
+        if (!form.matricule || !form.matricule.trim()) {
+            stepErrors[0].matricule = 'Le matricule est obligatoire';
+            isValid = false;
+        }
+        if (!form.grade_actuel) {
+            stepErrors[0].grade_actuel = 'Le grade actuel est obligatoire';
+            isValid = false;
+        }
+        if (!form.statut) {
+            stepErrors[0].statut = 'Le statut administratif est obligatoire';
+            isValid = false;
+        }
+        // Validation Card 2 : État Civil
+        if (!form.nom || !form.nom.trim()) {
+            stepErrors[0].nom = 'Le nom de famille est obligatoire';
+            isValid = false;
+        }
+        if (!form.prenom || !form.prenom.trim()) {
+            stepErrors[0].prenom = 'Le prénom est obligatoire';
+            isValid = false;
+        }
+        if (!form.date_naissance) {
+            stepErrors[0].date_naissance = 'La date de naissance est obligatoire';
+            isValid = false;
+        }
+
+        if (!isValid) {
+            toast.add({
+                severity: 'warn',
+                summary: 'Champs obligatoires requis',
+                detail: 'Veuillez renseigner le Matricule, le Grade, le Statut, le Nom, le Prénom et la Date de naissance.',
+                life: 4500
+            });
+        }
+    } else if (stepIndex === 1) {
+        // Validation Carrière & Affectation
+        if (!form.date_entree_service) {
+            stepErrors[1].date_entree_service = 'La date d\'entrée en service est obligatoire';
+            isValid = false;
+            toast.add({
+                severity: 'warn',
+                summary: 'Date d\'engagement requise',
+                detail: 'Veuillez renseigner la Date d\'entrée en service (engagement).',
+                life: 4000
+            });
+        }
+    } else if (stepIndex === 2) {
+        // Validation des certificats cochés sans date
+        dateErrors.value = {};
+        let hasDateError = false;
+        Object.keys(form.certificats).forEach(certifId => {
+            if (form.certificats[certifId].obtenu && !form.certificats[certifId].date_obtention) {
+                dateErrors.value[certifId] = true;
+                hasDateError = true;
+            }
+        });
+        if (hasDateError) {
+            isValid = false;
+            toast.add({
+                severity: 'error',
+                summary: 'Date d\'obtention requise',
+                detail: 'Veuillez renseigner la date d\'obtention pour chaque certificat coché.',
+                life: 5000
+            });
+        }
+    }
+
+    return isValid;
+};
+
+const nextStep = () => {
+    if (validateStep(currentStep.value)) {
+        if (currentStep.value < steps.length - 1) {
+            currentStep.value++;
+            if (currentStep.value > maxStepVisited.value) {
+                maxStepVisited.value = currentStep.value;
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+};
+
+const prevStep = () => {
+    if (currentStep.value > 0) {
+        currentStep.value--;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+};
+
+const goToStep = (targetIndex) => {
+    if (targetIndex <= maxStepVisited.value) {
+        currentStep.value = targetIndex;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+};
+
+// =========================================================================================
+// OPTIONS & VALEURS DU FORMULAIRE
+// =========================================================================================
+const statutOptions = [
+    { label: 'Actif', value: 'actif' },
+    { label: 'Retraité', value: 'retraité' },
+    { label: 'Déserteur', value: 'déserteur' },
+    { label: 'Décédé', value: 'décédé' },
+    { label: 'Formation', value: 'formation' },
+    { label: 'Stage', value: 'stage' }
+];
+
+const categorieOptions = [
+    { label: 'Militaire du Rang', value: 'Militaire du Rang' },
+    { label: 'Sous-officier Subalterne', value: 'Sous-officier Subalterne' },
+    { label: 'Sous-officier Supérieur', value: 'Sous-officier Supérieur' },
+    { label: 'Officier Subalterne', value: 'Officier Subalterne' },
+    { label: 'Officier Supérieur', value: 'Officier Supérieur' },
+    { label: 'Officier Général', value: 'Officier Général' }
+];
+
+const sexeOptions = [
+    { label: 'Masculin (M)', value: 'M' },
+    { label: 'Féminin (F)', value: 'F' }
+];
+
+const defaultStatusSanitaire = [
+    'Apte',
+    'Blessé de guerre',
+    'Inapte temporaire',
+    'Inapte définitif',
+    'Apte avec restrictions',
+    'En convalescence',
+    'Réformé',
+    'Exempté de service'
+];
+
+const loadStatusSanitaireList = () => {
+    try {
+        const saved = localStorage.getItem('status_sanitaire_options_v3');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed;
+            }
+        }
+    } catch (e) {}
+    return defaultStatusSanitaire;
+};
+
+const saveStatusSanitaireList = (list) => {
+    try {
+        localStorage.setItem('status_sanitaire_options_v3', JSON.stringify(list));
+    } catch (e) {}
+};
+
+const statusSanitaireOptions = ref(
+    loadStatusSanitaireList().map(s => ({ label: s, value: s }))
+);
+
+const showAddStatus = ref(false);
+const newStatusInput = ref('');
+
+const toggleAddStatus = () => {
+    showAddStatus.value = !showAddStatus.value;
+    newStatusInput.value = '';
+};
+
+const addNewStatus = () => {
+    const trimmed = (newStatusInput.value || '').trim();
+    if (!trimmed) return;
+
+    const existing = statusSanitaireOptions.value.find(o => o.value.toLowerCase() === trimmed.toLowerCase());
+    if (existing) {
+        form.status_sanitaire = existing.value;
+    } else {
+        const newOpt = { label: trimmed, value: trimmed };
+        statusSanitaireOptions.value.push(newOpt);
+        form.status_sanitaire = trimmed;
+        saveStatusSanitaireList(statusSanitaireOptions.value.map(o => o.value));
+    }
+
+    newStatusInput.value = '';
+    showAddStatus.value = false;
+};
+
+const removeStatusOption = (valToRemove) => {
+    if (!valToRemove) return;
+    statusSanitaireOptions.value = statusSanitaireOptions.value.filter(o => o.value !== valToRemove);
+    if (form.status_sanitaire === valToRemove) {
+        form.status_sanitaire = '';
+    }
+    saveStatusSanitaireList(statusSanitaireOptions.value.map(o => o.value));
+};
+
+const groupeSanguinOptions = [
+    { label: 'A+', value: 'A+' },
+    { label: 'A-', value: 'A-' },
+    { label: 'B+', value: 'B+' },
+    { label: 'B-', value: 'B-' },
+    { label: 'AB+', value: 'AB+' },
+    { label: 'AB-', value: 'AB-' },
+    { label: 'O+', value: 'O+' },
+    { label: 'O-', value: 'O-' }
+];
+
+const form = reactive({
+    matricule: '',
+    numero_nina: '',
+    grade_actuel: null,
+    categorie: null,
+    nom: '',
+    prenom: '',
+    date_naissance: null,
+    lieu_naissance: '',
+    date_entree_service: null,
+    date_derniere_promotion: null,
+    specialite: '',
+    origine_formation: '',
+    position_actuelle: '',
+    unite: '',
+    region: '',
+    date_mutation: null,
+    affectations: [
+        { unite: '', region: '', date_mutation: null }
+    ],
+    fonction_passee: '',
+    fonction_actuelle: '',
+    telephone: '',
+    statut: 'actif',
+    sexe: null,
+    groupe_sanguin: null,
+    taille: '',
+    status_sanitaire: '',
+    engagement_ops: '',
+    personne_a_contacter: '',
+    telephone_personne_contacter: '',
+    decorations: '',
+    diplomes_academiques: '',
+    observations: '',
+    date_deces: null,
+    circonstances_deces: '',
+    motif_radiation: '',
+    reference_decision: '',
+    unite_transfert: '',
+    motif_transfert: '',
+    a_permis_conduire: false,
+    antecedent_judiciaire: false,
+    antecedent_disciplinaire: false,
+    certificats: {}
+});
+
+if (props.certificats && Array.isArray(props.certificats)) {
+    props.certificats.forEach(certificat => {
+        form.certificats[certificat.id] = {
+            obtenu: false,
+            date_obtention: null,
+            document: null
+        };
+    });
+}
+
+const selectedGradeInfo = computed(() => {
+    return props.grades?.find(g => g.nom_grade === form.grade_actuel);
+});
+
+const ageRetraiteMax = computed(() => {
+    return selectedGradeInfo.value?.retraite_obligatoire || null;
+});
+
+const isRetraiteDepassee = computed(() => {
+    if (!form.date_naissance || !ageRetraiteMax.value) return false;
+    const dob = new Date(form.date_naissance);
+    if (isNaN(dob.getTime())) return false;
+    const retirementDate = new Date(dob);
+    retirementDate.setFullYear(retirementDate.getFullYear() + ageRetraiteMax.value);
+    return retirementDate < new Date();
+});
+
+watch(isRetraiteDepassee, (isPast) => {
+    if (isPast && form.statut === 'actif') {
+        form.statut = 'retraité';
+    }
+});
+
+const determinerCategorieStatutaire = (gradeNom) => {
+    if (!gradeNom) return null;
+    const clean = gradeNom.toLowerCase().trim();
+
+    if (clean.includes('adjudant') || clean.includes('major') || ['acm', 'adc', 'adj', 'adm'].includes(clean)) {
+        return 'Sous-officier Supérieur';
+    }
+    if (clean.includes('sergent') || clean.includes('maréchal') || clean.includes('marechal') || clean.includes('eleve sous officier') || clean.includes('élève sous officier') || ['sgt', 'sch', 'mdl', 'mdc', 'esoa'].includes(clean)) {
+        return 'Sous-officier Subalterne';
+    }
+    if (clean.includes('général') || clean.includes('general') || ['gbr', 'gdb', 'gdv', 'gdd', 'gca', 'gar'].includes(clean)) {
+        return 'Officier Général';
+    }
+    if (clean.includes('commandant') || clean.includes('chef d\'escadron') || clean.includes('colonel') || ['cdt', 'ces', 'lcl', 'col', 'clm'].includes(clean)) {
+        return 'Officier Supérieur';
+    }
+    if (clean.includes('lieutenant') || clean.includes('capitaine') || clean.includes('aspirant') || clean.includes('eleve officier') || clean.includes('élève officier') || ['slt', 'ltn', 'cne', 'asp', 'eoa'].includes(clean)) {
+        return 'Officier Subalterne';
+    }
+    if (clean.includes('soldat') || clean.includes('caporal') || clean.includes('gendarme adjoint') || clean.includes('sapeur') || ['sdt1', 'sdt2', 's1', 's2', 'cpl', 'ga', 'eg', 'sap1', '1°cl'].includes(clean)) {
+        return 'Militaire du Rang';
+    }
+    return null;
+};
+
+watch(() => form.grade_actuel, (newGrade) => {
+    if (!newGrade) return;
+    const gradeInfo = props.grades?.find(g => g.nom_grade === newGrade || g.code_grade === newGrade);
+    if (gradeInfo?.categorie_statutaire) {
+        form.categorie = gradeInfo.categorie_statutaire;
+    } else {
+        const cat = determinerCategorieStatutaire(newGrade);
+        if (cat) form.categorie = cat;
+    }
+});
+
+const onPhotoSelected = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+        photoFile.value = file;
+        photoPreview.value = URL.createObjectURL(file);
+    }
+};
+
+const removePhoto = () => {
+    photoFile.value = null;
+    photoPreview.value = null;
+};
+
+const addAffectation = () => {
+    form.affectations.push({
+        unite: '',
+        region: '',
+        date_mutation: null
+    });
+};
+
+const removeAffectation = (index) => {
+    if (form.affectations.length > 1) {
+        form.affectations.splice(index, 1);
+    } else {
+        form.affectations[0] = { unite: '', region: '', date_mutation: null };
+    }
+};
+
+// --- Décorations & Diplômes dynamiques ---
+const decorationsList = ref([]);
+const diplomesList = ref([]);
+
+const addDecoration = () => {
+    decorationsList.value.push('');
+};
+
+const removeDecoration = (index) => {
+    decorationsList.value.splice(index, 1);
+};
+
+const addDiplome = () => {
+    diplomesList.value.push('');
+};
+
+const removeDiplome = (index) => {
+    diplomesList.value.splice(index, 1);
+};
+
+const formationsOfficiers = [
+    'APLI', 'CFCU', 'Certificat État-major', 'Certificat d\'état-major', 'École d\'État-Major', 'EEM',
+    'Cours supérieur d\'état-major', 'École de guerre', 'Brevet Supérieur de Second Degré',
+    'Cour d\'Application', 'Cour des Futurs Commandants d\'Unité'
+];
+
+const officierTypes = ['officier général', 'officier supérieur', 'officier subalterne'];
+
+const estFormationOfficier = (certificat) => {
+    const nom = certificat.nom_certificat;
+    const niveau = certificat.niveau_certificat;
+    if (formationsOfficiers.includes(nom) || formationsOfficiers.includes(niveau)) return true;
+    for (const f of formationsOfficiers) {
+        if (nom && (nom.includes(f) || f.includes(nom))) return true;
+        if (niveau && (niveau.includes(f) || f.includes(niveau))) return true;
+    }
+    return false;
+};
+
+const showFormationsSection = computed(() => form.grade_actuel !== null && form.grade_actuel !== '');
+
+const filteredCertificats = computed(() => {
+    if (!form.grade_actuel) return [];
+    const gradeInfo = props.grades.find(g => g.nom_grade === form.grade_actuel);
+    if (!gradeInfo) return [];
+    if (officierTypes.includes(gradeInfo.type_grade?.toLowerCase())) return props.certificats;
+    return props.certificats.filter(cert => !estFormationOfficier(cert));
+});
+
+const getNiveauStyle = (niveau) => {
+    const styles = {
+        'BE':   { background: '#e0f2fe', color: '#0369a1' },
+        'CAT1': { background: '#7dd3fc', color: '#0369a1' },
+        'CAT2': { background: '#38bdf8', color: '#075985' },
+        'CIA':  { background: '#22d3ee', color: '#0e7490' },
+        'BA1':  { background: '#a7f3d0', color: '#047857' },
+        'BA2':  { background: '#6ee7b7', color: '#065f46' },
+        'BMP1': { background: '#fde68a', color: '#b45309' },
+        'BMP2': { background: '#fcd34d', color: '#92400e' },
+        'BS':   { background: '#fed7aa', color: '#c2410c' },
+        'CT1':  { background: '#ddd6fe', color: '#6d28d9' },
+        'CT2':  { background: '#c4b5fd', color: '#5b21b6' },
+    };
+    return styles[niveau] || { background: '#bae6fd', color: '#0369a1' };
+};
+
+const onCertificatChange = (certifId) => {
+    if (!form.certificats[certifId].obtenu) {
+        form.certificats[certifId].date_obtention = null;
+        form.certificats[certifId].document = null;
+    }
+};
+
+const onFileSelect = (certifId, event) => {
+    const file = event.target?.files?.[0] || (event.files && event.files[0]);
+    if (file) {
+        form.certificats[certifId].document = file;
+    }
+};
+
+const removeDocument = (certifId) => {
+    form.certificats[certifId].document = null;
+};
+
+const formatDateForServer = (date) => {
+    if (!date) return '';
+    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return date;
+    }
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+const submitForm = () => {
+    // Valider la dernière étape (étape 2) avant de soumettre
+    if (!validateStep(2)) return;
+
+    saving.value = true;
+    errors.value = {};
+
+    // Synchroniser l'affectation la plus récente (par date de mutation) dans les champs principaux
+    if (form.affectations && form.affectations.length > 0) {
+        const sorted = [...form.affectations].filter(a => a.unite || a.region || a.date_mutation);
+        sorted.sort((a, b) => {
+            const dateA = a.date_mutation ? new Date(a.date_mutation).getTime() : 0;
+            const dateB = b.date_mutation ? new Date(b.date_mutation).getTime() : 0;
+            return dateB - dateA;
+        });
+        const mostRecent = sorted[0] || form.affectations[0];
+        form.unite = mostRecent.unite || '';
+        form.region = mostRecent.region || '';
+        form.date_mutation = mostRecent.date_mutation || null;
+    }
+
+    const formData = new FormData();
+
+    if (form.affectations && form.affectations.length > 0) {
+        form.affectations.forEach((aff, idx) => {
+            formData.append(`affectations[${idx}][unite]`, aff.unite || '');
+            formData.append(`affectations[${idx}][region]`, aff.region || '');
+            formData.append(`affectations[${idx}][date_mutation]`, aff.date_mutation ? formatDateForServer(aff.date_mutation) : '');
+        });
+    }
+
+    // Sérialisation des listes dynamiques Décorations & Diplômes
+    const cleanDecorations = decorationsList.value.map(s => s.trim()).filter(Boolean);
+    const cleanDiplomes = diplomesList.value.map(s => s.trim()).filter(Boolean);
+    form.decorations = cleanDecorations.length > 0 ? JSON.stringify(cleanDecorations) : '';
+    form.diplomes_academiques = cleanDiplomes.length > 0 ? JSON.stringify(cleanDiplomes) : '';
+
+    const textFields = [
+        'matricule', 'numero_nina', 'grade_actuel', 'categorie',
+        'nom', 'prenom', 'lieu_naissance', 'specialite', 'origine_formation',
+        'position_actuelle', 'unite', 'region', 'fonction_passee', 'fonction_actuelle',
+        'telephone', 'statut', 'sexe', 'groupe_sanguin', 'taille', 'status_sanitaire', 'engagement_ops',
+        'personne_a_contacter', 'telephone_personne_contacter',
+        'decorations', 'diplomes_academiques', 'observations',
+        'circonstances_deces', 'motif_radiation', 'reference_decision',
+        'unite_transfert', 'motif_transfert'
+    ];
+
+    textFields.forEach(field => {
+        formData.append(field, (form[field] !== null && form[field] !== undefined) ? form[field] : '');
+    });
+
+    const dateFields = ['date_naissance', 'date_entree_service', 'date_derniere_promotion', 'date_mutation', 'date_deces'];
+    dateFields.forEach(field => {
+        formData.append(field, form[field] ? formatDateForServer(form[field]) : '');
+    });
+
+    formData.append('a_permis_conduire', form.a_permis_conduire ? '1' : '0');
+    formData.append('antecedent_judiciaire', form.antecedent_judiciaire ? '1' : '0');
+    formData.append('antecedent_disciplinaire', form.antecedent_disciplinaire ? '1' : '0');
+
+    if (photoFile.value) {
+        formData.append('photo', photoFile.value);
+    }
+
+    Object.keys(form.certificats).forEach(certifId => {
+        const certData = form.certificats[certifId];
+        formData.append(`certificats[${certifId}][obtenu]`, certData.obtenu ? '1' : '0');
+
+        if (certData.obtenu) {
+            if (certData.date_obtention) {
+                formData.append(`certificats[${certifId}][date_obtention]`, formatDateForServer(certData.date_obtention));
+            }
+            if (certData.document) {
+                formData.append(`certificats[${certifId}][document]`, certData.document);
+            }
+        }
+    });
+
+    router.post(route('militaires.store'), formData, {
+        forceFormData: true,
+        onSuccess: () => {
+            saving.value = false;
+            toast.add({
+                severity: 'success',
+                summary: 'Succès',
+                detail: 'Militaire enregistré avec succès',
+                life: 3000
+            });
+            router.visit(route('militaires.index'));
+        },
+        onError: (err) => {
+            saving.value = false;
+            errors.value = err;
+            toast.add({
+                severity: 'error',
+                summary: 'Erreur de validation',
+                detail: 'Veuillez corriger les informations requises dans le formulaire',
+                life: 5000
+            });
+
+            // Basculement automatique vers l'étape contenant la première erreur (sur 3 étapes)
+            const errKeys = Object.keys(err);
+            if (errKeys.some(k => ['matricule', 'numero_nina', 'grade_actuel', 'categorie', 'statut', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'sexe', 'telephone'].includes(k))) {
+                currentStep.value = 0;
+            } else if (errKeys.some(k => ['date_entree_service', 'date_derniere_promotion', 'unite', 'region', 'affectations'].includes(k))) {
+                currentStep.value = 1;
+            } else {
+                currentStep.value = 2;
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    });
+};
+
+const cancel = () => {
+    router.visit(route('militaires.index'));
+};
+</script>
+
 <template>
     <AuthenticatedLayout>
         <template #header>
@@ -837,622 +1456,3 @@
         <Toast position="top-right" />
     </AuthenticatedLayout>
 </template>
-
-<script setup>
-import { ref, reactive, computed, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import InputText from 'primevue/inputtext';
-import Select from 'primevue/select';
-import DatePicker from 'primevue/datepicker';
-import Checkbox from 'primevue/checkbox';
-import Button from 'primevue/button';
-import Tag from 'primevue/tag';
-import Toast from 'primevue/toast';
-import FileUpload from 'primevue/fileupload';
-import { useToast } from 'primevue/usetoast';
-
-const props = defineProps({
-    grades: { type: Array, required: true },
-    certificats: { type: Array, default: () => [] }
-});
-
-const toast = useToast();
-const saving = ref(false);
-const errors = ref({});
-const dateErrors = ref({});
-const photoPreview = ref(null);
-const photoFile = ref(null);
-
-// =========================================================================================
-// CONFIGURATION DU STEPPER (3 ÉTAPES)
-// Étape 1 : Identité & État Civil (Card 1 Photo/Matricule + Card 2 État Civil/Contact)
-// Étape 2 : Affectation & Carrière (Unités, Région, Dates, Fonctions)
-// Étape 3 : Aptitude, Formations & Synthèse (Card 1 Santé/Discipline + Card 2 Certificats/Diplômes + Synthèse)
-// =========================================================================================
-const steps = [
-    { label: 'Identité & État Civil', title: '1. Identité Militaire & État Civil', subtitle: 'Photo d\'identité, matricules officiels, grade et état civil complet.', icon: 'pi pi-id-card' },
-    { label: 'Affectation & Carrière', title: '2. Affectations Territoriales & Parcours', subtitle: 'Historique des unités d\'affectation, dates clés et fonctions exercées.', icon: 'pi pi-briefcase' },
-    { label: 'Aptitude, Formations & Synthèse', title: '3. Santé, Discipline, Formations & Synthèse', subtitle: 'Profil médical, antécédents, certificats, diplômes civils et validation.', icon: 'pi pi-check-circle' }
-];
-
-const currentStep = ref(0);
-const maxStepVisited = ref(0);
-const stepErrors = reactive({
-    0: {},
-    1: {},
-    2: {}
-});
-
-const progress = computed(() => {
-    return ((currentStep.value + 1) / steps.length) * 100;
-});
-
-const validateStep = (stepIndex) => {
-    stepErrors[stepIndex] = {};
-    let isValid = true;
-
-    if (stepIndex === 0) {
-        // Validation Card 1 : Identifiants & Grade
-        if (!form.matricule || !form.matricule.trim()) {
-            stepErrors[0].matricule = 'Le matricule est obligatoire';
-            isValid = false;
-        }
-        if (!form.grade_actuel) {
-            stepErrors[0].grade_actuel = 'Le grade actuel est obligatoire';
-            isValid = false;
-        }
-        if (!form.statut) {
-            stepErrors[0].statut = 'Le statut administratif est obligatoire';
-            isValid = false;
-        }
-        // Validation Card 2 : État Civil
-        if (!form.nom || !form.nom.trim()) {
-            stepErrors[0].nom = 'Le nom de famille est obligatoire';
-            isValid = false;
-        }
-        if (!form.prenom || !form.prenom.trim()) {
-            stepErrors[0].prenom = 'Le prénom est obligatoire';
-            isValid = false;
-        }
-        if (!form.date_naissance) {
-            stepErrors[0].date_naissance = 'La date de naissance est obligatoire';
-            isValid = false;
-        }
-
-        if (!isValid) {
-            toast.add({
-                severity: 'warn',
-                summary: 'Champs obligatoires requis',
-                detail: 'Veuillez renseigner le Matricule, le Grade, le Statut, le Nom, le Prénom et la Date de naissance.',
-                life: 4500
-            });
-        }
-    } else if (stepIndex === 1) {
-        // Validation Carrière & Affectation
-        if (!form.date_entree_service) {
-            stepErrors[1].date_entree_service = 'La date d\'entrée en service est obligatoire';
-            isValid = false;
-            toast.add({
-                severity: 'warn',
-                summary: 'Date d\'engagement requise',
-                detail: 'Veuillez renseigner la Date d\'entrée en service (engagement).',
-                life: 4000
-            });
-        }
-    } else if (stepIndex === 2) {
-        // Validation des certificats cochés sans date
-        dateErrors.value = {};
-        let hasDateError = false;
-        Object.keys(form.certificats).forEach(certifId => {
-            if (form.certificats[certifId].obtenu && !form.certificats[certifId].date_obtention) {
-                dateErrors.value[certifId] = true;
-                hasDateError = true;
-            }
-        });
-        if (hasDateError) {
-            isValid = false;
-            toast.add({
-                severity: 'error',
-                summary: 'Date d\'obtention requise',
-                detail: 'Veuillez renseigner la date d\'obtention pour chaque certificat coché.',
-                life: 5000
-            });
-        }
-    }
-
-    return isValid;
-};
-
-const nextStep = () => {
-    if (validateStep(currentStep.value)) {
-        if (currentStep.value < steps.length - 1) {
-            currentStep.value++;
-            if (currentStep.value > maxStepVisited.value) {
-                maxStepVisited.value = currentStep.value;
-            }
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-    }
-};
-
-const prevStep = () => {
-    if (currentStep.value > 0) {
-        currentStep.value--;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-};
-
-const goToStep = (targetIndex) => {
-    if (targetIndex <= maxStepVisited.value) {
-        currentStep.value = targetIndex;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-};
-
-// =========================================================================================
-// OPTIONS & VALEURS DU FORMULAIRE
-// =========================================================================================
-const statutOptions = [
-    { label: 'Actif', value: 'actif' },
-    { label: 'Retraité', value: 'retraité' },
-    { label: 'Déserteur', value: 'déserteur' },
-    { label: 'Décédé', value: 'décédé' },
-    { label: 'Formation', value: 'formation' },
-    { label: 'Stage', value: 'stage' }
-];
-
-const categorieOptions = [
-    { label: 'Militaire du Rang', value: 'Militaire du Rang' },
-    { label: 'Sous-officier Subalterne', value: 'Sous-officier Subalterne' },
-    { label: 'Sous-officier Supérieur', value: 'Sous-officier Supérieur' },
-    { label: 'Officier Subalterne', value: 'Officier Subalterne' },
-    { label: 'Officier Supérieur', value: 'Officier Supérieur' },
-    { label: 'Officier Général', value: 'Officier Général' }
-];
-
-const sexeOptions = [
-    { label: 'Masculin (M)', value: 'M' },
-    { label: 'Féminin (F)', value: 'F' }
-];
-
-const defaultStatusSanitaire = [
-    'Apte',
-    'Blessé de guerre',
-    'Inapte temporaire',
-    'Inapte définitif',
-    'Apte avec restrictions',
-    'En convalescence',
-    'Réformé',
-    'Exempté de service'
-];
-
-const loadStatusSanitaireList = () => {
-    try {
-        const saved = localStorage.getItem('status_sanitaire_options_v3');
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-                return parsed;
-            }
-        }
-    } catch (e) {}
-    return defaultStatusSanitaire;
-};
-
-const saveStatusSanitaireList = (list) => {
-    try {
-        localStorage.setItem('status_sanitaire_options_v3', JSON.stringify(list));
-    } catch (e) {}
-};
-
-const statusSanitaireOptions = ref(
-    loadStatusSanitaireList().map(s => ({ label: s, value: s }))
-);
-
-const showAddStatus = ref(false);
-const newStatusInput = ref('');
-
-const toggleAddStatus = () => {
-    showAddStatus.value = !showAddStatus.value;
-    newStatusInput.value = '';
-};
-
-const addNewStatus = () => {
-    const trimmed = (newStatusInput.value || '').trim();
-    if (!trimmed) return;
-
-    const existing = statusSanitaireOptions.value.find(o => o.value.toLowerCase() === trimmed.toLowerCase());
-    if (existing) {
-        form.status_sanitaire = existing.value;
-    } else {
-        const newOpt = { label: trimmed, value: trimmed };
-        statusSanitaireOptions.value.push(newOpt);
-        form.status_sanitaire = trimmed;
-        saveStatusSanitaireList(statusSanitaireOptions.value.map(o => o.value));
-    }
-
-    newStatusInput.value = '';
-    showAddStatus.value = false;
-};
-
-const removeStatusOption = (valToRemove) => {
-    if (!valToRemove) return;
-    statusSanitaireOptions.value = statusSanitaireOptions.value.filter(o => o.value !== valToRemove);
-    if (form.status_sanitaire === valToRemove) {
-        form.status_sanitaire = '';
-    }
-    saveStatusSanitaireList(statusSanitaireOptions.value.map(o => o.value));
-};
-
-const groupeSanguinOptions = [
-    { label: 'A+', value: 'A+' },
-    { label: 'A-', value: 'A-' },
-    { label: 'B+', value: 'B+' },
-    { label: 'B-', value: 'B-' },
-    { label: 'AB+', value: 'AB+' },
-    { label: 'AB-', value: 'AB-' },
-    { label: 'O+', value: 'O+' },
-    { label: 'O-', value: 'O-' }
-];
-
-const form = reactive({
-    matricule: '',
-    numero_nina: '',
-    grade_actuel: null,
-    categorie: null,
-    nom: '',
-    prenom: '',
-    date_naissance: null,
-    lieu_naissance: '',
-    date_entree_service: null,
-    date_derniere_promotion: null,
-    specialite: '',
-    origine_formation: '',
-    position_actuelle: '',
-    unite: '',
-    region: '',
-    date_mutation: null,
-    affectations: [
-        { unite: '', region: '', date_mutation: null }
-    ],
-    fonction_passee: '',
-    fonction_actuelle: '',
-    telephone: '',
-    statut: 'actif',
-    sexe: null,
-    groupe_sanguin: null,
-    taille: '',
-    status_sanitaire: '',
-    engagement_ops: '',
-    personne_a_contacter: '',
-    telephone_personne_contacter: '',
-    decorations: '',
-    diplomes_academiques: '',
-    observations: '',
-    date_deces: null,
-    circonstances_deces: '',
-    motif_radiation: '',
-    reference_decision: '',
-    unite_transfert: '',
-    motif_transfert: '',
-    a_permis_conduire: false,
-    antecedent_judiciaire: false,
-    antecedent_disciplinaire: false,
-    certificats: {}
-});
-
-if (props.certificats && Array.isArray(props.certificats)) {
-    props.certificats.forEach(certificat => {
-        form.certificats[certificat.id] = {
-            obtenu: false,
-            date_obtention: null,
-            document: null
-        };
-    });
-}
-
-const selectedGradeInfo = computed(() => {
-    return props.grades?.find(g => g.nom_grade === form.grade_actuel);
-});
-
-const ageRetraiteMax = computed(() => {
-    return selectedGradeInfo.value?.retraite_obligatoire || null;
-});
-
-const isRetraiteDepassee = computed(() => {
-    if (!form.date_naissance || !ageRetraiteMax.value) return false;
-    const dob = new Date(form.date_naissance);
-    if (isNaN(dob.getTime())) return false;
-    const retirementDate = new Date(dob);
-    retirementDate.setFullYear(retirementDate.getFullYear() + ageRetraiteMax.value);
-    return retirementDate < new Date();
-});
-
-watch(isRetraiteDepassee, (isPast) => {
-    if (isPast && form.statut === 'actif') {
-        form.statut = 'retraité';
-    }
-});
-
-const determinerCategorieStatutaire = (gradeNom) => {
-    if (!gradeNom) return null;
-    const clean = gradeNom.toLowerCase().trim();
-
-    if (clean.includes('adjudant') || clean.includes('major') || ['acm', 'adc', 'adj', 'adm'].includes(clean)) {
-        return 'Sous-officier Supérieur';
-    }
-    if (clean.includes('sergent') || clean.includes('maréchal') || clean.includes('marechal') || clean.includes('eleve sous officier') || clean.includes('élève sous officier') || ['sgt', 'sch', 'mdl', 'mdc', 'esoa'].includes(clean)) {
-        return 'Sous-officier Subalterne';
-    }
-    if (clean.includes('général') || clean.includes('general') || ['gbr', 'gdb', 'gdv', 'gdd', 'gca', 'gar'].includes(clean)) {
-        return 'Officier Général';
-    }
-    if (clean.includes('commandant') || clean.includes('chef d\'escadron') || clean.includes('colonel') || ['cdt', 'ces', 'lcl', 'col', 'clm'].includes(clean)) {
-        return 'Officier Supérieur';
-    }
-    if (clean.includes('lieutenant') || clean.includes('capitaine') || clean.includes('aspirant') || clean.includes('eleve officier') || clean.includes('élève officier') || ['slt', 'ltn', 'cne', 'asp', 'eoa'].includes(clean)) {
-        return 'Officier Subalterne';
-    }
-    if (clean.includes('soldat') || clean.includes('caporal') || clean.includes('gendarme adjoint') || clean.includes('sapeur') || ['sdt1', 'sdt2', 's1', 's2', 'cpl', 'ga', 'eg', 'sap1', '1°cl'].includes(clean)) {
-        return 'Militaire du Rang';
-    }
-    return null;
-};
-
-watch(() => form.grade_actuel, (newGrade) => {
-    if (!newGrade) return;
-    const gradeInfo = props.grades?.find(g => g.nom_grade === newGrade || g.code_grade === newGrade);
-    if (gradeInfo?.categorie_statutaire) {
-        form.categorie = gradeInfo.categorie_statutaire;
-    } else {
-        const cat = determinerCategorieStatutaire(newGrade);
-        if (cat) form.categorie = cat;
-    }
-});
-
-const onPhotoSelected = (event) => {
-    const file = event.target.files[0];
-    if (file) {
-        photoFile.value = file;
-        photoPreview.value = URL.createObjectURL(file);
-    }
-};
-
-const removePhoto = () => {
-    photoFile.value = null;
-    photoPreview.value = null;
-};
-
-const addAffectation = () => {
-    form.affectations.push({
-        unite: '',
-        region: '',
-        date_mutation: null
-    });
-};
-
-const removeAffectation = (index) => {
-    if (form.affectations.length > 1) {
-        form.affectations.splice(index, 1);
-    } else {
-        form.affectations[0] = { unite: '', region: '', date_mutation: null };
-    }
-};
-
-// --- Décorations & Diplômes dynamiques ---
-const decorationsList = ref([]);
-const diplomesList = ref([]);
-
-const addDecoration = () => {
-    decorationsList.value.push('');
-};
-
-const removeDecoration = (index) => {
-    decorationsList.value.splice(index, 1);
-};
-
-const addDiplome = () => {
-    diplomesList.value.push('');
-};
-
-const removeDiplome = (index) => {
-    diplomesList.value.splice(index, 1);
-};
-
-const formationsOfficiers = [
-    'APLI', 'CFCU', 'Certificat État-major', 'Certificat d\'état-major', 'École d\'État-Major', 'EEM',
-    'Cours supérieur d\'état-major', 'École de guerre', 'Brevet Supérieur de Second Degré',
-    'Cour d\'Application', 'Cour des Futurs Commandants d\'Unité'
-];
-
-const officierTypes = ['officier général', 'officier supérieur', 'officier subalterne'];
-
-const estFormationOfficier = (certificat) => {
-    const nom = certificat.nom_certificat;
-    const niveau = certificat.niveau_certificat;
-    if (formationsOfficiers.includes(nom) || formationsOfficiers.includes(niveau)) return true;
-    for (const f of formationsOfficiers) {
-        if (nom && (nom.includes(f) || f.includes(nom))) return true;
-        if (niveau && (niveau.includes(f) || f.includes(niveau))) return true;
-    }
-    return false;
-};
-
-const showFormationsSection = computed(() => form.grade_actuel !== null && form.grade_actuel !== '');
-
-const filteredCertificats = computed(() => {
-    if (!form.grade_actuel) return [];
-    const gradeInfo = props.grades.find(g => g.nom_grade === form.grade_actuel);
-    if (!gradeInfo) return [];
-    if (officierTypes.includes(gradeInfo.type_grade?.toLowerCase())) return props.certificats;
-    return props.certificats.filter(cert => !estFormationOfficier(cert));
-});
-
-const getNiveauStyle = (niveau) => {
-    const styles = {
-        'BE':   { background: '#e0f2fe', color: '#0369a1' },
-        'CAT1': { background: '#7dd3fc', color: '#0369a1' },
-        'CAT2': { background: '#38bdf8', color: '#075985' },
-        'CIA':  { background: '#22d3ee', color: '#0e7490' },
-        'BA1':  { background: '#a7f3d0', color: '#047857' },
-        'BA2':  { background: '#6ee7b7', color: '#065f46' },
-        'BMP1': { background: '#fde68a', color: '#b45309' },
-        'BMP2': { background: '#fcd34d', color: '#92400e' },
-        'BS':   { background: '#fed7aa', color: '#c2410c' },
-        'CT1':  { background: '#ddd6fe', color: '#6d28d9' },
-        'CT2':  { background: '#c4b5fd', color: '#5b21b6' },
-    };
-    return styles[niveau] || { background: '#bae6fd', color: '#0369a1' };
-};
-
-const onCertificatChange = (certifId) => {
-    if (!form.certificats[certifId].obtenu) {
-        form.certificats[certifId].date_obtention = null;
-        form.certificats[certifId].document = null;
-    }
-};
-
-const onFileSelect = (certifId, event) => {
-    const file = event.target?.files?.[0] || (event.files && event.files[0]);
-    if (file) {
-        form.certificats[certifId].document = file;
-    }
-};
-
-const removeDocument = (certifId) => {
-    form.certificats[certifId].document = null;
-};
-
-const formatDateForServer = (date) => {
-    if (!date) return '';
-    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        return date;
-    }
-    const d = new Date(date);
-    if (isNaN(d.getTime())) return '';
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-};
-
-const submitForm = () => {
-    // Valider la dernière étape (étape 2) avant de soumettre
-    if (!validateStep(2)) return;
-
-    saving.value = true;
-    errors.value = {};
-
-    // Synchroniser l'affectation la plus récente (par date de mutation) dans les champs principaux
-    if (form.affectations && form.affectations.length > 0) {
-        const sorted = [...form.affectations].filter(a => a.unite || a.region || a.date_mutation);
-        sorted.sort((a, b) => {
-            const dateA = a.date_mutation ? new Date(a.date_mutation).getTime() : 0;
-            const dateB = b.date_mutation ? new Date(b.date_mutation).getTime() : 0;
-            return dateB - dateA;
-        });
-        const mostRecent = sorted[0] || form.affectations[0];
-        form.unite = mostRecent.unite || '';
-        form.region = mostRecent.region || '';
-        form.date_mutation = mostRecent.date_mutation || null;
-    }
-
-    const formData = new FormData();
-
-    if (form.affectations && form.affectations.length > 0) {
-        form.affectations.forEach((aff, idx) => {
-            formData.append(`affectations[${idx}][unite]`, aff.unite || '');
-            formData.append(`affectations[${idx}][region]`, aff.region || '');
-            formData.append(`affectations[${idx}][date_mutation]`, aff.date_mutation ? formatDateForServer(aff.date_mutation) : '');
-        });
-    }
-
-    // Sérialisation des listes dynamiques Décorations & Diplômes
-    const cleanDecorations = decorationsList.value.map(s => s.trim()).filter(Boolean);
-    const cleanDiplomes = diplomesList.value.map(s => s.trim()).filter(Boolean);
-    form.decorations = cleanDecorations.length > 0 ? JSON.stringify(cleanDecorations) : '';
-    form.diplomes_academiques = cleanDiplomes.length > 0 ? JSON.stringify(cleanDiplomes) : '';
-
-    const textFields = [
-        'matricule', 'numero_nina', 'grade_actuel', 'categorie',
-        'nom', 'prenom', 'lieu_naissance', 'specialite', 'origine_formation',
-        'position_actuelle', 'unite', 'region', 'fonction_passee', 'fonction_actuelle',
-        'telephone', 'statut', 'sexe', 'groupe_sanguin', 'taille', 'status_sanitaire', 'engagement_ops',
-        'personne_a_contacter', 'telephone_personne_contacter',
-        'decorations', 'diplomes_academiques', 'observations',
-        'circonstances_deces', 'motif_radiation', 'reference_decision',
-        'unite_transfert', 'motif_transfert'
-    ];
-
-    textFields.forEach(field => {
-        formData.append(field, (form[field] !== null && form[field] !== undefined) ? form[field] : '');
-    });
-
-    const dateFields = ['date_naissance', 'date_entree_service', 'date_derniere_promotion', 'date_mutation', 'date_deces'];
-    dateFields.forEach(field => {
-        formData.append(field, form[field] ? formatDateForServer(form[field]) : '');
-    });
-
-    formData.append('a_permis_conduire', form.a_permis_conduire ? '1' : '0');
-    formData.append('antecedent_judiciaire', form.antecedent_judiciaire ? '1' : '0');
-    formData.append('antecedent_disciplinaire', form.antecedent_disciplinaire ? '1' : '0');
-
-    if (photoFile.value) {
-        formData.append('photo', photoFile.value);
-    }
-
-    Object.keys(form.certificats).forEach(certifId => {
-        const certData = form.certificats[certifId];
-        formData.append(`certificats[${certifId}][obtenu]`, certData.obtenu ? '1' : '0');
-
-        if (certData.obtenu) {
-            if (certData.date_obtention) {
-                formData.append(`certificats[${certifId}][date_obtention]`, formatDateForServer(certData.date_obtention));
-            }
-            if (certData.document) {
-                formData.append(`certificats[${certifId}][document]`, certData.document);
-            }
-        }
-    });
-
-    router.post(route('militaires.store'), formData, {
-        forceFormData: true,
-        onSuccess: () => {
-            saving.value = false;
-            toast.add({
-                severity: 'success',
-                summary: 'Succès',
-                detail: 'Militaire enregistré avec succès',
-                life: 3000
-            });
-            router.visit(route('militaires.index'));
-        },
-        onError: (err) => {
-            saving.value = false;
-            errors.value = err;
-            toast.add({
-                severity: 'error',
-                summary: 'Erreur de validation',
-                detail: 'Veuillez corriger les informations requises dans le formulaire',
-                life: 5000
-            });
-
-            // Basculement automatique vers l'étape contenant la première erreur (sur 3 étapes)
-            const errKeys = Object.keys(err);
-            if (errKeys.some(k => ['matricule', 'numero_nina', 'grade_actuel', 'categorie', 'statut', 'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'sexe', 'telephone'].includes(k))) {
-                currentStep.value = 0;
-            } else if (errKeys.some(k => ['date_entree_service', 'date_derniere_promotion', 'unite', 'region', 'affectations'].includes(k))) {
-                currentStep.value = 1;
-            } else {
-                currentStep.value = 2;
-            }
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-    });
-};
-
-const cancel = () => {
-    router.visit(route('militaires.index'));
-};
-</script>

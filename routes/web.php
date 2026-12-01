@@ -52,7 +52,6 @@ Route::middleware(['auth', 'admin'])->group(function () {
     // Contrats
     Route::get('/contrats', [ContratController::class, 'index'])->name('contrats.index');
     Route::post('/contrats', [ContratController::class, 'store'])->name('contrats.store');
-    Route::get('/contrats/{contrat}', [ContratController::class, 'show'])->name('contrats.show');
     Route::get('/contrats/historique/{militaire}', [ContratController::class, 'historique'])->name('contrats.historique');
     Route::post('/contrats/check-alerts', [ContratController::class, 'checkAndGenerateAlerts'])->name('contrats.check-alerts');
     Route::get('/contrats/stats', [ContratController::class, 'stats'])->name('contrats.stats');
@@ -67,7 +66,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     // Certificats
     Route::get('/certificats', [CertificatController::class, 'index'])->name('certificats.index');
     Route::get('/certificats/{certificat}', [CertificatController::class, 'show'])->name('certificats.show');
-    Route::get('/certificats/document/{id}/download', [CertificatDocumentController::class, 'download'])
+    Route::get('/certificats/document/{document}/download', [CertificatDocumentController::class, 'download'])
         ->name('certificats.document.download');
 
     // Militaires

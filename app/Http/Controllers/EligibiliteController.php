@@ -103,7 +103,7 @@ class EligibiliteController extends Controller
     public function getAllComputedData(): array
     {
         $v = \App\Models\Militaire::getCacheVersion();
-        return Cache::remember("v{$v}:eligibilites:all_computed_data", 1800, function () {
+        return Cache::remember("v{$v}:eligibilites:all_computed_data_uuid", 1800, function () {
             return $this->computeAll();
         });
     }
@@ -129,7 +129,7 @@ class EligibiliteController extends Controller
                 'contratActif:id,militaire_id,statut,date_fin,date_debut',
             ])
             ->select([
-                'id', 'matricule', 'nom', 'prenom', 'grade_actuel',
+                'id', 'uuid', 'matricule', 'nom', 'prenom', 'grade_actuel',
                 'date_entree_service', 'date_derniere_promotion',
                 'statut', 'a_permis_conduire', 'antecedent_judiciaire',
                 'antecedent_disciplinaire', 'date_naissance',
@@ -147,6 +147,7 @@ class EligibiliteController extends Controller
         $makeMilitaireInfo = function ($m, $grade) {
             return [
                 'id' => $m->id,
+                'uuid' => $m->uuid,
                 'matricule' => $m->matricule,
                 'nom' => $m->nom,
                 'prenom' => $m->prenom,

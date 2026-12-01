@@ -113,6 +113,7 @@ class GradeController extends Controller
             ->withQueryString()
             ->through(fn ($militaire) => [
                 'id' => $militaire->id,
+                'uuid' => $militaire->uuid,
                 'matricule' => $militaire->matricule,
                 'nom' => $militaire->nom,
                 'prenom' => $militaire->prenom,

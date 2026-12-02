@@ -30,6 +30,18 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_email_with_capitals_and_spaces_still_logs_in(): void
+    {
+        $user = User::factory()->create(['email' => 'agent.test@dttia.ml']);
+
+        $this->post('/login', [
+            'email' => '  Agent.TEST@Dttia.ML ',
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $user = User::factory()->create();

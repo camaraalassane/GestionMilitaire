@@ -53,12 +53,17 @@ class PublicUuidSecurityTest extends TestCase
         $id = $this->militaire->id;
         $this->actingAs($this->admin);
 
-        $this->get("/militaires/{$id}")->assertNotFound();
-        $this->get("/militaires/{$id}/edit")->assertNotFound();
+        // Pages : retour à la liste avec un message identique, sans afficher la fiche
+        foreach (["/militaires/{$id}", "/militaires/{$id}/edit", '/militaires/' . Str::uuid()] as $url) {
+            $this->get($url)
+                ->assertRedirect(route('militaires.index'))
+                ->assertSessionHas('error', 'Ce lien de fiche n\'est plus valide. Recherchez le militaire dans la liste.');
+        }
+        $this->get(route('militaires.index'))->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('flash.error', fn ($v) => $v !== null)->etc());
         $this->put("/militaires/{$id}", [])->assertNotFound();
         $this->delete("/militaires/{$id}")->assertNotFound();
         $this->get("/contrats/historique/{$id}")->assertNotFound();
-        $this->get('/militaires/' . Str::uuid())->assertNotFound();
 
         $this->assertNotSoftDeleted($this->militaire);
     }

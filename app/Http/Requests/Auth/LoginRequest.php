@@ -20,6 +20,18 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * Les e-mails sont enregistrés en minuscules, mais PostgreSQL distingue
+     * majuscules et minuscules : « Nom@... » (majuscule automatique sur
+     * téléphone, Verr. Maj.) ne trouvait pas le compte.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => mb_strtolower(trim($this->input('email')))]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>

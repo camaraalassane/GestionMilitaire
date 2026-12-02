@@ -82,7 +82,10 @@ const submit = () => {
                             <div class="relative group">
                                 <InputText 
                                     v-model="form.email" 
-                                    type="email" 
+                                    type="email"
+                                    autocomplete="username"
+                                    autocapitalize="none"
+                                    spellcheck="false"
                                     class="w-full pl-8 pr-3 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
                                     :class="{ 'p-invalid': form.errors.email }"
                                     placeholder="admin@dttia.ml" />

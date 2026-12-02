@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
@@ -17,6 +17,7 @@ import debounce from 'lodash/debounce';
 import { downloadExport } from '@/Utils/exportHelper';
 
 const toast = useToast();
+const page = usePage();
 const loading = ref(false);
 const deleteDialogVisible = ref(false);
 const militaireToDelete = ref(null);
@@ -42,6 +43,13 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
     grades: { type: Array, default: () => [] }
 });
+
+// Messages du serveur (ex. ancien lien de fiche redirigé vers la liste)
+watch(() => page.props.flash, (flash) => {
+    if (flash?.error) {
+        toast.add({ severity: 'warn', summary: 'Lien obsolète', detail: flash.error, life: 6000 });
+    }
+}, { immediate: true });
 
 const formatAnciennete = (annees) => {
     if (!annees && annees !== 0) return '0 ans';

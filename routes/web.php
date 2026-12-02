@@ -79,8 +79,14 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/militaires', [MilitaireController::class, 'index'])->name('militaires.index');
     Route::get('/militaires/create', [MilitaireController::class, 'create'])->name('militaires.create');
     Route::post('/militaires', [MilitaireController::class, 'store'])->name('militaires.store');
-    Route::get('/militaires/{militaire}', [MilitaireController::class, 'show'])->name('militaires.show');
-    Route::get('/militaires/{militaire}/edit', [MilitaireController::class, 'edit'])->name('militaires.edit');
+    // Fiche introuvable (ancien lien avec numéro, favori, fiche supprimée) : retour à la liste.
+    // Même message dans tous les cas, sans indiquer si la fiche existe.
+    $ficheIntrouvable = fn () => redirect()->route('militaires.index')
+        ->with('error', 'Ce lien de fiche n\'est plus valide. Recherchez le militaire dans la liste.');
+    Route::get('/militaires/{militaire}', [MilitaireController::class, 'show'])->name('militaires.show')
+        ->missing($ficheIntrouvable);
+    Route::get('/militaires/{militaire}/edit', [MilitaireController::class, 'edit'])->name('militaires.edit')
+        ->missing($ficheIntrouvable);
     Route::put('/militaires/{militaire}', [MilitaireController::class, 'update'])->name('militaires.update');
     Route::delete('/militaires/{militaire}', [MilitaireController::class, 'destroy'])->name('militaires.destroy');
 

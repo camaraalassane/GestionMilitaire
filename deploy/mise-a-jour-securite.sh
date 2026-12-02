@@ -17,11 +17,24 @@ DEPLOYING=0
 info() { printf '\n==> %s\n' "$*"; }
 die()  { printf '\nERREUR : %s\n' "$*" >&2; exit 1; }
 
-git_app()  { sudo -H -u "$GIT_USER" git -c "safe.directory=$APP_DIR" -C "$APP_DIR" "$@"; }
+# core.fileMode=false : ignore les droits (chmod 775), pas les changements de contenu
+git_app()  { sudo -H -u "$GIT_USER" git -c "safe.directory=$APP_DIR" -c core.fileMode=false -C "$APP_DIR" "$@"; }
 artisan()  { sudo -H -u "$WEB_USER" php "$APP_DIR/artisan" "$@"; }
 composer_install() {
     sudo -H -u "$GIT_USER" composer install --working-dir="$APP_DIR" \
         --no-dev --optimize-autoloader --no-interaction
+}
+
+# Affiche les dossiers que la mise à jour doit modifier mais où GIT_USER ne peut pas écrire.
+# </dev/null : sudo ne doit pas lire la liste des dossiers à la place de la boucle.
+blocked_dirs() {
+    local dir
+    git_app diff --name-only --no-renames "$1" "$2" </dev/null \
+        | sed -e 's|^[^/]*$|.|' -e 's|/[^/]*$||' | sort -u \
+        | while IFS= read -r dir; do
+            while [ ! -d "$APP_DIR/$dir" ]; do dir="$(dirname "$dir")"; done
+            sudo -u "$GIT_USER" test -w "$APP_DIR/$dir" </dev/null || echo "$dir"
+        done | sort -u
 }
 
 # Lit une valeur du .env sans l'exécuter
@@ -90,6 +103,12 @@ main() {
     local target
     target="$(git_app rev-parse FETCH_HEAD)"
     PREV="$(git_app rev-parse HEAD)"
+    local blocked
+    blocked="$(blocked_dirs "$PREV" "$target")"
+    if [ -n "$blocked" ]; then
+        printf '%s\n' "$blocked"
+        die "$GIT_USER ne peut pas écrire dans ces dossiers. Rien n'a été changé."
+    fi
 
     info "Sauvegarde de la base"
     install -d -m 700 "$BACKUP_DIR"

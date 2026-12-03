@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Militaire;
+use App\Support\Distinctions;
 use App\Models\Grade;
 use App\Models\Alerte;
 use App\Models\Certificat;
@@ -68,6 +69,7 @@ class MilitaireController extends Controller
                     'matricule' => $militaire->matricule,
                     'nom' => $militaire->nom,
                     'prenom' => $militaire->prenom,
+                    'photo_url' => $militaire->photo_url,
                     'grade_actuel' => $militaire->grade_actuel,
                     'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
                     'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('d/m/Y'),
@@ -576,9 +578,9 @@ class MilitaireController extends Controller
         foreach ($fields as $field) {
             if ($request->has($field)) {
                 $val = $request->input($field);
-                if (in_array($field, ['decorations', 'diplomes_academiques']) && is_array($val)) {
-                    $clean = array_values(array_filter(array_map('trim', $val)));
-                    $data[$field] = !empty($clean) ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+                if (isset(Distinctions::CHAMPS[$field])) {
+                    // Nom, date d'obtention et école (diplômes) ou lieu (décorations)
+                    $data[$field] = Distinctions::normaliser($val, Distinctions::CHAMPS[$field]);
                 } else {
                     $data[$field] = ($val === '' || $val === 'null' || $val === null) ? null : $val;
                 }

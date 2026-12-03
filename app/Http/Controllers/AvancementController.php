@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Distinctions;
 use App\Models\Militaire;
 use App\Models\Avancement;
 use App\Models\Grade;
@@ -514,8 +515,8 @@ class AvancementController extends Controller
                     }
                 }
 
-                $diplomesFormates = $this->formatList($m->diplomes_academiques);
-                $decorationsFormatees = $this->formatList($m->decorations);
+                $diplomesFormates = Distinctions::format($m->diplomes_academiques, Distinctions::LIEU_DIPLOME);
+                $decorationsFormatees = Distinctions::format($m->decorations, Distinctions::LIEU_DECORATION);
                 $certificatsFormates = $this->formatCertificats($m);
 
                 // Notes (Officiers)
@@ -719,18 +720,5 @@ class AvancementController extends Controller
         }
         $certs = $militaire->certificats->pluck('niveau_certificat')->filter()->values()->all();
         return implode(', ', $certs);
-    }
-
-    protected function formatList($val): string
-    {
-        if (!$val) return '';
-        $trimmed = trim((string) $val);
-        if (str_starts_with($trimmed, '[') && str_ends_with($trimmed, ']')) {
-            $decoded = json_decode($trimmed, true);
-            if (is_array($decoded)) {
-                return implode(', ', array_filter(array_map('trim', $decoded)));
-            }
-        }
-        return $trimmed;
     }
 }

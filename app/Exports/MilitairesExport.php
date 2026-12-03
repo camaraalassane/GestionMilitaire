@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Support\Distinctions;
 use App\Models\Militaire;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromQuery;
@@ -118,23 +119,6 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
 
         $niveauxCertificats = $militaire->certificats->pluck('niveau_certificat')->filter()->implode(', ');
 
-        // Formatage listes JSON ou texte pour décorations et diplômes
-        $formatList = function ($val) {
-            if (!$val) return '';
-            $trimmed = trim((string)$val);
-            if (str_starts_with($trimmed, '[') && str_ends_with($trimmed, ']')) {
-                $decoded = json_decode($trimmed, true);
-                if (is_array($decoded)) {
-                    $filtered = array_values(array_filter(array_map('trim', $decoded)));
-                    if (count($filtered) > 1) {
-                        return collect($filtered)->map(fn($item, $i) => ($i + 1) . '. ' . $item)->implode(' ; ');
-                    }
-                    return implode(', ', $filtered);
-                }
-            }
-            return $trimmed;
-        };
-
         // Affectations & Maillage Territorial (Gestion complète de l'historique)
         $affs = $militaire->affectations;
         if ($affs && $affs->isNotEmpty()) {
@@ -237,8 +221,8 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
             // Formations, Décorations & Diplômes
             $certificatsComplets,
             $niveauxCertificats,
-            $formatList($militaire->decorations),
-            $formatList($militaire->diplomes_academiques),
+            Distinctions::format($militaire->decorations, Distinctions::LIEU_DECORATION, true),
+            Distinctions::format($militaire->diplomes_academiques, Distinctions::LIEU_DIPLOME, true),
 
             // Circonstances spécifiques & Observations
             $militaire->observations ?? '',

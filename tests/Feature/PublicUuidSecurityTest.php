@@ -101,6 +101,15 @@ class PublicUuidSecurityTest extends TestCase
         $this->assertSoftDeleted($this->militaire);
     }
 
+    public function test_list_sends_photo_url(): void
+    {
+        $this->militaire->forceFill(['photo' => 'militaires/photos/a.jpg'])->save();
+        $this->actingAs($this->admin);
+
+        $this->get('/militaires')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('militaires.data.0.photo_url', asset('storage/militaires/photos/a.jpg'))->etc());
+    }
+
     public function test_contract_flow_only_accepts_uuid(): void
     {
         $this->actingAs($this->admin);

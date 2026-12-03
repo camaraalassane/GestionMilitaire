@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import DatePicker from 'primevue/datepicker';
+import { distinctionsPourFormulaire, nouvelleDistinction, serializeDistinctions } from '@/Utils/distinctions';
 import Checkbox from 'primevue/checkbox';
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
@@ -437,35 +438,11 @@ const removeAffectation = (index) => {
 };
 
 // --- Décorations & Diplômes dynamiques ---
-const parseList = (val) => {
-    if (!val) return [];
-    if (Array.isArray(val)) return val.map(s => String(s).trim()).filter(Boolean);
-    if (typeof val === 'string') {
-        const trimmed = val.trim();
-        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-            try {
-                const parsed = JSON.parse(trimmed);
-                if (Array.isArray(parsed)) {
-                    return parsed.map(s => String(s).trim()).filter(Boolean);
-                }
-            } catch (e) {}
-        }
-        if (trimmed.includes('\n')) {
-            return trimmed.split('\n').map(s => s.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
-        }
-        if (trimmed.includes(',')) {
-            return trimmed.split(',').map(s => s.trim()).filter(Boolean);
-        }
-        return [trimmed].filter(Boolean);
-    }
-    return [];
-};
-
-const decorationsList = ref(parseList(props.militaire.decorations));
-const diplomesList = ref(parseList(props.militaire.diplomes_academiques));
+const decorationsList = ref(distinctionsPourFormulaire(props.militaire.decorations, 'lieu'));
+const diplomesList = ref(distinctionsPourFormulaire(props.militaire.diplomes_academiques, 'ecole'));
 
 const addDecoration = () => {
-    decorationsList.value.push('');
+    decorationsList.value.push(nouvelleDistinction('lieu'));
 };
 
 const removeDecoration = (index) => {
@@ -473,7 +450,7 @@ const removeDecoration = (index) => {
 };
 
 const addDiplome = () => {
-    diplomesList.value.push('');
+    diplomesList.value.push(nouvelleDistinction('ecole'));
 };
 
 const removeDiplome = (index) => {
@@ -590,10 +567,9 @@ const submitForm = () => {
     }
 
     // Sérialisation des listes dynamiques Décorations & Diplômes
-    const cleanDecorations = decorationsList.value.map(s => s.trim()).filter(Boolean);
-    const cleanDiplomes = diplomesList.value.map(s => s.trim()).filter(Boolean);
-    form.decorations = cleanDecorations.length > 0 ? JSON.stringify(cleanDecorations) : '';
-    form.diplomes_academiques = cleanDiplomes.length > 0 ? JSON.stringify(cleanDiplomes) : '';
+    // Chaque élément : nom, date d'obtention, lieu (médaille) ou école (diplôme)
+    form.decorations = serializeDistinctions(decorationsList.value, 'lieu');
+    form.diplomes_academiques = serializeDistinctions(diplomesList.value, 'ecole');
 
     const textFields = [
         'matricule', 'numero_nina', 'grade_actuel', 'categorie',
@@ -1408,11 +1384,16 @@ const cancel = () => {
                                     </div>
 
                                     <div v-if="decorationsList.length > 0" class="space-y-2 mb-2">
-                                        <div v-for="(dec, idx) in decorationsList" :key="idx" class="flex items-center gap-2">
+                                        <div v-for="(dec, idx) in decorationsList" :key="idx" class="flex items-start gap-2">
                                             <div class="w-7 h-7 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 text-xs font-bold">
                                                 {{ idx + 1 }}
                                             </div>
-                                            <InputText v-model="decorationsList[idx]" class="w-full text-xs" placeholder="Ex: Médaille du Mérite Militaire, Croix de la Valeur..." />
+                                            <div class="grid grid-cols-1 md:grid-cols-12 gap-2 w-full">
+                                                <InputText v-model="dec.nom" class="w-full text-xs md:col-span-5" placeholder="Médaille (ex: Médaille du Mérite Militaire)" />
+                                                <DatePicker v-model="dec.date_obtention" dateFormat="dd/mm/yy" showIcon placeholder="Date d'obtention"
+                                                            class="w-full md:col-span-3" inputClass="text-xs" />
+                                                <InputText v-model="dec.lieu" class="w-full text-xs md:col-span-4" placeholder="Lieu d'obtention" />
+                                            </div>
                                             <button type="button" @click="removeDecoration(idx)"
                                                     class="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors shrink-0 cursor-pointer"
                                                     title="Supprimer cette médaille">
@@ -1440,11 +1421,16 @@ const cancel = () => {
                                     </div>
 
                                     <div v-if="diplomesList.length > 0" class="space-y-2 mb-2">
-                                        <div v-for="(dip, idx) in diplomesList" :key="idx" class="flex items-center gap-2">
+                                        <div v-for="(dip, idx) in diplomesList" :key="idx" class="flex items-start gap-2">
                                             <div class="w-7 h-7 rounded-full bg-sky-100 text-sky-800 flex items-center justify-center shrink-0 text-xs font-bold">
                                                 {{ idx + 1 }}
                                             </div>
-                                            <InputText v-model="diplomesList[idx]" class="w-full text-xs" placeholder="Ex: Baccalauréat, Licence en Droit, Master..." />
+                                            <div class="grid grid-cols-1 md:grid-cols-12 gap-2 w-full">
+                                                <InputText v-model="dip.nom" class="w-full text-xs md:col-span-5" placeholder="Diplôme (ex: Licence en Droit)" />
+                                                <DatePicker v-model="dip.date_obtention" dateFormat="dd/mm/yy" showIcon placeholder="Date d'obtention"
+                                                            class="w-full md:col-span-3" inputClass="text-xs" />
+                                                <InputText v-model="dip.ecole" class="w-full text-xs md:col-span-4" placeholder="École / établissement" />
+                                            </div>
                                             <button type="button" @click="removeDiplome(idx)"
                                                     class="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors shrink-0 cursor-pointer"
                                                     title="Supprimer ce diplôme">

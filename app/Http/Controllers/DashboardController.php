@@ -58,7 +58,8 @@ class DashboardController extends Controller
         $v = Militaire::getCacheVersion();
         $grades = Cache::remember("v{$v}:dashboard:grades_distribution", 3600, function () {
             return Grade::withCount(['militaires' => fn($q) => $q->where('statut', 'actif')])
-                ->get(['id', 'nom_grade', 'type_grade'])
+                ->orderBy('ordre', 'desc')
+                ->get(['id', 'nom_grade', 'type_grade', 'ordre'])
                 ->map(fn($g) => [
                     'id' => $g->id,
                     'nom_grade' => $g->nom_grade,
@@ -129,15 +130,7 @@ class DashboardController extends Controller
             $anneeCourante = (int) $aujourdhui->year;
             $anneeN1 = $anneeCourante + 1;
 
-            $gradesRetraites = Grade::all(['nom_grade', 'code_grade', 'type_grade', 'retraite_obligatoire']);
-            $gradeMap = [];
-            foreach ($gradesRetraites as $g) {
-                if ($g->retraite_obligatoire !== null) {
-                    $age = (int) $g->retraite_obligatoire;
-                    if ($g->nom_grade) $gradeMap[trim($g->nom_grade)] = $age;
-                    if ($g->code_grade) $gradeMap[trim($g->code_grade)] = $age;
-                }
-            }
+            $gradeMeta = $this->getGradeMetadata();
 
             $militaires = Militaire::where(function($q) {
                     $q->where('statut', 'LIKE', 'actif%')
@@ -145,7 +138,7 @@ class DashboardController extends Controller
                 })
                 ->whereNotNull('date_naissance')
                 ->whereNotNull('grade_actuel')
-                ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'statut', 'date_naissance')
+                ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'grade_id', 'statut', 'date_naissance')
                 ->get();
 
             $retN = [];
@@ -153,7 +146,7 @@ class DashboardController extends Controller
 
             foreach ($militaires as $militaire) {
                 $gradeName = trim($militaire->grade_actuel);
-                $ageRetraite = $gradeMap[$gradeName] ?? Grade::getRetraiteForGrade($gradeName);
+                $ageRetraite = $gradeMeta['retraiteByName'][mb_strtolower($gradeName)] ?? Grade::getRetraiteForGrade($gradeName);
                 if (!$ageRetraite) continue;
 
                 $birthYear = (int) substr($militaire->date_naissance, 0, 4);
@@ -164,6 +157,7 @@ class DashboardController extends Controller
                 if (!$dateRetraite) continue;
 
                 $estActif = str_starts_with(mb_strtolower($militaire->statut ?? ''), 'actif');
+                $gradeOrdre = $this->resolveGradeOrdre($militaire->grade_id, $militaire->grade_actuel, $gradeMeta);
 
                 if ($anneeRetraite === $anneeCourante || ($estActif && $anneeRetraite < $anneeCourante)) {
                     $retN[] = [
@@ -173,6 +167,7 @@ class DashboardController extends Controller
                         'prenom' => $militaire->prenom,
                         'nom_complet' => $militaire->nom . ' ' . $militaire->prenom,
                         'grade_actuel' => $militaire->grade_actuel,
+                        'grade_ordre' => $gradeOrdre,
                         'statut' => $militaire->statut,
                         'date_retraite' => $dateRetraite->format('Y-m-d'),
                         'date_retraite_formatted' => $dateRetraite->format('d/m/Y'),
@@ -185,6 +180,7 @@ class DashboardController extends Controller
                         'prenom' => $militaire->prenom,
                         'nom_complet' => $militaire->nom . ' ' . $militaire->prenom,
                         'grade_actuel' => $militaire->grade_actuel,
+                        'grade_ordre' => $gradeOrdre,
                         'statut' => $militaire->statut,
                         'date_retraite' => $dateRetraite->format('Y-m-d'),
                         'date_retraite_formatted' => $dateRetraite->format('d/m/Y'),
@@ -192,14 +188,14 @@ class DashboardController extends Controller
                 }
             }
 
-            usort($retN, fn($a, $b) => strcmp($a['grade_actuel'], $b['grade_actuel']) ?: strcmp($a['date_retraite'], $b['date_retraite']));
-            usort($retN1, fn($a, $b) => strcmp($a['grade_actuel'], $b['grade_actuel']) ?: strcmp($a['date_retraite'], $b['date_retraite']));
+            $this->sortByGradeDescThenDate($retN, 'date_retraite');
+            $this->sortByGradeDescThenDate($retN1, 'date_retraite');
 
             $columns = [
-                ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
+                ['field' => 'grade_actuel', 'sortField' => 'grade_ordre', 'header' => 'Grade actuel', 'sortable' => true],
                 ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
                 ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
-                ['field' => 'date_retraite_formatted', 'header' => 'Date de retraite', 'sortable' => true],
+                ['field' => 'date_retraite_formatted', 'sortField' => 'date_retraite', 'header' => 'Date de retraite', 'sortable' => true],
             ];
 
             return [
@@ -208,7 +204,8 @@ class DashboardController extends Controller
                     'title' => "Retraites - Année {$anneeCourante}",
                     'icon' => 'pi pi-calendar text-red-500',
                     'total' => count($retN),
-                    'sortField' => 'date_retraite',
+                    'sortField' => 'grade_ordre',
+                    'sortOrder' => -1,
                     'columns' => $columns,
                 ],
                 'retraitesN1' => [
@@ -216,7 +213,8 @@ class DashboardController extends Controller
                     'title' => "Retraites - Année {$anneeN1}",
                     'icon' => 'pi pi-calendar-plus text-orange-500',
                     'total' => count($retN1),
-                    'sortField' => 'date_retraite',
+                    'sortField' => 'grade_ordre',
+                    'sortOrder' => -1,
                     'columns' => $columns,
                 ],
             ];
@@ -236,8 +234,10 @@ class DashboardController extends Controller
             $datePropN = Carbon::create($anneeCourante, 12, 31, 23, 59, 59);
             $datePropN1 = Carbon::create($anneeN1, 12, 31, 23, 59, 59);
 
+            $gradeMeta = $this->getGradeMetadata();
+
             $militairesActifs = Militaire::where('statut', 'actif')
-                ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'date_naissance', 'date_entree_service', 'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire')
+                ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'grade_id', 'date_naissance', 'date_entree_service', 'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire')
                 ->with(['certificats' => fn($q) => $q->select('certificats.id', 'certificats.nom_certificat', 'certificats.niveau_certificat')])
                 ->get();
 
@@ -260,6 +260,7 @@ class DashboardController extends Controller
                     'prenom' => $m->prenom,
                     'nom_complet' => $m->nom . ' ' . $m->prenom,
                     'grade_actuel' => $m->grade_actuel,
+                    'grade_ordre' => $this->resolveGradeOrdre($m->grade_id, $m->grade_actuel, $gradeMeta),
                     'grade_cible' => $gradeCible,
                     'date_proposition' => $datePropN->format('Y-m-d'),
                     'date_proposition_formatted' => $datePropN->format('d/m/Y'),
@@ -287,6 +288,7 @@ class DashboardController extends Controller
                     'prenom' => $m->prenom,
                     'nom_complet' => $m->nom . ' ' . $m->prenom,
                     'grade_actuel' => $m->grade_actuel,
+                    'grade_ordre' => $this->resolveGradeOrdre($m->grade_id, $m->grade_actuel, $gradeMeta),
                     'grade_cible' => $gradeCible,
                     'date_proposition' => $datePropN1->format('Y-m-d'),
                     'date_proposition_formatted' => $datePropN1->format('d/m/Y'),
@@ -296,17 +298,17 @@ class DashboardController extends Controller
                 ];
             }
 
-            usort($propN, fn($a, $b) => strcmp($a['grade_actuel'], $b['grade_actuel']) ?: strcmp($a['date_anciennete'], $b['date_anciennete']));
-            usort($propN1, fn($a, $b) => strcmp($a['grade_actuel'], $b['grade_actuel']) ?: strcmp($a['date_anciennete'], $b['date_anciennete']));
+            $this->sortByGradeDescThenDate($propN, 'date_anciennete');
+            $this->sortByGradeDescThenDate($propN1, 'date_anciennete');
 
             $columns = [
-                ['field' => 'grade_actuel', 'header' => 'Grade actuel', 'sortable' => true],
+                ['field' => 'grade_actuel', 'sortField' => 'grade_ordre', 'header' => 'Grade actuel', 'sortable' => true],
                 ['field' => 'anciennete_grade_formatted', 'header' => 'Ancienneté grade', 'sortable' => true],
                 ['field' => 'matricule', 'header' => 'Matricule', 'sortable' => true],
                 ['field' => 'nom_complet', 'header' => 'Nom et Prénom', 'sortable' => true],
                 ['field' => 'grade_cible', 'header' => 'Grade cible', 'sortable' => true],
-                ['field' => 'date_anciennete_formatted', 'header' => 'Date ancienneté', 'sortable' => true],
-                ['field' => 'date_proposition_formatted', 'header' => 'Date proposition', 'sortable' => true],
+                ['field' => 'date_anciennete_formatted', 'sortField' => 'date_anciennete', 'header' => 'Date ancienneté', 'sortable' => true],
+                ['field' => 'date_proposition_formatted', 'sortField' => 'date_proposition', 'header' => 'Date proposition', 'sortable' => true],
             ];
 
             return [
@@ -315,7 +317,8 @@ class DashboardController extends Controller
                     'title' => "Proposables - Année {$anneeCourante}",
                     'icon' => 'pi pi-star text-purple-500',
                     'total' => count($propN),
-                    'sortField' => 'date_proposition',
+                    'sortField' => 'grade_ordre',
+                    'sortOrder' => -1,
                     'columns' => $columns,
                 ],
                 'proposablesN1' => [
@@ -323,7 +326,8 @@ class DashboardController extends Controller
                     'title' => "Proposables - Année {$anneeN1}",
                     'icon' => 'pi pi-star text-indigo-500',
                     'total' => count($propN1),
-                    'sortField' => 'date_proposition',
+                    'sortField' => 'grade_ordre',
+                    'sortOrder' => -1,
                     'columns' => $columns,
                 ],
             ];
@@ -347,6 +351,72 @@ class DashboardController extends Controller
     // -------------------------------------------------------------------------
     // Méthodes de calcul
     // -------------------------------------------------------------------------
+
+    /**
+     * Construit les tables de correspondance pour l'âge de retraite et l'ordre hiérarchique des grades.
+     */
+    private function getGradeMetadata(): array
+    {
+        $retraiteByName = [];
+        $ordreById = [];
+        $ordreByKey = [];
+
+        foreach (Grade::all(['id', 'nom_grade', 'code_grade', 'ordre', 'retraite_obligatoire']) as $g) {
+            if ($g->retraite_obligatoire !== null) {
+                $age = (int) $g->retraite_obligatoire;
+                if ($g->nom_grade) $retraiteByName[mb_strtolower(trim($g->nom_grade))] = $age;
+                if ($g->code_grade) $retraiteByName[mb_strtolower(trim($g->code_grade))] = $age;
+            }
+
+            if ($g->ordre !== null) {
+                $ordre = (int) $g->ordre;
+                $ordreById[(int) $g->id] = $ordre;
+                if ($g->nom_grade) $ordreByKey[mb_strtolower(trim($g->nom_grade))] = $ordre;
+                if ($g->code_grade) $ordreByKey[mb_strtolower(trim($g->code_grade))] = $ordre;
+            }
+        }
+
+        return [
+            'retraiteByName' => $retraiteByName,
+            'ordreById' => $ordreById,
+            'ordreByKey' => $ordreByKey,
+        ];
+    }
+
+    /**
+     * Retourne l'ordre hiérarchique numérique d'un grade (plus élevé = grade supérieur).
+     */
+    private function resolveGradeOrdre(?int $gradeId, ?string $gradeActuel, array $gradeMeta): int
+    {
+        if ($gradeId !== null && isset($gradeMeta['ordreById'][$gradeId])) {
+            return $gradeMeta['ordreById'][$gradeId];
+        }
+
+        $key = mb_strtolower(trim((string) $gradeActuel));
+        return $key !== '' && isset($gradeMeta['ordreByKey'][$key])
+            ? $gradeMeta['ordreByKey'][$key]
+            : -1;
+    }
+
+    /**
+     * Trie une liste du grade supérieur au grade inférieur, puis par date croissante et nom.
+     */
+    private function sortByGradeDescThenDate(array &$items, string $dateKey): void
+    {
+        usort($items, function ($a, $b) use ($dateKey) {
+            $cmpOrdre = ($b['grade_ordre'] ?? -1) <=> ($a['grade_ordre'] ?? -1);
+            if ($cmpOrdre !== 0) {
+                return $cmpOrdre;
+            }
+
+            $cmpDate = strcmp((string) ($a[$dateKey] ?? ''), (string) ($b[$dateKey] ?? ''));
+            if ($cmpDate !== 0) {
+                return $cmpDate;
+            }
+
+            return strcmp((string) ($a['nom_complet'] ?? ''), (string) ($b['nom_complet'] ?? ''));
+        });
+    }
 
     /**
      * Retourne la date de proposition (31 décembre de l'année cible)

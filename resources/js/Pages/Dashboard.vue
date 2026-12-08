@@ -31,7 +31,8 @@ const sectionData = ref(props.initialSection?.data || null);
 const sectionTitle = ref(props.initialSection?.title || '');
 const sectionIcon = ref(props.initialSection?.icon || '');
 const sectionTotal = ref(props.initialSection?.total || 0);
-const sortField = ref(props.initialSection?.sortField || '');
+const sortField = ref(props.initialSection?.sortField || 'grade_ordre');
+const sortOrder = ref(props.initialSection?.sortOrder ?? -1);
 const columns = ref(props.initialSection?.columns || []);
 const loading = ref(false);
 
@@ -63,7 +64,8 @@ const loadSection = (section) => {
             sectionTitle.value = data.title;
             sectionIcon.value = data.icon;
             sectionTotal.value = data.total;
-            sortField.value = data.sortField;
+            sortField.value = data.sortField || 'grade_ordre';
+            sortOrder.value = data.sortOrder ?? -1;
             columns.value = data.columns;
             
             switch (section) {
@@ -366,8 +368,8 @@ const marquerAlerteVue = (alerteId) => {
                                                paginator
                                                :rowsPerPageOptions="[10, 20, 50, 100]"
                                                :sortField="sortField"
-                                               :sortOrder="1">
-                                        <Column v-for="col in columns" :key="col.field" :field="col.field" :header="col.header" :sortable="col.sortable">
+                                               :sortOrder="sortOrder">
+                                        <Column v-for="col in columns" :key="col.field" :field="col.field" :sortField="col.sortField || col.field" :header="col.header" :sortable="col.sortable">
                                             <template #body="slotProps">
                                                 <span v-if="col.field === 'matricule'">
                                                     <Tag :value="slotProps.data.matricule" severity="info" />

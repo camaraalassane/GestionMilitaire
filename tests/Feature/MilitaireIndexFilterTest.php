@@ -10,10 +10,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\UsesThrowawaySqlite;
 use Tests\TestCase;
 
 class MilitaireIndexFilterTest extends TestCase
 {
+    use UsesThrowawaySqlite;
+
     private User $admin;
     private Grade $gradeSergent;
     private Grade $gradeCapitaine;
@@ -21,6 +24,9 @@ class MilitaireIndexFilterTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Schéma construit à la main : jamais dans la base configurée
+        $this->useThrowawaySqlite();
 
         Cache::flush();
 

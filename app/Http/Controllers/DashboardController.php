@@ -17,6 +17,12 @@ use App\Exports\RetraitesAnneeN1Export;
 
 class DashboardController extends Controller
 {
+    /** Grades actuels pour lesquels getGradeCible() a une règle de promotion. */
+    private const GRADES_AVEC_REGLE_PROMOTION = [
+        'Sous-lieutenant', 'Lieutenant', 'Capitaine', 'Commandant', 'Lieutenant-colonel', 'Colonel',
+        'Soldat 1', 'Caporal', 'Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Adjudant-Chef major',
+    ];
+
     /**
      * Affiche le tableau de bord.
      */
@@ -465,90 +471,97 @@ class DashboardController extends Controller
     private function getGradeCible($militaire, $anneeReference)
     {
         $grade = $militaire->grade_actuel;
-        $age = $militaire->age;
-        $certificatsObtenus = $militaire->certificats->pluck('niveau_certificat')->toArray();
-        $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
-        
-        // Calcul de l'ancienneté dans le grade au 31 décembre de l'année de référence
-        $dateReference = Carbon::create($anneeReference, 12, 31, 23, 59, 59);
-        $dateDernierePromotion = $militaire->date_derniere_promotion;
-        
-        if ($dateDernierePromotion) {
-            $ancienneteGrade = $dateDernierePromotion->diffInYears($dateReference);
-        } else {
-            $ancienneteGrade = 0;
-        }
-        
-        // Ancienneté totale au 31 décembre de l'année de référence
-        $dateEntreeService = $militaire->date_entree_service;
-        if ($dateEntreeService) {
-            $ancienneteTotale = $dateEntreeService->diffInYears($dateReference);
-        } else {
-            $ancienneteTotale = 0;
+
+        // Grades sans règle de promotion (Soldat 2, élèves, généraux…) : rien à calculer.
+        // Les calculs de dates (Carbon) coûtent ~0,3 ms chacun : sur ~3 000 militaires,
+        // les faire pour tout le monde rendait le tableau de bord lent à cache vide.
+        if (!in_array($grade, self::GRADES_AVEC_REGLE_PROMOTION, true)) {
+            return null;
         }
 
+        $certificatsObtenus = $militaire->certificats->pluck('niveau_certificat')->toArray();
+        $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
+
+        // Anciennetés au 31 décembre de l'année de référence et âge :
+        // calculés une seule fois, et seulement si la règle du grade les utilise.
+        $dateReference = Carbon::create($anneeReference, 12, 31, 23, 59, 59);
+        $memo = [];
+        $ancienneteGrade = function () use (&$memo, $militaire, $dateReference) {
+            return $memo['grade'] ??= $militaire->date_derniere_promotion
+                ? $militaire->date_derniere_promotion->diffInYears($dateReference)
+                : 0;
+        };
+        $ancienneteTotale = function () use (&$memo, $militaire, $dateReference) {
+            return $memo['totale'] ??= $militaire->date_entree_service
+                ? $militaire->date_entree_service->diffInYears($dateReference)
+                : 0;
+        };
+        $age = function () use (&$memo, $militaire) {
+            return $memo['age'] ??= $militaire->age;
+        };
+
         // === PROMOTIONS OFFICIERS ===
-        if ($grade == 'Sous-lieutenant' && $ancienneteGrade >= 2) {
+        if ($grade == 'Sous-lieutenant' && $ancienneteGrade() >= 2) {
             return 'Lieutenant';
         }
-        
-        if ($grade == 'Lieutenant' && $ancienneteGrade >= 3) {
+
+        if ($grade == 'Lieutenant' && $ancienneteGrade() >= 3) {
             return 'Capitaine';
         }
-        
-        if ($grade == 'Capitaine' && $ancienneteGrade >= 3) {
+
+        if ($grade == 'Capitaine' && $ancienneteGrade() >= 3) {
             return 'Commandant';
         }
-        
-        if ($grade == 'Commandant' && $ancienneteGrade >= 3) {
+
+        if ($grade == 'Commandant' && $ancienneteGrade() >= 3) {
             return 'Lieutenant-colonel';
         }
-        
-        if ($grade == 'Lieutenant-colonel' && $ancienneteGrade >= 3) {
+
+        if ($grade == 'Lieutenant-colonel' && $ancienneteGrade() >= 3) {
             return 'Colonel';
         }
-        
-        if ($grade == 'Colonel' && $ancienneteGrade >= 6) {
+
+        if ($grade == 'Colonel' && $ancienneteGrade() >= 6) {
             return 'Colonel-Major';
         }
-        
+
         // === PROMOTIONS SOUS-OFFICIERS ===
-        if ($grade == 'Soldat 1' && in_array('CAT1', $certificatsObtenus) && $conditionsBase && $ancienneteTotale >= 5) {
+        if ($grade == 'Soldat 1' && in_array('CAT1', $certificatsObtenus) && $conditionsBase && $ancienneteTotale() >= 5) {
             return 'Caporal';
         }
-        
+
         if ($grade == 'Caporal' && in_array('CAT1', $certificatsObtenus) && in_array('CAT2', $certificatsObtenus) && $conditionsBase) {
             return 'Sergent';
         }
-        
-        if ($grade == 'Caporal' && in_array('CAT1', $certificatsObtenus) && !in_array('CAT2', $certificatsObtenus) && $age >= 47 && $ancienneteGrade >= 3 && $conditionsBase) {
+
+        if ($grade == 'Caporal' && in_array('CAT1', $certificatsObtenus) && !in_array('CAT2', $certificatsObtenus) && $conditionsBase && $age() >= 47 && $ancienneteGrade() >= 3) {
             return 'Caporal-chef';
         }
-        
-        if ($grade == 'Sergent' && $conditionsBase && $ancienneteGrade >= 2 && $ancienneteTotale >= 5) {
+
+        if ($grade == 'Sergent' && $conditionsBase && $ancienneteGrade() >= 2 && $ancienneteTotale() >= 5) {
             return 'Sergent-Chef';
         }
-        
-        if ($grade == 'Sergent-Chef' && $conditionsBase && $ancienneteGrade >= 3) {
+
+        if ($grade == 'Sergent-Chef' && $conditionsBase && $ancienneteGrade() >= 3) {
             return 'Adjudant';
         }
-        
-        if ($grade == 'Adjudant' && $conditionsBase && $ancienneteGrade >= 2) {
+
+        if ($grade == 'Adjudant' && $conditionsBase && $ancienneteGrade() >= 2) {
             return 'Adjudant-Chef';
         }
-        
-        if ($grade == 'Adjudant-Chef' && in_array('CIA', $certificatsObtenus) && in_array('BA1', $certificatsObtenus) && in_array('BA2', $certificatsObtenus) && $age >= 45 && $conditionsBase && $ancienneteGrade >= 2) {
+
+        if ($grade == 'Adjudant-Chef' && in_array('CIA', $certificatsObtenus) && in_array('BA1', $certificatsObtenus) && in_array('BA2', $certificatsObtenus) && $conditionsBase && $age() >= 45 && $ancienneteGrade() >= 2) {
             return 'Adjudant-Chef Major';
         }
-        
+
         // Passage sous-officier → officier
         if (in_array('BA2', $certificatsObtenus)) {
-            if (($grade == 'Adjudant-Chef' && $age <= 45 && $ancienneteTotale >= 15 && $ancienneteGrade >= 2)
-                || ($grade == 'Adjudant-Chef major' && $ancienneteGrade >= 2)) {
+            if (($grade == 'Adjudant-Chef' && $age() <= 45 && $ancienneteTotale() >= 15 && $ancienneteGrade() >= 2)
+                || ($grade == 'Adjudant-Chef major' && $ancienneteGrade() >= 2)) {
                 return 'Sous-lieutenant';
             }
         }
-        
+
         return null;
     }
 

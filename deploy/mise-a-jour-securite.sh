@@ -151,8 +151,12 @@ main() {
     DEPLOYING=0
 
     info "Terminé : $(git_app log -1 --format='%h %s')"
-    echo "Test : connectez-vous puis ouvrez /militaires/2191 -> la page doit afficher 404."
+    echo "Test : connectez-vous puis ouvrez /militaires/2191 -> retour à la liste avec « Ce lien de fiche n'est plus valide »."
     echo "Ouvrez ensuite une fiche depuis la liste -> son adresse doit contenir un UUID."
+    # Mode débogage en production : affiche le code et la configuration en cas d'erreur
+    if grep -qiE '^APP_DEBUG=("?)(true|1)[[:space:]]*$' "$APP_DIR/.env"; then
+        echo "ATTENTION : APP_DEBUG=true dans $APP_DIR/.env. Mettez APP_DEBUG=false puis relancez ce script." >&2
+    fi
 }
 
 main "$@"

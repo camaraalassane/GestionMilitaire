@@ -384,7 +384,14 @@ class Militaire extends Model
 
     public function getContratActifAttribute(): ?Contrat
     {
-        return $this->contrats()->where('statut', 'actif')->latest('date_debut')->first();
+        // Cet accesseur porte le même nom que la relation contratActif() et passe avant elle :
+        // sans ce test, le chargement groupé (with('contratActif')) était ignoré et chaque
+        // accès relançait une requête (2 276 requêtes pour la page des éligibilités).
+        if (!$this->relationLoaded('contratActif')) {
+            $this->setRelation('contratActif', $this->contratActif()->first());
+        }
+
+        return $this->getRelation('contratActif');
     }
 
     /**

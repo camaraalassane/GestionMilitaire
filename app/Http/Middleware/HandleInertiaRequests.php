@@ -41,6 +41,7 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            'csrf_token' => fn () => csrf_token(),
             'duplicates' => fn () => $request->session()->get('duplicates'),
             'import_summary' => fn () => $request->session()->get('import_summary'),
         ];

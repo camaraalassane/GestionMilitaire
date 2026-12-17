@@ -2,9 +2,10 @@ import './bootstrap';
 import '../css/app.css';
 
 import { createApp, h } from 'vue';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { redirectToLogin, safeReloadOnce, syncCsrfToken } from './Utils/sessionSync';
 
 // Import PrimeVue
 import PrimeVue from 'primevue/config';
@@ -84,3 +85,36 @@ createInertiaApp({
         color: '#4B5563',
     },
 });
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('vite:preloadError', (event) => {
+        event.preventDefault();
+        safeReloadOnce('gm_vite_preload_reload_ts');
+    });
+
+    router.on('success', (event) => {
+        const token = event?.detail?.page?.props?.csrf_token;
+        if (token) {
+            syncCsrfToken(token);
+        }
+    });
+
+    router.on('invalid', (event) => {
+        const status = event?.detail?.response?.status;
+        if (status === 401) {
+            event.preventDefault();
+            redirectToLogin();
+            return;
+        }
+        if (status === 419) {
+            event.preventDefault();
+            if (!safeReloadOnce('gm_inertia_419_reload_ts')) {
+                redirectToLogin();
+            }
+            return;
+        }
+        if (status === 404 && safeReloadOnce('gm_inertia_404_reload_ts')) {
+            event.preventDefault();
+        }
+    });
+}

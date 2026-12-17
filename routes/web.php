@@ -108,8 +108,24 @@ Route::middleware(['auth', 'super_admin'])->group(function () {
     Route::get('/activity-logs', [App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-logs.index');
 });
 
-// Routes profil
+// Rafraîchissement du jeton CSRF sur la page de connexion
+Route::get('/session/csrf-token', function () {
+    return response()->json([
+        'csrf_token' => csrf_token(),
+    ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+})->name('session.csrf-token');
+
+// Routes profil et maintien de session
 Route::middleware('auth')->group(function () {
+    Route::get('/session/keep-alive', function (\Illuminate\Http\Request $request) {
+        $request->session()->put('last_keep_alive', time());
+
+        return response()->json([
+            'ok' => true,
+            'csrf_token' => csrf_token(),
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    })->name('session.keep-alive');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

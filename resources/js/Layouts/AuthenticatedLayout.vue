@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import Sidebar from '@/Components/Sidebar.vue';
+import { syncCsrfToken, redirectToLogin } from '@/Utils/sessionSync';
 
 const page = usePage();
 
@@ -65,15 +66,149 @@ const logout = () => {
     router.post(route('logout'));
 };
 
+const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+const KEEP_ALIVE_ACTIVE_INTERVAL_MS = 2 * 60 * 1000;
+const ACTIVITY_STORAGE_THROTTLE_MS = 1000;
+const LAST_ACTIVITY_STORAGE_KEY = 'gm_last_activity_at';
+const LOGOUT_STORAGE_KEY = 'gm_logged_out_at';
+
+let inactivityCheckTimer = null;
+let lastActivityAt = Date.now();
+let lastStorageSyncAt = 0;
+let lastKeepAliveAt = Date.now();
+let hasActivitySinceKeepAlive = false;
+let isAutoLoggingOut = false;
+
+const readSharedLastActivity = () => {
+    try {
+        const stored = Number(window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY) || 0);
+        if (stored > lastActivityAt) {
+            lastActivityAt = stored;
+        }
+    } catch {
+        // Ignorer si localStorage est indisponible
+    }
+    return lastActivityAt;
+};
+
+const markUserActivity = () => {
+    if (isAutoLoggingOut) return;
+    const now = Date.now();
+    lastActivityAt = now;
+    hasActivitySinceKeepAlive = true;
+
+    if (now - lastStorageSyncAt >= ACTIVITY_STORAGE_THROTTLE_MS) {
+        lastStorageSyncAt = now;
+        try {
+            window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(now));
+        } catch {
+            // Ignorer si localStorage est indisponible
+        }
+    }
+};
+
+const performAutoLogout = async () => {
+    if (isAutoLoggingOut) return;
+    isAutoLoggingOut = true;
+
+    try {
+        window.localStorage.setItem(LOGOUT_STORAGE_KEY, String(Date.now()));
+    } catch {
+        // Ignorer si localStorage est indisponible
+    }
+
+    try {
+        if (typeof window !== 'undefined' && window.axios) {
+            await window.axios.post('/logout');
+        }
+    } catch {
+        // Même si le serveur a déjà expiré la session (401/419), rediriger vers /login
+    } finally {
+        redirectToLogin();
+    }
+};
+
+const pingKeepAlive = async () => {
+    if (typeof window === 'undefined' || !window.axios || isAutoLoggingOut) return;
+    lastKeepAliveAt = Date.now();
+    hasActivitySinceKeepAlive = false;
+    try {
+        const response = await window.axios.get('/session/keep-alive');
+        if (response?.data?.csrf_token) {
+            syncCsrfToken(response.data.csrf_token);
+        }
+    } catch {
+        // Les erreurs 401/419 sont interceptées globalement dans bootstrap.js
+    }
+};
+
+const checkInactivityAndKeepAlive = () => {
+    if (isAutoLoggingOut) return;
+    const now = Date.now();
+    const idleMs = now - readSharedLastActivity();
+
+    if (idleMs >= INACTIVITY_TIMEOUT_MS) {
+        performAutoLogout();
+        return;
+    }
+
+    if (hasActivitySinceKeepAlive && (now - lastKeepAliveAt >= KEEP_ALIVE_ACTIVE_INTERVAL_MS)) {
+        pingKeepAlive();
+    }
+};
+
+const handleStorageEvent = (event) => {
+    if (event.key === LOGOUT_STORAGE_KEY && event.newValue) {
+        isAutoLoggingOut = true;
+        redirectToLogin();
+    } else if (event.key === LAST_ACTIVITY_STORAGE_KEY && event.newValue) {
+        const ts = Number(event.newValue);
+        if (ts > lastActivityAt) {
+            lastActivityAt = ts;
+        }
+    }
+};
+
+const handleVisibilityOrFocus = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+    }
+    checkInactivityAndKeepAlive();
+};
+
+const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
+
 onMounted(() => {
+    const now = Date.now();
+    lastActivityAt = now;
+    try {
+        window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(now));
+        window.localStorage.removeItem(LOGOUT_STORAGE_KEY);
+    } catch {
+        // Ignorer
+    }
+
     checkScreenSize();
     window.addEventListener('resize', checkScreenSize);
     document.addEventListener('click', handleClickOutside);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('storage', handleStorageEvent);
+    ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, markUserActivity, { passive: true }));
+    inactivityCheckTimer = window.setInterval(checkInactivityAndKeepAlive, 15 * 1000);
 });
 
 onUnmounted(() => {
     window.removeEventListener('resize', checkScreenSize);
     document.removeEventListener('click', handleClickOutside);
+    document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.removeEventListener('focus', handleVisibilityOrFocus);
+    window.removeEventListener('storage', handleStorageEvent);
+    ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, markUserActivity));
+    if (inactivityCheckTimer !== null) {
+        window.clearInterval(inactivityCheckTimer);
+        inactivityCheckTimer = null;
+    }
 });
 </script>
 

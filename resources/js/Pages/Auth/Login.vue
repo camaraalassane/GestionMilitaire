@@ -1,11 +1,12 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import Checkbox from 'primevue/checkbox';
 import Message from 'primevue/message';
+import { syncCsrfToken } from '@/Utils/sessionSync';
 
 defineProps({
     canResetPassword: {
@@ -25,6 +26,46 @@ const form = useForm({
 });
 
 const showPassword = ref(false);
+
+const CSRF_REFRESH_INTERVAL_MS = 4 * 60 * 1000;
+const CSRF_RESUME_THROTTLE_MS = 60 * 1000;
+let csrfRefreshTimer = null;
+let lastCsrfRefreshAt = Date.now();
+
+const refreshCsrfToken = async () => {
+    if (typeof window === 'undefined' || !window.axios) return;
+    lastCsrfRefreshAt = Date.now();
+    try {
+        const response = await window.axios.get('/session/csrf-token');
+        if (response?.data?.csrf_token) {
+            syncCsrfToken(response.data.csrf_token);
+        }
+    } catch {
+        // En cas d'échec réseau/session, le gestionnaire 419 rechargera la page à la soumission
+    }
+};
+
+const handleResume = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (Date.now() - lastCsrfRefreshAt >= CSRF_RESUME_THROTTLE_MS) {
+        refreshCsrfToken();
+    }
+};
+
+onMounted(() => {
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    csrfRefreshTimer = window.setInterval(refreshCsrfToken, CSRF_REFRESH_INTERVAL_MS);
+});
+
+onUnmounted(() => {
+    document.removeEventListener('visibilitychange', handleResume);
+    window.removeEventListener('focus', handleResume);
+    if (csrfRefreshTimer !== null) {
+        window.clearInterval(csrfRefreshTimer);
+        csrfRefreshTimer = null;
+    }
+});
 
 const submit = () => {
     form.post(route('login'), {
@@ -70,6 +111,14 @@ const submit = () => {
                             <div class="flex items-center gap-1">
                                 <i class="pi pi-check-circle text-green-500 text-xs"></i>
                                 <span>{{ status }}</span>
+                            </div>
+                        </Message>
+
+                        <!-- Flash Error -->
+                        <Message v-if="$page.props.flash?.error" severity="error" :closable="false" class="mb-2 text-xs">
+                            <div class="flex items-center gap-1">
+                                <i class="pi pi-exclamation-circle text-red-500 text-xs"></i>
+                                <span>{{ $page.props.flash.error }}</span>
                             </div>
                         </Message>
 

@@ -270,16 +270,21 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
 
         $value = mb_strtolower(trim((string)$value));
 
-        $statuts = ['actif', 'retraité', 'déserteur', 'décédé', 'formation', 'stage'];
+        $statuts = ['actif', 'détaché', 'retraité', 'déserteur', 'décédé', 'radiation', 'radié', 'formation', 'stage'];
 
         if (in_array($value, $statuts)) {
-            return $value;
+            return $value === 'radié' ? 'radiation' : $value;
         }
 
         $mapping = [
+            'detache' => 'détaché',
+            'en detachement' => 'détaché',
+            'en détachement' => 'détaché',
             'retraite' => 'retraité',
             'deserteur' => 'déserteur',
             'decede' => 'décédé',
+            'radie' => 'radiation',
+            'en stage' => 'stage',
         ];
 
         return $mapping[$value] ?? 'actif';

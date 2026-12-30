@@ -266,8 +266,8 @@ class AvancementController extends Controller
 
             $dataRows = array_slice($rows, $headerRowIndex + 1);
 
-            // Précharger tous les militaires actifs et vivants en mémoire pour éliminer les requêtes SQL N+1
-            $allMilitaires = Militaire::where('statut', 'actif')
+            // Précharger tous les militaires en activité et vivants en mémoire pour éliminer les requêtes SQL N+1
+            $allMilitaires = Militaire::enActivite()
                 ->whereNull('date_deces')
                 ->select('id', 'matricule', 'nom', 'prenom', 'grade_actuel', 'date_naissance')
                 ->get();
@@ -455,7 +455,7 @@ class AvancementController extends Controller
 
             // Exclusion formelle des militaires déjà en retraite ou décédés
             $militaires = Militaire::whereIn('id', $allIds)
-                ->where('statut', 'actif')
+                ->enActivite()
                 ->whereNull('date_deces')
                 ->with(['certificats'])
                 ->get()
@@ -467,8 +467,8 @@ class AvancementController extends Controller
                 $m = $militaires->get($mId);
                 if (!$m) continue;
 
-                // Double vérification stricte : statut actif, non décédé et limite d'âge non dépassée
-                if ($m->statut !== 'actif' || !empty($m->date_deces) || $m->estRetraiteDepassee()) {
+                // Double vérification stricte : en activité, non décédé et limite d'âge non dépassée
+                if (!$m->estEnActivite() || !empty($m->date_deces) || $m->estRetraiteDepassee()) {
                     continue;
                 }
 

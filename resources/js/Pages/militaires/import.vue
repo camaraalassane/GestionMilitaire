@@ -552,8 +552,8 @@ const cancel = () => {
                                                 = 1, renseignez la date
                                                 d'obtention</li>
                                             <li>Les grades doivent exister dans la base de données</li>
-                                            <li>Le statut doit être parmi : actif, retraité, déserteur, décédé,
-                                                formation, stage</li>
+                                            <li>Le statut doit être parmi : actif, détaché, retraité, déserteur, décédé,
+                                                radiation, stage, formation</li>
                                             <li>Formats acceptés : <strong>.xlsx</strong>, <strong>.xls</strong>, <strong>.csv</strong> (séparateur point-virgule ;)</li>
                                             <li>Taille maximale du fichier : <strong>10 Mo</strong></li>
                                         </ul>

@@ -6,7 +6,11 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Militaire;
 use App\Support\Distinctions;
+use App\Support\SpaReferentiel;
 use App\Models\Grade;
+use App\Models\Region;
+use App\Models\Unite;
+use App\Models\Position;
 use App\Models\Alerte;
 use App\Models\Certificat;
 use App\Models\Contrat;
@@ -23,6 +27,7 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class MilitaireController extends Controller
 {
@@ -47,7 +52,7 @@ class MilitaireController extends Controller
             ->filterGrade($gradeVal)
             ->filterStatut($statutFilter, $idsN, $idsN1);
 
-        $statistiques = $this->computeIndexStats($search, $gradeVal, $idsN, $idsN1);
+        $statistiques = $this->computeIndexStats($search, $gradeVal, $statutFilter, $idsN, $idsN1);
 
         $query->withCount(['alertes' => fn($q) => $q->where('est_vue', false)])
               ->orderByRaw('COALESCE(grades.ordre, -1) DESC')
@@ -67,6 +72,7 @@ class MilitaireController extends Controller
                     'id' => $militaire->id,
                     'uuid' => $militaire->uuid,
                     'matricule' => $militaire->matricule,
+                    'type_personnel' => $militaire->type_personnel ?? 'militaire',
                     'nom' => $militaire->nom,
                     'prenom' => $militaire->prenom,
                     'photo_url' => $militaire->photo_url,
@@ -124,23 +130,169 @@ class MilitaireController extends Controller
             'niveau_certificat' => $certificat->niveau_certificat,
         ]);
 
-        return Inertia::render('militaires/create', [
+        return Inertia::render('militaires/create', array_merge([
             'grades' => $grades,
-            'certificats' => $certificats
-        ]);
+            'certificats' => $certificats,
+        ], $this->getAffectationSelectOptions()));
+    }
+
+    /**
+     * Construit les listes d'options d'affectation séparées par statut (Propres DTTIA vs Détachés vs Stage vs Formation).
+     */
+    private function getAffectationSelectOptions(): array
+    {
+        $v = Militaire::getCacheVersion();
+        return Cache::remember("v{$v}:militaires:affectation_select_options", 600, function () {
+            if (Schema::hasTable('regions') && Schema::hasTable('unites') && Schema::hasTable('positions')) {
+                $regionsDb = Region::orderBy('ordre')->orderBy('code')->get();
+                $regionOptions = $regionsDb->map(fn (Region $r) => [
+                    'label' => $r->code,
+                    'value' => $r->code,
+                ])->values()->all();
+
+                $unitesActives = Unite::with('region:id,code,nom')
+                    ->where('est_operationnelle', true)
+                    ->orderBy('nom')
+                    ->get();
+
+                // 1. Détachements groupés par tableau SPA
+                $detGroupsMeta = [
+                    'B' => 'Institutions & Commandements (Tableau B)',
+                    'B1' => 'Structures & Organismes Spécialisés (Tableau B1)',
+                    'B3' => 'Ministères & Organismes Civils / Partenaires (Tableau B3)',
+                    'OTHER' => 'Autres positions de détachement',
+                ];
+                $detBuckets = ['B' => [], 'B1' => [], 'B3' => [], 'OTHER' => []];
+                foreach ($unitesActives->where('categorie', 'detachement') as $u) {
+                    $k = isset($detBuckets[$u->tableau_spa ?? '']) ? $u->tableau_spa : 'OTHER';
+                    $detBuckets[$k][] = ['label' => $u->nom, 'value' => $u->nom];
+                }
+                $detachementUniteOptions = [];
+                foreach ($detGroupsMeta as $k => $lbl) {
+                    if (!empty($detBuckets[$k])) {
+                        $detachementUniteOptions[] = ['label' => $lbl, 'items' => $detBuckets[$k]];
+                    }
+                }
+
+                // 2. Stages & Formations (séparés)
+                $stageItems = $unitesActives->where('categorie', 'stage')
+                    ->map(fn (Unite $u) => ['label' => $u->nom, 'value' => $u->nom])->values()->all();
+                $stageUniteOptions = !empty($stageItems)
+                    ? [['label' => 'Positions de Stage', 'items' => $stageItems]]
+                    : SpaReferentiel::unitesStageGroupedOptions();
+
+                $formationItems = $unitesActives->where('categorie', 'formation')
+                    ->map(fn (Unite $u) => ['label' => $u->nom, 'value' => $u->nom])->values()->all();
+                $formationUniteOptions = !empty($formationItems)
+                    ? [['label' => 'Écoles & Centres de Formation', 'items' => $formationItems]]
+                    : SpaReferentiel::unitesFormationGroupedOptions();
+
+                // 3. Unités propres DTTIA réparties par les régions DRTTIA
+                $dttiaByRegion = [];
+                $dttiaGrouped = [];
+                $dttiaToRegion = [];
+                foreach ($regionsDb as $r) {
+                    $rItems = $unitesActives
+                        ->where('categorie', 'propre_dttia')
+                        ->where('region_id', $r->id)
+                        ->map(function (Unite $u) use ($r, &$dttiaToRegion) {
+                            $dttiaToRegion[mb_strtolower(trim($u->nom))] = $r->code;
+                            return ['label' => $u->nom, 'value' => $u->nom];
+                        })->values()->all();
+                    $groupLabel = $r->nom ?: $r->code;
+                    $dttiaByRegion[$r->code] = [['label' => $groupLabel, 'items' => $rItems]];
+                    $dttiaGrouped[] = ['label' => $groupLabel, 'items' => $rItems];
+                }
+
+                $unassignedDttia = $unitesActives->where('categorie', 'propre_dttia')->whereNull('region_id')
+                    ->map(fn (Unite $u) => ['label' => $u->nom, 'value' => $u->nom])->values()->all();
+                if (!empty($unassignedDttia)) {
+                    $dttiaGrouped[] = ['label' => 'Autres unités DTTIA', 'items' => $unassignedDttia];
+                }
+
+                // 4. Positions administratives / opérationnelles
+                $positionOptions = Position::where('est_active', true)
+                    ->orderBy('nom')
+                    ->pluck('nom')
+                    ->all();
+
+                return [
+                    'regionOptions' => $regionOptions,
+                    'uniteOptions' => SpaReferentiel::unitesGroupedOptions(),
+                    'detachementUniteOptions' => $detachementUniteOptions,
+                    'dttiaUniteOptions' => $dttiaGrouped,
+                    'dttiaUniteOptionsByRegion' => $dttiaByRegion,
+                    'dttiaUniteToRegionMap' => $dttiaToRegion,
+                    'stageUniteOptions' => $stageUniteOptions,
+                    'formationUniteOptions' => $formationUniteOptions,
+                    'positionOptions' => $positionOptions,
+                ];
+            }
+
+            $detacheUnites = Militaire::query()
+                ->whereRaw("TRIM(LOWER(COALESCE(statut, ''))) IN ('détaché', 'detache')")
+                ->whereNotNull('unite')
+                ->where('unite', '!=', '')
+                ->distinct()
+                ->orderBy('unite')
+                ->pluck('unite')
+                ->all();
+
+            $actifRows = Militaire::query()
+                ->whereRaw("TRIM(LOWER(COALESCE(statut, ''))) = 'actif'")
+                ->whereNotNull('unite')
+                ->where('unite', '!=', '')
+                ->selectRaw('unite, region, COUNT(*) as total')
+                ->groupBy('unite', 'region')
+                ->get()
+                ->map(fn ($r) => [
+                    'unite' => $r->unite,
+                    'region' => $r->region,
+                    'total' => (int) $r->total,
+                ])
+                ->all();
+
+            $dttiaRegionData = SpaReferentiel::unitesDttiaParRegionData($actifRows);
+
+            return [
+                'regionOptions' => SpaReferentiel::regionsOptions(),
+                'uniteOptions' => SpaReferentiel::unitesGroupedOptions(),
+                'detachementUniteOptions' => SpaReferentiel::unitesDetachementGroupedOptions($detacheUnites),
+                'dttiaUniteOptions' => $dttiaRegionData['grouped'],
+                'dttiaUniteOptionsByRegion' => $dttiaRegionData['byRegion'],
+                'dttiaUniteToRegionMap' => $dttiaRegionData['uniteToRegion'],
+                'stageUniteOptions' => SpaReferentiel::unitesStageGroupedOptions(),
+                'formationUniteOptions' => SpaReferentiel::unitesFormationGroupedOptions(),
+                'positionOptions' => ['En activité', 'En détachement', 'En stage', 'En formation', 'Otage', 'Porté disparu'],
+            ];
+        });
     }
 
     public function store(Request $request)
     {
+        $isCivil = $request->input('type_personnel') === 'civil';
+
+        if ($isCivil && !$request->filled('matricule')) {
+            $request->merge([
+                'matricule' => 'CIV-' . now()->format('Ymd') . '-' . strtoupper(substr(uniqid('', true), -5)),
+            ]);
+        }
+        if ($isCivil && !$request->filled('grade_actuel')) {
+            $request->merge(['grade_actuel' => 'CIVIL']);
+        }
+
         $validated = $request->validate([
+            'type_personnel' => 'nullable|string|in:militaire,civil',
             'matricule' => 'required|string|unique:militaires',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
             'date_naissance' => 'nullable|date',
             'lieu_naissance' => 'nullable|string|max:255',
             'date_entree_service' => 'nullable|date|before_or_equal:today',
-            'grade_actuel' => 'required|string',
+            'grade_actuel' => $isCivil ? 'nullable|string' : 'required|string',
             'date_derniere_promotion' => 'nullable|date|before_or_equal:today',
+            'date_deces' => 'nullable|date',
+            'date_radiation' => 'nullable|date',
             'specialite' => 'nullable|string|max:200',
             'position_actuelle' => 'nullable|string|max:255',
             'fonction_passee' => 'nullable|string|max:255',
@@ -185,7 +337,7 @@ class MilitaireController extends Controller
 
         $this->verifierAlertes($militaire);
 
-        $message = ($militaire->statut === 'retraité' && $request->input('statut') === 'actif')
+        $message = ($militaire->statut === 'retraité' && in_array(mb_strtolower(trim((string) $request->input('statut'))), Militaire::STATUTS_ACTIFS, true))
             ? 'Militaire ajouté avec le statut "Retraité" (limite d\'âge atteinte/dépassée).'
             : 'Militaire ajouté avec succès.';
 
@@ -259,6 +411,7 @@ class MilitaireController extends Controller
             'id' => $militaire->id,
             'uuid' => $militaire->uuid,
             'matricule' => $militaire->matricule,
+            'type_personnel' => $militaire->type_personnel ?? 'militaire',
             'numero_nina' => $militaire->numero_nina,
             'photo' => $militaire->photo,
             'photo_url' => $militaire->photo_url,
@@ -295,6 +448,7 @@ class MilitaireController extends Controller
             'diplomes_academiques' => $militaire->diplomes_academiques,
             'observations' => $militaire->observations,
             'date_deces' => $militaire->date_deces?->format('d/m/Y'),
+            'date_radiation' => $militaire->date_radiation?->format('d/m/Y'),
             'circonstances_deces' => $militaire->circonstances_deces,
             'motif_radiation' => $militaire->motif_radiation,
             'reference_decision' => $militaire->reference_decision,
@@ -376,11 +530,12 @@ class MilitaireController extends Controller
             ];
         }
 
-        return Inertia::render('militaires/edit', [
+        return Inertia::render('militaires/edit', array_merge([
             'militaire' => [
                 'id' => $militaire->id,
                 'uuid' => $militaire->uuid,
                 'matricule' => $militaire->matricule,
+                'type_personnel' => $militaire->type_personnel ?? 'militaire',
                 'numero_nina' => $militaire->numero_nina,
                 'photo' => $militaire->photo,
                 'photo_url' => $militaire->photo_url,
@@ -416,6 +571,7 @@ class MilitaireController extends Controller
                 'diplomes_academiques' => $militaire->diplomes_academiques,
                 'observations' => $militaire->observations,
                 'date_deces' => $militaire->date_deces?->format('Y-m-d'),
+                'date_radiation' => $militaire->date_radiation?->format('Y-m-d'),
                 'circonstances_deces' => $militaire->circonstances_deces,
                 'motif_radiation' => $militaire->motif_radiation,
                 'reference_decision' => $militaire->reference_decision,
@@ -425,21 +581,35 @@ class MilitaireController extends Controller
             'affectations' => $affectationsList,
             'grades' => $grades,
             'certificats' => $certificats,
-            'certificats_du_militaire' => $certificatsDuMilitaire
-        ]);
+            'certificats_du_militaire' => $certificatsDuMilitaire,
+        ], $this->getAffectationSelectOptions()));
     }
 
     public function update(Request $request, Militaire $militaire)
     {
+        $isCivil = $request->input('type_personnel') === 'civil';
+
+        if ($isCivil && !$request->filled('matricule')) {
+            $request->merge([
+                'matricule' => $militaire->matricule ?: ('CIV-' . now()->format('Ymd') . '-' . strtoupper(substr(uniqid('', true), -5))),
+            ]);
+        }
+        if ($isCivil && !$request->filled('grade_actuel')) {
+            $request->merge(['grade_actuel' => 'CIVIL']);
+        }
+
         $validated = $request->validate([
+            'type_personnel' => 'nullable|string|in:militaire,civil',
             'matricule' => 'required|string|unique:militaires,matricule,' . $militaire->id,
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
             'date_naissance' => 'nullable|date',
             'lieu_naissance' => 'nullable|string|max:255',
             'date_entree_service' => 'nullable|date',
-            'grade_actuel' => 'required|string',
+            'grade_actuel' => $isCivil ? 'nullable|string' : 'required|string',
             'date_derniere_promotion' => 'nullable|date',
+            'date_deces' => 'nullable|date',
+            'date_radiation' => 'nullable|date',
             'specialite' => 'nullable|string|max:200',
             'position_actuelle' => 'nullable|string|max:255',
             'fonction_passee' => 'nullable|string|max:255',
@@ -482,7 +652,7 @@ class MilitaireController extends Controller
             ]);
         }
 
-        $message = ($militaire->statut === 'retraité' && $request->input('statut') === 'actif')
+        $message = ($militaire->statut === 'retraité' && in_array(mb_strtolower(trim((string) $request->input('statut'))), Militaire::STATUTS_ACTIFS, true))
             ? 'Militaire mis à jour avec le statut "Retraité" (limite d\'âge atteinte/dépassée).'
             : 'Militaire mis à jour avec succès.';
 
@@ -561,7 +731,7 @@ class MilitaireController extends Controller
     private function extractData(Request $request, ?Militaire $militaire = null): array
     {
         $fields = [
-            'matricule', 'numero_nina',
+            'matricule', 'type_personnel', 'numero_nina',
             'nom', 'prenom', 'date_naissance', 'lieu_naissance', 'date_entree_service',
             'grade_actuel', 'categorie', 'date_derniere_promotion',
             'specialite', 'origine_formation', 'statut',
@@ -570,7 +740,7 @@ class MilitaireController extends Controller
             'telephone', 'sexe', 'groupe_sanguin', 'taille', 'status_sanitaire', 'engagement_ops',
             'personne_a_contacter', 'telephone_personne_contacter',
             'decorations', 'diplomes_academiques', 'observations',
-            'date_deces', 'circonstances_deces', 'motif_radiation', 'reference_decision',
+            'date_deces', 'date_radiation', 'circonstances_deces', 'motif_radiation', 'reference_decision',
             'unite_transfert', 'motif_transfert'
         ];
 
@@ -614,12 +784,21 @@ class MilitaireController extends Controller
             }
         }
 
-        // Déduction automatique de la catégorie statutaire si le grade est connu et la catégorie non fournie
-        if (empty($data['categorie']) && !empty($data['grade_actuel'])) {
-            $grade = Grade::where('nom_grade', $data['grade_actuel'])
-                ->orWhere('code_grade', $data['grade_actuel'])
-                ->first();
-            $data['categorie'] = $grade ? $grade->categorie_statutaire : Grade::determinerCategorie($data['grade_actuel']);
+        // Gestion dédiée du personnel civil
+        if (($data['type_personnel'] ?? 'militaire') === 'civil') {
+            $data['type_personnel'] = 'civil';
+            $data['grade_actuel'] = 'CIVIL';
+            $data['grade_id'] = null;
+            $data['categorie'] = 'Personnel Civil';
+        } else {
+            $data['type_personnel'] = 'militaire';
+            // Déduction automatique de la catégorie statutaire si le grade est connu et la catégorie non fournie
+            if (empty($data['categorie']) && !empty($data['grade_actuel'])) {
+                $grade = Grade::where('nom_grade', $data['grade_actuel'])
+                    ->orWhere('code_grade', $data['grade_actuel'])
+                    ->first();
+                $data['categorie'] = $grade ? $grade->categorie_statutaire : Grade::determinerCategorie($data['grade_actuel']);
+            }
         }
 
         // Sécurisation stricte : filtrer selon les colonnes réellement présentes dans la table SQL
@@ -822,6 +1001,12 @@ class MilitaireController extends Controller
      */
     public function verifierAlertes(Militaire $militaire, bool $enLot = false, ?array &$buffer = null, $now = null)
     {
+        if ($militaire->type_personnel === 'civil') {
+            if (!$enLot) {
+                Alerte::where('militaire_id', $militaire->id)->delete();
+            }
+            return;
+        }
         $this->verifierPromotions($militaire, $enLot, $buffer, $now);
         $this->verifierFormations($militaire, $enLot, $buffer, $now);
         $this->verifierRetraite($militaire, $enLot, $buffer, $now);
@@ -1277,7 +1462,7 @@ class MilitaireController extends Controller
                 if (!$ageRetraite) continue;
 
                 $anneeRetraite = (int) (Carbon::parse($m->date_naissance)->year + $ageRetraite);
-                $estActif = str_starts_with(mb_strtolower($m->statut ?? ''), 'actif');
+                $estActif = $m->estEnActivite();
 
                 if ($anneeCible === $anneeCourante) {
                     if ($anneeRetraite === $anneeCible || ($estActif && $anneeRetraite < $anneeCible)) {
@@ -1295,23 +1480,35 @@ class MilitaireController extends Controller
     }
 
     /**
-     * Calcule les statistiques des cartes en tenant compte des filtres actifs (recherche et grade).
+     * Calcule les statistiques des cartes en tenant compte des filtres actifs (recherche, grade et statut).
      */
-    private function computeIndexStats(?string $search, mixed $gradeVal, array $idsN, array $idsN1): array
+    private function computeIndexStats(?string $search, mixed $gradeVal, ?string $statutFilter, array $idsN, array $idsN1): array
     {
-        $hasDynamicFilters = ($search !== null && trim($search) !== '')
-            || ($gradeVal !== null && $gradeVal !== '' && $gradeVal !== 'null');
+        $statutNorm = $statutFilter !== null ? mb_strtolower(trim($statutFilter)) : 'all';
+        $filterByStatut = !in_array($statutNorm, ['', 'all', 'actif', 'retraites_n', 'retraites_n1'], true);
 
-        $buildStats = function () use ($search, $gradeVal, $idsN, $idsN1) {
+        $hasDynamicFilters = ($search !== null && trim($search) !== '')
+            || ($gradeVal !== null && $gradeVal !== '' && $gradeVal !== 'null')
+            || $filterByStatut;
+
+        $buildStats = function () use ($search, $gradeVal, $statutFilter, $filterByStatut, $idsN, $idsN1) {
             $baseQuery = Militaire::query()
                 ->search($search)
                 ->filterGrade($gradeVal);
 
+            if ($filterByStatut) {
+                $baseQuery->filterStatut($statutFilter, $idsN, $idsN1);
+            }
+
             return [
-                'total'        => (clone $baseQuery)->count(),
-                'actifs'       => (clone $baseQuery)->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['actif%'])->count(),
-                'retraites_n'  => empty($idsN) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN))->count(),
-                'retraites_n1' => empty($idsN1) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN1))->count(),
+                'total'         => (clone $baseQuery)->count(),
+                'actifs'        => (clone $baseQuery)->enActivite()->count(),
+                'propres_dttia' => (clone $baseQuery)->filterStatut('propres_dttia')->count(),
+                'detaches'      => (clone $baseQuery)->filterStatut('détaché')->count(),
+                'stages'        => (clone $baseQuery)->filterStatut('stage')->count(),
+                'formations'    => (clone $baseQuery)->filterStatut('formation')->count(),
+                'retraites_n'   => empty($idsN) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN))->count(),
+                'retraites_n1'  => empty($idsN1) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN1))->count(),
             ];
         };
 

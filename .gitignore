@@ -35,3 +35,5 @@ _ide_helper_models.php
 read_template.php
 
 test_import_militaires.csv
+*.dump
+*.sql

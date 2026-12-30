@@ -50,7 +50,7 @@ class DashboardController extends Controller
         $statistiques = Cache::remember('dashboard:statistiques_cards', 120, function () {
             return [
                 'total_militaires' => Militaire::count(),
-                'militaires_actifs' => Militaire::where('statut', 'LIKE', 'actif%')->count(),
+                'militaires_actifs' => Militaire::enActivite()->count(),
                 'total_retraites' => Militaire::where('statut', 'LIKE', 'retrait%')->count(),
                 'total_decedes' => Militaire::where(function($q) {
                     $q->where('statut', 'LIKE', 'd%c%d%')->orWhere('statut', 'LIKE', 'mort%');
@@ -63,7 +63,7 @@ class DashboardController extends Controller
 
         $v = Militaire::getCacheVersion();
         $grades = Cache::remember("v{$v}:dashboard:grades_distribution", 3600, function () {
-            return Grade::withCount(['militaires' => fn($q) => $q->where('statut', 'actif')])
+            return Grade::withCount(['militaires' => fn($q) => $q->enActivite()])
                 ->orderBy('ordre', 'desc')
                 ->get(['id', 'nom_grade', 'type_grade', 'ordre'])
                 ->map(fn($g) => [
@@ -139,7 +139,7 @@ class DashboardController extends Controller
             $gradeMeta = $this->getGradeMetadata();
 
             $militaires = Militaire::where(function($q) {
-                    $q->where('statut', 'LIKE', 'actif%')
+                    $q->enActivite()
                       ->orWhere('statut', 'LIKE', 'retrait%');
                 })
                 ->whereNotNull('date_naissance')
@@ -162,7 +162,7 @@ class DashboardController extends Controller
                 $dateRetraite = $militaire->calculerDateRetraite();
                 if (!$dateRetraite) continue;
 
-                $estActif = str_starts_with(mb_strtolower($militaire->statut ?? ''), 'actif');
+                $estActif = $militaire->estEnActivite();
                 $gradeOrdre = $this->resolveGradeOrdre($militaire->grade_id, $militaire->grade_actuel, $gradeMeta);
 
                 if ($anneeRetraite === $anneeCourante || ($estActif && $anneeRetraite < $anneeCourante)) {
@@ -242,7 +242,7 @@ class DashboardController extends Controller
 
             $gradeMeta = $this->getGradeMetadata();
 
-            $militairesActifs = Militaire::where('statut', 'actif')
+            $militairesActifs = Militaire::enActivite()
                 ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'grade_id', 'date_naissance', 'date_entree_service', 'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire')
                 ->with(['certificats' => fn($q) => $q->select('certificats.id', 'certificats.nom_certificat', 'certificats.niveau_certificat')])
                 ->get();

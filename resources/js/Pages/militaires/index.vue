@@ -27,14 +27,17 @@ const exportProgressText = ref('');
 
 const statutOptions = [
     { label: 'Tous les statuts', value: 'all' },
-    { label: 'Actif', value: 'actif' },
+    { label: 'En activité (Tous : DTTIA + Détachés)', value: 'actif' },
+    { label: 'Propres à la DTTIA', value: 'propres_dttia' },
+    { label: 'Détaché', value: 'détaché' },
+    { label: 'Stage', value: 'stage' },
+    { label: 'Formation', value: 'formation' },
     { label: 'Retraites N', value: 'retraites_n' },
     { label: 'Retraites N+1', value: 'retraites_n1' },
     { label: 'Retraité', value: 'retraité' },
     { label: 'Décédé', value: 'décédé' },
-    { label: 'Déserteur', value: 'déserteur' },
-    { label: 'Formation', value: 'formation' },
-    { label: 'Stage', value: 'stage' }
+    { label: 'Radiation', value: 'radiation' },
+    { label: 'Déserteur', value: 'déserteur' }
 ];
 
 const props = defineProps({
@@ -85,6 +88,9 @@ const selectedStatutLabel = computed(() => {
 
 const activeFilterSummary = computed(() => {
     const parts = [];
+    if (filters.statut && !['all', 'actif'].includes(filters.statut) && selectedStatutLabel.value) {
+        parts.push(selectedStatutLabel.value);
+    }
     if (selectedGradeLabel.value) parts.push(selectedGradeLabel.value);
     if (filters.search && filters.search.trim() !== '') parts.push(`« ${filters.search.trim()} »`);
     return parts.join(' · ');
@@ -123,9 +129,13 @@ watch([() => filters.grade, () => filters.statut], () => {
 const getStatutStyle = (statut) => {
     const styles = {
         'actif': { background: '#7dd3fc', color: '#0369a1' },
+        'détaché': { background: '#dbeafe', color: '#1d4ed8' },
+        'detache': { background: '#dbeafe', color: '#1d4ed8' },
         'retraité': { background: '#e5e7eb', color: '#374151' },
         'déserteur': { background: '#fecaca', color: '#991b1b' },
         'décédé': { background: '#fecaca', color: '#991b1b' },
+        'radiation': { background: '#fee2e2', color: '#991b1b' },
+        'radié': { background: '#fee2e2', color: '#991b1b' },
         'formation': { background: '#bae6fd', color: '#0369a1' },
         'stage': { background: '#fed7aa', color: '#c2410c' }
     };
@@ -310,7 +320,12 @@ const deleteMilitaire = () => {
                             <i class="pi pi-check-circle text-emerald-600 text-sm"></i>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-emerald-600">{{ statistiques.actifs }}</div>
-                        <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
+                        <div class="text-[11px] text-emerald-700 font-medium mt-0.5 flex flex-wrap gap-x-2 leading-tight">
+                            <span>Propres : {{ statistiques.propres_dttia ?? 0 }}</span>
+                            <span>·</span>
+                            <span>Détachés : {{ statistiques.detaches ?? 0 }}</span>
+                        </div>
+                        <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-0.5 truncate">{{ activeFilterSummary }}</div>
                     </div>
                     <div @click="setStatutFilter('retraites_n')" 
                          :class="filters.statut === 'retraites_n' ? 'ring-2 ring-purple-500 shadow-md bg-purple-50/50' : 'bg-white shadow-sm hover:shadow-md'"

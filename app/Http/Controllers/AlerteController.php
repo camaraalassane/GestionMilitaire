@@ -331,7 +331,7 @@ class AlerteController extends Controller
      */
     private function actualiserStatutRetraites(): int
     {
-        $militaires = Militaire::where('statut', 'actif')
+        $militaires = Militaire::enActivite()
             ->select('id', 'date_naissance', 'grade_actuel', 'statut')
             ->get();
 

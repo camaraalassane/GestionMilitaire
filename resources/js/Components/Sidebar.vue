@@ -46,13 +46,15 @@ const menuItems = computed(() => {
     } else {
         return [
             { name: 'Tableau de bord', href: '/dashboard', icon: 'pi pi-gauge' },
+            { name: 'Prise d\'Armes (SPA)', href: '/prise-armes', icon: 'pi pi-file-excel' },
             { name: 'Militaires', href: '/militaires', icon: 'pi pi-shield' },
             { name: 'Alertes', href: '/alertes', icon: 'pi pi-exclamation-triangle' },
             { name: 'Éligibilités', href: '/eligibilites', icon: 'pi pi-check-square' },
             { name: 'Avancement', href: '/avancements', icon: 'pi pi-angle-double-up' },
             { name: 'Contrats', href: '/contrats', icon: 'pi pi-briefcase' },
             { name: 'Grades', href: '/grades', icon: 'pi pi-sitemap' },
-            { name: 'Certificats', href: '/certificats', icon: 'pi pi-verified' }
+            { name: 'Certificats', href: '/certificats', icon: 'pi pi-verified' },
+            { name: 'Configuration', href: '/configurations', icon: 'pi pi-cog' }
         ];
     }
 });

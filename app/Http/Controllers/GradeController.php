@@ -42,7 +42,7 @@ class GradeController extends Controller
 
         $grades = $query->withCount([
                 'militaires as effectif_total',
-                'militaires as effectif_actif' => fn ($q) => $q->where('statut', 'actif'),
+                'militaires as effectif_actif' => fn ($q) => $q->enActivite(),
             ])
             ->orderBy('ordre')
             ->paginate(20)
@@ -61,7 +61,7 @@ class GradeController extends Controller
         $statistiques = [
             'total_grades' => Grade::count(),
             'types_grades' => Grade::distinct('type_grade')->count('type_grade'),
-            'total_militaires' => \App\Models\Militaire::where('statut', 'actif')->count(),
+            'total_militaires' => \App\Models\Militaire::enActivite()->count(),
         ];
 
         // Options pour les filtres
@@ -84,7 +84,7 @@ class GradeController extends Controller
     public function show(Request $request, Grade $grade)
     {
         // Récupérer les militaires ayant ce grade avec recherche améliorée
-        $militairesQuery = $grade->militaires()->where('statut', 'actif');
+        $militairesQuery = $grade->militaires()->enActivite();
         
         // RECHERCHE AMÉLIORÉE POUR LES MILITAIRES DANS LE GRADE (CORRECTION SERVEUR)
         if ($request->filled('search')) {
@@ -126,7 +126,7 @@ class GradeController extends Controller
 
         // Statistiques du grade
         $effectif_total = $grade->militaires()->count();
-        $effectif_actif = $grade->militaires()->where('statut', 'actif')->count();
+        $effectif_actif = $grade->militaires()->enActivite()->count();
         $effectif_retraite = $grade->militaires()->where('statut', 'retraité')->count();
 
         return Inertia::render('grades/show', [

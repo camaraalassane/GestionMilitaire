@@ -15,7 +15,16 @@ import { useToast } from 'primevue/usetoast';
 
 const props = defineProps({
     grades: { type: Array, required: true },
-    certificats: { type: Array, default: () => [] }
+    certificats: { type: Array, default: () => [] },
+    regionOptions: { type: Array, default: () => [] },
+    uniteOptions: { type: Array, default: () => [] },
+    detachementUniteOptions: { type: Array, default: () => [] },
+    dttiaUniteOptions: { type: Array, default: () => [] },
+    dttiaUniteOptionsByRegion: { type: Object, default: () => ({}) },
+    dttiaUniteToRegionMap: { type: Object, default: () => ({}) },
+    stageUniteOptions: { type: Array, default: () => [] },
+    formationUniteOptions: { type: Array, default: () => [] },
+    positionOptions: { type: Array, default: () => [] }
 });
 
 const toast = useToast();
@@ -54,12 +63,13 @@ const validateStep = (stepIndex) => {
     let isValid = true;
 
     if (stepIndex === 0) {
+        const isCivil = form.type_personnel === 'civil';
         // Validation Card 1 : Identifiants & Grade
-        if (!form.matricule || !form.matricule.trim()) {
+        if (!isCivil && (!form.matricule || !form.matricule.trim())) {
             stepErrors[0].matricule = 'Le matricule est obligatoire';
             isValid = false;
         }
-        if (!form.grade_actuel) {
+        if (!isCivil && !form.grade_actuel) {
             stepErrors[0].grade_actuel = 'Le grade actuel est obligatoire';
             isValid = false;
         }
@@ -76,7 +86,7 @@ const validateStep = (stepIndex) => {
             stepErrors[0].prenom = 'Le prénom est obligatoire';
             isValid = false;
         }
-        if (!form.date_naissance) {
+        if (!isCivil && !form.date_naissance) {
             stepErrors[0].date_naissance = 'La date de naissance est obligatoire';
             isValid = false;
         }
@@ -85,13 +95,15 @@ const validateStep = (stepIndex) => {
             toast.add({
                 severity: 'warn',
                 summary: 'Champs obligatoires requis',
-                detail: 'Veuillez renseigner le Matricule, le Grade, le Statut, le Nom, le Prénom et la Date de naissance.',
+                detail: isCivil
+                    ? 'Veuillez renseigner le Nom, le Prénom et le Statut.'
+                    : 'Veuillez renseigner le Matricule, le Grade, le Statut, le Nom, le Prénom et la Date de naissance.',
                 life: 4500
             });
         }
     } else if (stepIndex === 1) {
-        // Validation Carrière & Affectation
-        if (!form.date_entree_service) {
+        // Validation Carrière & Affectation (optionnel pour le personnel civil)
+        if (form.type_personnel !== 'civil' && !form.date_entree_service) {
             stepErrors[1].date_entree_service = 'La date d\'entrée en service est obligatoire';
             isValid = false;
             toast.add({
@@ -102,6 +114,10 @@ const validateStep = (stepIndex) => {
             });
         }
     } else if (stepIndex === 2) {
+        if (form.type_personnel === 'civil') {
+            dateErrors.value = {};
+            return true;
+        }
         // Validation des certificats cochés sans date
         dateErrors.value = {};
         let hasDateError = false;
@@ -155,13 +171,120 @@ const goToStep = (targetIndex) => {
 // OPTIONS & VALEURS DU FORMULAIRE
 // =========================================================================================
 const statutOptions = [
-    { label: 'Actif', value: 'actif' },
+    { label: 'Actif (Propre DTTIA)', value: 'actif' },
+    { label: 'Détaché', value: 'détaché' },
+    { label: 'Stage', value: 'stage' },
+    { label: 'Formation', value: 'formation' },
     { label: 'Retraité', value: 'retraité' },
     { label: 'Déserteur', value: 'déserteur' },
     { label: 'Décédé', value: 'décédé' },
-    { label: 'Formation', value: 'formation' },
-    { label: 'Stage', value: 'stage' }
+    { label: 'Radiation', value: 'radiation' }
 ];
+
+const getRegionOptions = (currentVal) => {
+    const base = props.regionOptions || [];
+    if (currentVal && !base.some(o => o.value === currentVal)) {
+        return [{ label: `${currentVal} (Existante)`, value: currentVal }, ...base];
+    }
+    return base;
+};
+
+const getPositionOptions = (currentVal) => {
+    const base = [...(props.positionOptions || [])];
+    if (currentVal && !base.some(p => p.toLowerCase().trim() === String(currentVal).toLowerCase().trim())) {
+        base.unshift(currentVal);
+    }
+    return base;
+};
+
+const statutClean = computed(() => (form.statut || '').toLowerCase().trim());
+const isDetache = computed(() => ['détaché', 'detache'].includes(statutClean.value));
+const isStage = computed(() => ['stage', 'en stage'].includes(statutClean.value));
+const isFormation = computed(() => statutClean.value === 'formation');
+const isPropreDttia = computed(() => !isDetache.value && !isStage.value && !isFormation.value);
+
+const activeUniteGroups = computed(() => {
+    if (isDetache.value) return props.detachementUniteOptions || [];
+    if (isStage.value) return props.stageUniteOptions || [];
+    if (isFormation.value) return props.formationUniteOptions || [];
+    return (props.dttiaUniteOptions && props.dttiaUniteOptions.length > 0)
+        ? props.dttiaUniteOptions
+        : (props.uniteOptions || []);
+});
+
+const uniteFieldMeta = computed(() => {
+    if (isDetache.value) {
+        return {
+            sectionTitle: 'Affectation en Détachement & Rattachement DRTTIA',
+            label: 'Position / Structure de détachement',
+            placeholder: 'Sélectionner une position de détachement',
+            filterPlaceholder: 'Rechercher une position de détachement...',
+            badge: 'Détachement uniquement — les 8 DRTTIA restent disponibles pour la région'
+        };
+    }
+    if (isStage.value) {
+        return {
+            sectionTitle: 'Affectation de Stage & Rattachement DRTTIA',
+            label: 'Position / Lieu de stage',
+            placeholder: 'Sélectionner une position de stage',
+            filterPlaceholder: 'Rechercher un stage...',
+            badge: 'Stage uniquement — séparé de Formation et des unités DTTIA'
+        };
+    }
+    if (isFormation.value) {
+        return {
+            sectionTitle: 'Affectation en Formation & Rattachement DRTTIA',
+            label: 'École / Centre de formation',
+            placeholder: 'Sélectionner une école de formation',
+            filterPlaceholder: 'Rechercher une école...',
+            badge: 'Formation uniquement — séparée de Stage et des unités DTTIA'
+        };
+    }
+    return {
+        sectionTitle: 'Affectation & Maillage Territorial (Propre DTTIA)',
+        label: 'Unité / Position (Propre DTTIA)',
+        placeholder: 'Sélectionner une unité / position DTTIA',
+        filterPlaceholder: 'Rechercher une unité / position...',
+        badge: 'Choisissez d\'abord la Région (DRTTIA) pour filtrer les positions propres à cette région.'
+    };
+});
+
+const uniteExisteDansGroupes = (groups, val) => {
+    if (!val) return true;
+    const norm = String(val).trim().toLowerCase();
+    return groups.some(g => Array.isArray(g.items) && g.items.some(i => String(i.value).trim().toLowerCase() === norm));
+};
+
+const getGroupsForAff = (affRegion = null) => {
+    if (isPropreDttia.value && affRegion && props.dttiaUniteOptionsByRegion?.[affRegion]) {
+        return props.dttiaUniteOptionsByRegion[affRegion];
+    }
+    return activeUniteGroups.value;
+};
+
+const getUniteOptions = (currentVal, affRegion = null) => {
+    const groups = getGroupsForAff(affRegion);
+    if (currentVal && !uniteExisteDansGroupes(groups, currentVal)) {
+        return [{ label: 'Valeur existante', items: [{ label: currentVal, value: currentVal }] }, ...groups];
+    }
+    return groups;
+};
+
+const onRegionChange = (aff) => {
+    if (!isPropreDttia.value || !aff) return;
+    const groups = getGroupsForAff(aff.region);
+    if (aff.unite && !uniteExisteDansGroupes(groups, aff.unite)) {
+        aff.unite = null;
+    }
+};
+
+const onUniteChange = (aff) => {
+    if (!isPropreDttia.value || !aff || !aff.unite || aff.region) return;
+    const mapped = props.dttiaUniteToRegionMap?.[String(aff.unite).trim().toLowerCase()];
+    if (mapped) {
+        aff.region = mapped;
+    }
+};
 
 const categorieOptions = [
     { label: 'Militaire du Rang', value: 'Militaire du Rang' },
@@ -258,6 +381,7 @@ const groupeSanguinOptions = [
 ];
 
 const form = reactive({
+    type_personnel: 'militaire',
     matricule: '',
     numero_nina: '',
     grade_actuel: null,
@@ -292,6 +416,7 @@ const form = reactive({
     diplomes_academiques: '',
     observations: '',
     date_deces: null,
+    date_radiation: null,
     circonstances_deces: '',
     motif_radiation: '',
     reference_decision: '',
@@ -331,8 +456,19 @@ const isRetraiteDepassee = computed(() => {
 });
 
 watch(isRetraiteDepassee, (isPast) => {
-    if (isPast && form.statut === 'actif') {
+    if (isPast && ['actif', 'détaché', 'stage', 'formation'].includes(form.statut)) {
         form.statut = 'retraité';
+    }
+});
+
+watch(() => form.statut, () => {
+    const groups = activeUniteGroups.value;
+    if (Array.isArray(form.affectations)) {
+        form.affectations.forEach((aff) => {
+            if (aff.unite && !uniteExisteDansGroupes(groups, aff.unite)) {
+                aff.unite = null;
+            }
+        });
     }
 });
 
@@ -361,7 +497,22 @@ const determinerCategorieStatutaire = (gradeNom) => {
     return null;
 };
 
+watch(() => form.type_personnel, (newType) => {
+    if (newType === 'civil') {
+        form.grade_actuel = 'CIVIL';
+        form.categorie = 'Personnel Civil';
+        stepErrors[0].matricule = null;
+        stepErrors[0].grade_actuel = null;
+        stepErrors[0].date_naissance = null;
+        stepErrors[1].date_entree_service = null;
+    } else if (form.grade_actuel === 'CIVIL') {
+        form.grade_actuel = null;
+        form.categorie = null;
+    }
+});
+
 watch(() => form.grade_actuel, (newGrade) => {
+    if (form.type_personnel === 'civil') return;
     if (!newGrade) return;
     const gradeInfo = props.grades?.find(g => g.nom_grade === newGrade || g.code_grade === newGrade);
     if (gradeInfo?.categorie_statutaire) {
@@ -535,7 +686,7 @@ const submitForm = () => {
     form.diplomes_academiques = serializeDistinctions(diplomesList.value, 'ecole');
 
     const textFields = [
-        'matricule', 'numero_nina', 'grade_actuel', 'categorie',
+        'type_personnel', 'matricule', 'numero_nina', 'grade_actuel', 'categorie',
         'nom', 'prenom', 'lieu_naissance', 'specialite', 'origine_formation',
         'position_actuelle', 'unite', 'region', 'fonction_passee', 'fonction_actuelle',
         'telephone', 'statut', 'sexe', 'groupe_sanguin', 'taille', 'status_sanitaire', 'engagement_ops',
@@ -549,7 +700,7 @@ const submitForm = () => {
         formData.append(field, (form[field] !== null && form[field] !== undefined) ? form[field] : '');
     });
 
-    const dateFields = ['date_naissance', 'date_entree_service', 'date_derniere_promotion', 'date_mutation', 'date_deces'];
+    const dateFields = ['date_naissance', 'date_entree_service', 'date_derniere_promotion', 'date_mutation', 'date_deces', 'date_radiation'];
     dateFields.forEach(field => {
         formData.append(field, form[field] ? formatDateForServer(form[field]) : '');
     });
@@ -745,9 +896,42 @@ const cancel = () => {
 
                             <!-- CARD 1 : Photo & Identifiants Militaires -->
                             <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 shadow-2xs">
-                                <div class="flex items-center gap-2 text-sky-900 border-b border-slate-200 pb-3 mb-4 text-sm font-extrabold uppercase tracking-wide">
-                                    <i class="pi pi-id-card text-sky-800 text-base"></i>
-                                    <span>Card 1 — Photo & Identifiants Militaires</span>
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sky-900 border-b border-slate-200 pb-3 mb-4">
+                                    <div class="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide">
+                                        <i class="pi pi-id-card text-sky-800 text-base"></i>
+                                        <span>Card 1 — Type de Personnel, Photo & Identifiants</span>
+                                    </div>
+
+                                    <!-- Sélecteur Militaire / Personnel Civil -->
+                                    <div class="inline-flex items-center p-1 bg-white rounded-xl border border-slate-200 shadow-2xs self-start sm:self-auto">
+                                        <button type="button"
+                                                @click="form.type_personnel = 'militaire'"
+                                                :class="[
+                                                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer',
+                                                    form.type_personnel === 'militaire'
+                                                        ? 'bg-sky-800 text-white shadow-xs'
+                                                        : 'text-slate-600 hover:bg-slate-100'
+                                                ]">
+                                            <i class="pi pi-shield text-xs"></i>
+                                            <span>Militaire</span>
+                                        </button>
+                                        <button type="button"
+                                                @click="form.type_personnel = 'civil'"
+                                                :class="[
+                                                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer',
+                                                    form.type_personnel === 'civil'
+                                                        ? 'bg-amber-600 text-white shadow-xs'
+                                                        : 'text-slate-600 hover:bg-slate-100'
+                                                ]">
+                                            <i class="pi pi-user text-xs"></i>
+                                            <span>Personnel Civil</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div v-if="form.type_personnel === 'civil'" class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                                    <i class="pi pi-info-circle text-amber-600 text-base shrink-0"></i>
+                                    <span>Mode <strong>Personnel Civil</strong> activé : les informations militaires (grade militaire, matricule armée, certificats militaires) ne sont pas requises. Seuls Nom, Prénom, Statut et Affectation suffisent.</span>
                                 </div>
 
                                 <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
@@ -782,9 +966,11 @@ const cancel = () => {
                                         <!-- Matricule Armée -->
                                         <div class="field">
                                             <label for="matricule" class="block text-sm font-bold text-gray-700 mb-1">
-                                                Matricule Armée <span class="text-red-500">*</span>
+                                                {{ form.type_personnel === 'civil' ? 'Matricule / Référence (optionnel)' : 'Matricule Armée' }}
+                                                <span v-if="form.type_personnel !== 'civil'" class="text-red-500">*</span>
                                             </label>
-                                            <InputText id="matricule" v-model="form.matricule" class="w-full" placeholder="Ex: 16276"
+                                            <InputText id="matricule" v-model="form.matricule" class="w-full"
+                                                       :placeholder="form.type_personnel === 'civil' ? 'Généré auto si vide' : 'Ex: 16276'"
                                                        :class="{ 'p-invalid': errors.matricule || stepErrors[0].matricule }" />
                                             <small v-if="errors.matricule || stepErrors[0].matricule" class="text-red-500 font-medium">
                                                 {{ errors.matricule || stepErrors[0].matricule }}
@@ -801,8 +987,8 @@ const cancel = () => {
                                             <InputText id="numero_nina" v-model="form.numero_nina" class="w-full" placeholder="Numéro national d'identification" />
                                         </div>
 
-                                        <!-- Grade actuel -->
-                                        <div class="field">
+                                        <!-- Grade actuel (Militaire uniquement) -->
+                                        <div v-if="form.type_personnel !== 'civil'" class="field">
                                             <label for="grade_actuel" class="block text-sm font-bold text-gray-700 mb-1">
                                                 Grade actuel <span class="text-red-500">*</span>
                                             </label>
@@ -814,8 +1000,8 @@ const cancel = () => {
                                             </small>
                                         </div>
 
-                                        <!-- Catégorie statutaire -->
-                                        <div class="field">
+                                        <!-- Catégorie statutaire (Militaire uniquement) -->
+                                        <div v-if="form.type_personnel !== 'civil'" class="field">
                                             <label for="categorie" class="block text-sm font-semibold text-gray-700 mb-1">
                                                 Catégorie statutaire
                                             </label>
@@ -860,12 +1046,27 @@ const cancel = () => {
 
                                 <div v-if="form.statut === 'déserteur'" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 p-4 bg-orange-50 border border-orange-200 rounded-xl">
                                     <div>
-                                        <label class="block text-sm font-bold text-orange-800 mb-1">Motif de radiation</label>
+                                        <label class="block text-sm font-bold text-orange-800 mb-1">Motif de radiation / désertion</label>
                                         <InputText v-model="form.motif_radiation" class="w-full" placeholder="Ex: Désertion, Retrait d'emploi..." />
                                     </div>
                                     <div>
                                         <label class="block text-sm font-bold text-orange-800 mb-1">Référence décision ministérielle</label>
                                         <InputText v-model="form.reference_decision" class="w-full" placeholder="Ex: N° Décret / Arrêté ministériel..." />
+                                    </div>
+                                </div>
+
+                                <div v-if="form.statut === 'radiation'" class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 p-4 bg-rose-50 border border-rose-200 rounded-xl">
+                                    <div>
+                                        <label class="block text-sm font-bold text-rose-800 mb-1">Date de radiation</label>
+                                        <DatePicker v-model="form.date_radiation" dateFormat="dd/mm/yy" showIcon class="w-full" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-bold text-rose-800 mb-1">Motif de radiation</label>
+                                        <InputText v-model="form.motif_radiation" class="w-full" placeholder="Ex: Radiation des contrôles, Réforme..." />
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-bold text-rose-800 mb-1">Référence décision</label>
+                                        <InputText v-model="form.reference_decision" class="w-full" placeholder="Ex: N° Décision / Arrêté..." />
                                     </div>
                                 </div>
                             </div>
@@ -905,7 +1106,7 @@ const cancel = () => {
                                     <!-- Date de naissance -->
                                     <div class="field">
                                         <label for="date_naissance" class="block text-sm font-bold text-gray-700 mb-1">
-                                            Date de naissance <span class="text-red-500">*</span>
+                                            Date de naissance <span v-if="form.type_personnel !== 'civil'" class="text-red-500">*</span>
                                         </label>
                                         <DatePicker id="date_naissance" v-model="form.date_naissance" dateFormat="dd/mm/yy" showIcon class="w-full"
                                                     :class="{ 'p-invalid': errors.date_naissance || stepErrors[0].date_naissance }" />
@@ -967,11 +1168,16 @@ const cancel = () => {
                                 <div class="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
                                     <label class="block text-sm font-bold text-slate-800">
                                         <i class="pi pi-building text-sky-800 mr-1.5"></i>
-                                        Affectation & Maillage Territorial
+                                        {{ uniteFieldMeta.sectionTitle }}
                                     </label>
                                     <Button type="button" label="Ajouter une affectation" icon="pi pi-plus"
                                             class="p-button-sm !bg-white hover:!bg-sky-50 !text-sky-800 !border !border-sky-300 font-bold shadow-2xs cursor-pointer"
                                             @click="addAffectation" />
+                                </div>
+
+                                <div v-if="uniteFieldMeta.badge" class="mb-3 px-3 py-2 rounded-lg bg-sky-50 border border-sky-200 text-xs font-medium text-sky-800 flex items-center gap-2">
+                                    <i class="pi pi-info-circle text-sky-600"></i>
+                                    <span>{{ uniteFieldMeta.badge }}</span>
                                 </div>
 
                                 <div class="space-y-3">
@@ -993,22 +1199,42 @@ const cancel = () => {
                                         </div>
 
                                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                            <!-- Unité -->
-                                            <div class="field">
-                                                <label :for="'unite_' + idx" class="block text-xs font-semibold text-gray-700 mb-1">
-                                                    Unité / Brigade / Escadron
-                                                </label>
-                                                <InputText :id="'unite_' + idx" v-model="aff.unite" class="w-full text-xs"
-                                                           placeholder="Ex: GSIGN, Brigade Ségou, Escadron Samory..." />
-                                            </div>
-
                                             <!-- Région -->
                                             <div class="field">
                                                 <label :for="'region_' + idx" class="block text-xs font-semibold text-gray-700 mb-1">
-                                                    Région
+                                                    Région (DRTTIA)
                                                 </label>
-                                                <InputText :id="'region_' + idx" v-model="aff.region" class="w-full text-xs"
-                                                           placeholder="Ex: 1ère Région Militaire, 3ème Région Militaire..." />
+                                                <Select :id="'region_' + idx"
+                                                        v-model="aff.region"
+                                                        :options="getRegionOptions(aff.region)"
+                                                        optionLabel="label"
+                                                        optionValue="value"
+                                                        :filter="true"
+                                                        filterPlaceholder="Rechercher une région..."
+                                                        placeholder="Sélectionner une région"
+                                                        class="w-full text-xs"
+                                                        showClear
+                                                        @change="onRegionChange(aff)" />
+                                            </div>
+
+                                            <!-- Unité / Position -->
+                                            <div class="field">
+                                                <label :for="'unite_' + idx" class="block text-xs font-semibold text-gray-700 mb-1">
+                                                    {{ uniteFieldMeta.label }}
+                                                </label>
+                                                <Select :id="'unite_' + idx"
+                                                        v-model="aff.unite"
+                                                        :options="getUniteOptions(aff.unite, aff.region)"
+                                                        optionGroupLabel="label"
+                                                        optionGroupChildren="items"
+                                                        optionLabel="label"
+                                                        optionValue="value"
+                                                        :filter="true"
+                                                        :filterPlaceholder="uniteFieldMeta.filterPlaceholder"
+                                                        :placeholder="uniteFieldMeta.placeholder"
+                                                        class="w-full text-xs"
+                                                        showClear
+                                                        @change="onUniteChange(aff)" />
                                             </div>
 
                                             <!-- Date Mutation -->
@@ -1035,7 +1261,8 @@ const cancel = () => {
                                     <!-- Date d'entrée en service -->
                                     <div class="field">
                                         <label for="date_entree_service" class="block text-sm font-bold text-gray-700 mb-1">
-                                            Date d'entrée en service <span class="text-red-500">*</span>
+                                            {{ form.type_personnel === 'civil' ? 'Date de recrutement / prise de service' : 'Date d\'entrée en service' }}
+                                            <span v-if="form.type_personnel !== 'civil'" class="text-red-500">*</span>
                                         </label>
                                         <DatePicker id="date_entree_service" v-model="form.date_entree_service" dateFormat="dd/mm/yy" showIcon class="w-full"
                                                     :class="{ 'p-invalid': errors.date_entree_service || stepErrors[1].date_entree_service }" />
@@ -1045,7 +1272,7 @@ const cancel = () => {
                                     </div>
 
                                     <!-- Date dernière promotion -->
-                                    <div class="field">
+                                    <div v-if="form.type_personnel !== 'civil'" class="field">
                                         <label for="date_derniere_promotion" class="block text-sm font-semibold text-gray-700 mb-1">
                                             Date dernière promotion
                                         </label>
@@ -1053,7 +1280,7 @@ const cancel = () => {
                                     </div>
 
                                     <!-- Origine de formation -->
-                                    <div class="field">
+                                    <div v-if="form.type_personnel !== 'civil'" class="field">
                                         <label for="origine_formation" class="block text-sm font-semibold text-gray-700 mb-1">
                                             Origine / École de formation
                                         </label>
@@ -1089,7 +1316,15 @@ const cancel = () => {
                                         <label for="position_actuelle" class="block text-sm font-semibold text-gray-700 mb-1 truncate">
                                             Position administrative
                                         </label>
-                                        <InputText id="position_actuelle" v-model="form.position_actuelle" class="w-full min-w-0" placeholder="Ex: En activité, Otage, Détachement..." />
+                                        <Select id="position_actuelle"
+                                                v-model="form.position_actuelle"
+                                                :options="getPositionOptions(form.position_actuelle)"
+                                                :editable="true"
+                                                :filter="true"
+                                                filterPlaceholder="Rechercher une position..."
+                                                placeholder="Sélectionner ou saisir..."
+                                                class="w-full min-w-0"
+                                                showClear />
                                     </div>
 
                                     <!-- Observations particulières / Mention officielle (à côté de la position) -->
@@ -1236,7 +1471,7 @@ const cancel = () => {
                             </div>
 
                             <!-- CARD 2 : Certificats, Décorations & Diplômes -->
-                            <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 shadow-2xs">
+                            <div v-if="form.type_personnel !== 'civil'" class="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 shadow-2xs">
                                 <div class="flex items-center gap-2 text-sky-900 border-b border-slate-200 pb-3 mb-4 text-sm font-extrabold uppercase tracking-wide">
                                     <i class="pi pi-book text-sky-800 text-base"></i>
                                     <span>Card 2 — Certificats & Formations Militaires Obtenus</span>

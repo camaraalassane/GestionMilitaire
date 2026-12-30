@@ -39,7 +39,7 @@ class SyncRetraites extends Command
 
             // 1. Départs passés (2025, 2024, 2023...) : doivent avoir le statut 'retraité'
             if ($anneeRetraite < $anneeCourante) {
-                if (str_starts_with(mb_strtolower($militaire->statut ?? ''), 'actif')) {
+                if ($militaire->estEnActivite()) {
                     $militaire->statut = 'retraité';
                     $militaire->save();
                     $basculesEnRetraite++;

@@ -17,8 +17,8 @@ class CheckAlertes extends Command
     {
         \Log::info('Début de la commande alertes:check');
 
-        $militaires = Militaire::with('certificats')->where('statut', 'actif')->get();
-        \Log::info('Nombre de militaires actifs : ' . $militaires->count());
+        $militaires = Militaire::with('certificats')->enActivite()->get();
+        \Log::info('Nombre de militaires en activité : ' . $militaires->count());
         $totalPromo = 0;
         $totalForm = 0;
         $totalRetraite = 0;
@@ -71,7 +71,7 @@ class CheckAlertes extends Command
     private function checkPromotions(Militaire $militaire)
     {
         $alertes = 0;
-        if ($militaire->statut !== 'actif') return $alertes;
+        if (!$militaire->estEnActivite()) return $alertes;
 
         $grade = $militaire->grade_actuel;
         $anciennete = $militaire->anciennete;
@@ -161,7 +161,7 @@ class CheckAlertes extends Command
     private function checkFormationsOfficiers(Militaire $militaire)
     {
         $alertes = 0;
-        if ($militaire->statut !== 'actif') return $alertes;
+        if (!$militaire->estEnActivite()) return $alertes;
 
         $grade = $militaire->grade_actuel;
         $age = $militaire->age;

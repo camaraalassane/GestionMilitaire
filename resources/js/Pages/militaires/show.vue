@@ -43,9 +43,13 @@ const deleteDialogVisible = ref(false);
 const getStatutStyle = (statut) => {
     const styles = {
         'actif': { background: '#22c55e', color: '#ffffff' },
+        'détaché': { background: '#0284c7', color: '#ffffff' },
+        'detache': { background: '#0284c7', color: '#ffffff' },
         'retraité': { background: '#64748b', color: '#ffffff' },
         'déserteur': { background: '#ef4444', color: '#ffffff' },
         'décédé': { background: '#1e293b', color: '#ffffff' },
+        'radiation': { background: '#dc2626', color: '#ffffff' },
+        'radié': { background: '#dc2626', color: '#ffffff' },
         'formation': { background: '#0284c7', color: '#ffffff' },
         'stage': { background: '#f59e0b', color: '#ffffff' }
     };
@@ -161,6 +165,7 @@ const deleteMilitaire = () => {
                             <div class="flex-1 text-center md:text-left">
                                 <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-2">
                                     <Tag :value="militaire.statut" :style="getStatutStyle(militaire.statut)" class="uppercase font-bold tracking-wider text-xs px-3 py-1" />
+                                    <Tag v-if="militaire.type_personnel === 'civil'" value="Personnel Civil" style="background: #f59e0b; color: #ffffff;" class="font-bold text-xs px-2.5 py-1" />
                                     <Tag v-if="militaire.categorie" :value="militaire.categorie" style="background: rgba(255,255,255,0.2); color: white;" class="font-medium text-xs px-2.5 py-1" />
                                     <Tag v-if="militaire.est_eligible_retraite" value="Retraite imminente" style="background: #f97316; color: white;" class="font-medium text-xs px-2.5 py-1" />
                                 </div>
@@ -465,7 +470,7 @@ const deleteMilitaire = () => {
                     </div>
 
                     <!-- CARTE 6 : SITUATION EXCEPTIONNELLE (SI APPLICABLE) -->
-                    <div v-if="militaire.date_deces || militaire.motif_radiation || militaire.unite_transfert" 
+                    <div v-if="militaire.date_deces || militaire.date_radiation || militaire.motif_radiation || militaire.unite_transfert" 
                          class="bg-white rounded-xl shadow-sm border border-red-200 p-5 sm:col-span-2">
                         <div class="flex items-center gap-2 pb-3 mb-4 border-b border-red-100 text-red-700 font-bold text-base">
                             <i class="pi pi-exclamation-circle text-red-600"></i>
@@ -475,6 +480,10 @@ const deleteMilitaire = () => {
                             <div v-if="militaire.date_deces">
                                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide block">Date du décès</span>
                                 <span class="font-bold text-red-600">{{ militaire.date_deces }}</span>
+                            </div>
+                            <div v-if="militaire.date_radiation">
+                                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide block">Date de radiation</span>
+                                <span class="font-bold text-red-600">{{ militaire.date_radiation }}</span>
                             </div>
                             <div v-if="militaire.circonstances_deces">
                                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide block">Circonstances du décès</span>

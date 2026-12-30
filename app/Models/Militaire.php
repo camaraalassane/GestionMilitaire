@@ -18,6 +18,7 @@ class Militaire extends Model
 
     protected $fillable = [
         'matricule',
+        'type_personnel',
         'numero_nina',
         'nom',
         'prenom',
@@ -53,6 +54,7 @@ class Militaire extends Model
         'diplomes_academiques',
         'observations',
         'date_deces',
+        'date_radiation',
         'circonstances_deces',
         'motif_radiation',
         'reference_decision',
@@ -70,6 +72,7 @@ class Militaire extends Model
         'date_derniere_promotion' => 'date',
         'date_mutation' => 'date',
         'date_deces' => 'date',
+        'date_radiation' => 'date',
         'a_permis_conduire' => 'boolean',
         'antecedent_judiciaire' => 'boolean',
         'antecedent_disciplinaire' => 'boolean',
@@ -81,14 +84,25 @@ class Militaire extends Model
     protected static function booted(): void
     {
         static::saving(function (Militaire $militaire) {
-            // Si le militaire est actif mais que son âge limite de retraite est déjà dépassé,
+            // Gestion dédiée du personnel civil
+            if (mb_strtolower((string) ($militaire->type_personnel ?? 'militaire')) === 'civil') {
+                $militaire->type_personnel = 'civil';
+                $militaire->grade_actuel = $militaire->grade_actuel ?: 'CIVIL';
+                $militaire->categorie = 'Personnel Civil';
+            } else {
+                $militaire->type_personnel = 'militaire';
+            }
+
+            // Si le militaire est en activité mais que son âge limite de retraite est déjà dépassé,
             // on le bascule automatiquement en statut 'retraité'.
-            if ($militaire->statut === 'actif' && $militaire->estRetraiteDepassee()) {
+            if ($militaire->type_personnel !== 'civil' && $militaire->estEnActivite() && $militaire->estRetraiteDepassee()) {
                 $militaire->statut = 'retraité';
             }
 
             // Synchronisation grade_id <-> grade_actuel <-> catégorie
-            if ($militaire->grade_id && (!$militaire->grade_actuel || $militaire->isDirty('grade_id'))) {
+            if ($militaire->type_personnel === 'civil') {
+                $militaire->grade_id = null;
+            } elseif ($militaire->grade_id && (!$militaire->grade_actuel || $militaire->isDirty('grade_id'))) {
                 $grade = Grade::find($militaire->grade_id);
                 if ($grade) {
                     $militaire->grade_actuel = $grade->nom_grade;
@@ -395,19 +409,36 @@ class Militaire extends Model
     }
 
     /**
-     * Vérifie si le militaire est en activité (actif, détaché, stage, mission)
+     * Statuts considérés comme en activité (propres DTTIA + détachés + stage + formation + mission).
+     */
+    public const STATUTS_ACTIFS = [
+        'actif',
+        'formation',
+        'stage',
+        'détaché',
+        'detache',
+        'en stage',
+        'en mission',
+    ];
+
+    /**
+     * Vérifie si le militaire est en activité (actif, détaché, stage, formation, mission).
      */
     public function estEnActivite(): bool
     {
-        return in_array(strtolower((string) $this->statut), ['actif', 'détaché', 'detache', 'en stage', 'en mission']);
+        return in_array(mb_strtolower(trim((string) $this->statut)), self::STATUTS_ACTIFS, true);
     }
 
     /**
-     * Scope pour filtrer les militaires en activité
+     * Scope pour filtrer les militaires en activité (propres DTTIA + détachés + stage + formation).
      */
     public function scopeEnActivite($query)
     {
-        return $query->whereIn('statut', ['actif', 'détaché', 'detache', 'en stage', 'en mission']);
+        $placeholders = implode(', ', array_fill(0, count(self::STATUTS_ACTIFS), '?'));
+        return $query->whereRaw(
+            "TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ({$placeholders})",
+            self::STATUTS_ACTIFS
+        );
     }
 
     /**
@@ -516,12 +547,36 @@ class Militaire extends Model
 
         $lower = mb_strtolower(trim($statutFilter));
 
+        if ($lower === 'actif') {
+            return $query->enActivite();
+        }
+
+        if ($lower === 'propres_dttia' || $lower === 'actif_strict') {
+            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) = ?", ['actif']);
+        }
+
+        if ($lower === 'détaché' || $lower === 'detache') {
+            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('détaché', 'detache')");
+        }
+
+        if ($lower === 'stage') {
+            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('stage', 'en stage')");
+        }
+
+        if ($lower === 'formation') {
+            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) = ?", ['formation']);
+        }
+
         if (str_starts_with($lower, 'retrait')) {
             return $query->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['retrait%']);
         }
 
         if (str_starts_with($lower, 'déc') || str_starts_with($lower, 'dec')) {
             return $query->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['d%c%d%']);
+        }
+
+        if (str_starts_with($lower, 'radi')) {
+            return $query->whereRaw('TRIM(LOWER(militaires.statut)) LIKE ?', ['radi%']);
         }
 
         return $query->whereRaw('TRIM(LOWER(militaires.statut)) = ?', [$lower]);

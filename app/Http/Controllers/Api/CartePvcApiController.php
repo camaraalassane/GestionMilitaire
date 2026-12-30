@@ -78,10 +78,10 @@ class CartePvcApiController extends Controller
             $query->where('region', $request->region);
         }
 
-        // 5. Filtre par statut (défaut : 'actif', ou 'all' pour tous)
+        // 5. Filtre par statut (défaut : 'actif' = tous en activité, ou 'all' pour tous)
         $statut = $request->input('statut', 'actif');
         if ($statut !== 'all' && !empty($statut)) {
-            $query->where('statut', 'LIKE', "{$statut}%");
+            $query->filterStatut($statut);
         }
 
         // 6. Filtre uniquement militaires avec photo
@@ -234,7 +234,7 @@ class CartePvcApiController extends Controller
     public function stats(): JsonResponse
     {
         $total = Militaire::count();
-        $actifs = Militaire::where('statut', 'LIKE', 'actif%')->count();
+        $actifs = Militaire::enActivite()->count();
         $retraites = Militaire::where('statut', 'LIKE', 'retrait%')->count();
         $avecPhoto = Militaire::whereNotNull('photo')->where('photo', '!=', '')->count();
         $sansPhoto = $total - $avecPhoto;

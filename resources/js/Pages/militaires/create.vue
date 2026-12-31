@@ -523,6 +523,45 @@ watch(() => form.grade_actuel, (newGrade) => {
     }
 });
 
+// Synchronisation bidirectionnelle Statut <-> Position administrative
+const AUTO_SYNCED_POSITIONS = ['en activité', 'en détachement', 'en stage', 'en formation'];
+const resolvePositionOption = (target) => (props.positionOptions || []).find(p => p.toLowerCase().trim() === target) || null;
+
+watch(() => form.statut, (newStatut) => {
+    if (!newStatut) return;
+    const curPos = (form.position_actuelle || '').toLowerCase().trim();
+    if (curPos && !AUTO_SYNCED_POSITIONS.includes(curPos)) return;
+
+    const targetMap = {
+        'actif': 'en activité',
+        'détaché': 'en détachement',
+        'detache': 'en détachement',
+        'stage': 'en stage',
+        'en stage': 'en stage',
+        'formation': 'en formation',
+    };
+    const target = targetMap[newStatut.toLowerCase().trim()];
+    if (target) {
+        const opt = resolvePositionOption(target);
+        if (opt) form.position_actuelle = opt;
+    }
+});
+
+watch(() => form.position_actuelle, (newPos) => {
+    if (!newPos) return;
+    const p = newPos.toLowerCase().trim();
+    const fixedExitStatuts = ['retraité', 'retraite', 'décédé', 'decede', 'déserteur', 'deserteur', 'radiation', 'radié'];
+    if (fixedExitStatuts.includes((form.statut || '').toLowerCase().trim())) return;
+
+    if (p === 'en détachement' || p === 'en detachement') {
+        form.statut = 'détaché';
+    } else if (p === 'en stage') {
+        form.statut = 'stage';
+    } else if (p === 'en formation') {
+        form.statut = 'formation';
+    }
+});
+
 const onPhotoSelected = (event) => {
     const file = event.target.files[0];
     if (file) {

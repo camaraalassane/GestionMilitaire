@@ -181,11 +181,13 @@ class PriseArmeController extends Controller
         ]);
     }
 
-    private const CHAMPS_ETAT = ['statut', 'date_deces', 'circonstances_deces', 'motif_radiation'];
+    private const CHAMPS_ETAT = ['statut', 'position_actuelle', 'date_deces', 'circonstances_deces', 'motif_radiation'];
 
     private const TYPES_AVEC_STATUT = [
+        RegistreOperationnel::TYPE_DISPARU,
         RegistreOperationnel::TYPE_DECEDE,
         RegistreOperationnel::TYPE_DESERTION,
+        RegistreOperationnel::TYPE_CAPTIVITE,
     ];
 
     /**
@@ -204,10 +206,10 @@ class PriseArmeController extends Controller
             ->latest('id')
             ->first();
 
-        // On ne rétablit l'état d'origine que si le statut posé par cette entrée est toujours en vigueur :
+        // On ne rétablit l'état d'origine que si l'état posé par cette entrée est toujours en vigueur :
         // si le militaire a été corrigé à la main depuis, cette correction est conservée.
         $militaire = Militaire::find($registre->militaire_id);
-        if ($militaire && $this->statutPoseParEntree($militaire->statut, (int) $registre->type_registre_code)) {
+        if ($militaire && $this->etatPoseParEntree($militaire, (int) $registre->type_registre_code)) {
             $militaire->forceFill($etat)->save();
 
             // Puis on réapplique l'autre entrée s'il y en a une.
@@ -225,15 +227,20 @@ class PriseArmeController extends Controller
     }
 
     /**
-     * Le statut actuel est-il bien celui qu'une entrée de ce type fait poser (décédé / déserteur) ?
+     * L'état actuel correspond-il bien à celui posé par une entrée de ce type ?
      */
-    private function statutPoseParEntree(?string $statut, int $type): bool
+    private function etatPoseParEntree(Militaire $militaire, int $type): bool
     {
-        if ($type === RegistreOperationnel::TYPE_DECEDE) {
-            return SituationPriseArmeService::estDecede($statut);
-        }
+        $statut = $militaire->statut;
+        $position = mb_strtolower(trim((string) $militaire->position_actuelle));
 
-        return in_array(mb_strtolower(trim((string) $statut)), ['déserteur', 'deserteur'], true);
+        return match ($type) {
+            RegistreOperationnel::TYPE_DECEDE => SituationPriseArmeService::estDecede($statut),
+            RegistreOperationnel::TYPE_DESERTION => in_array(mb_strtolower(trim((string) $statut)), ['déserteur', 'deserteur'], true),
+            RegistreOperationnel::TYPE_DISPARU => in_array($position, ['porté disparu', 'porte disparu'], true),
+            RegistreOperationnel::TYPE_CAPTIVITE => str_contains($position, 'otage'),
+            default => false,
+        };
     }
 
     private function synchroniserMilitaireSiApplicable(RegistreOperationnel $registre): void
@@ -276,6 +283,12 @@ class PriseArmeController extends Controller
             if ($registre->observations || $registre->circonstances) {
                 $militaire->motif_radiation = $registre->circonstances ?: $registre->observations;
             }
+            $militaire->save();
+        } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_DISPARU) {
+            $militaire->position_actuelle = 'Porté disparu';
+            $militaire->save();
+        } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_CAPTIVITE) {
+            $militaire->position_actuelle = 'Otage';
             $militaire->save();
         }
     }

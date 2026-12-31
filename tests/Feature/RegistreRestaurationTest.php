@@ -36,4 +36,23 @@ class RegistreRestaurationTest extends TestCase
         $this->assertSame('actif', $militaire->fresh()->statut);
         $this->assertNull($militaire->fresh()->date_deces);
     }
+
+    public function test_registre_disparu_et_captivite_synchronisent_et_restaurent_position_actuelle(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 1]));
+        $militaire = Militaire::create([
+            'matricule' => 'DISP-1', 'nom' => 'Diakite', 'prenom' => 'Test',
+            'statut' => 'actif', 'grade_actuel' => 'Caporal',
+            'position_actuelle' => 'En activité',
+        ]);
+
+        $this->post(route('prise-armes.registres.store'), [
+            'type_registre_code' => 1, 'matricule' => 'DISP-1', 'nom' => 'Diakite', 'date_evenement' => '2026-02-15',
+        ]);
+        $this->assertSame('Porté disparu', $militaire->fresh()->position_actuelle);
+        $this->assertSame('actif', $militaire->fresh()->statut);
+
+        $this->delete(route('prise-armes.registres.destroy', \App\Models\RegistreOperationnel::first()));
+        $this->assertSame('En activité', $militaire->fresh()->position_actuelle);
+    }
 }

@@ -183,6 +183,32 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
             }
         }
 
+        // Bordure noire épaisse entre les tableaux de gauche (B, B1) et ceux de droite (B2, B3)
+        $sepLeftCol = Coordinate::stringFromColumnIndex($meta['rightStartCol'] - 1);
+        $sepRightCol = Coordinate::stringFromColumnIndex($meta['rightStartCol']);
+        $topEndRow = 4 + $gradesCount;
+        $bottomStartRow = $meta['bottomStartRow'];
+        $bottomEndRow = $meta['totalRows'];
+
+        foreach ([
+            [1, $topEndRow],
+            [$bottomStartRow, $bottomEndRow],
+        ] as [$rFrom, $rTo]) {
+            $sheet->getStyle("{$sepLeftCol}{$rFrom}:{$sepLeftCol}{$rTo}")
+                ->getBorders()
+                ->getRight()
+                ->setBorderStyle(Border::BORDER_THICK)
+                ->getColor()
+                ->setRGB('000000');
+
+            $sheet->getStyle("{$sepRightCol}{$rFrom}:{$sepRightCol}{$rTo}")
+                ->getBorders()
+                ->getLeft()
+                ->setBorderStyle(Border::BORDER_THICK)
+                ->getColor()
+                ->setRGB('000000');
+        }
+
         // Mise en page A4 Paysage en vue Normale (évite le repli Portrait du Mode Protégé Excel) : 4 pages (B, B2, B1, B3)
         $sheet->getPageMargins()->setTop(0.35)->setBottom(0.35)->setLeft(0.3)->setRight(0.3);
         $sheet->getPageSetup()

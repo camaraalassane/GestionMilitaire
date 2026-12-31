@@ -192,12 +192,8 @@ const getRegionOptions = (currentVal) => {
     return base;
 };
 
-const getPositionOptions = (currentVal) => {
-    const base = [...(props.positionOptions || [])];
-    if (currentVal && !base.some(p => p.toLowerCase().trim() === String(currentVal).toLowerCase().trim())) {
-        base.unshift(currentVal);
-    }
-    return base;
+const getPositionOptions = () => {
+    return [...(props.positionOptions || [])];
 };
 
 const statutClean = computed(() => (form.statut || '').toLowerCase().trim());
@@ -399,8 +395,9 @@ const parsePropDate = (val) => {
 const rawInitStatut = (props.militaire.statut || 'actif').trim();
 const rawInitStatutLower = rawInitStatut.toLowerCase();
 const rawInitPos = (props.militaire.position_actuelle || '').trim();
+const officialInitPos = (props.positionOptions || []).find(p => p.toLowerCase().trim() === rawInitPos.toLowerCase()) || '';
 const initStatut = ['détaché', 'detache', 'stage', 'en stage', 'formation'].includes(rawInitStatutLower) ? 'actif' : rawInitStatut;
-const initPos = rawInitPos || (
+const initPos = officialInitPos || (
     ['détaché', 'detache'].includes(rawInitStatutLower) ? 'En détachement'
     : (['stage', 'en stage'].includes(rawInitStatutLower) ? 'En stage'
     : (rawInitStatutLower === 'formation' ? 'En formation' : ''))

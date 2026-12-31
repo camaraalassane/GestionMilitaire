@@ -187,12 +187,8 @@ const getRegionOptions = (currentVal) => {
     return base;
 };
 
-const getPositionOptions = (currentVal) => {
-    const base = [...(props.positionOptions || [])];
-    if (currentVal && !base.some(p => p.toLowerCase().trim() === String(currentVal).toLowerCase().trim())) {
-        base.unshift(currentVal);
-    }
-    return base;
+const getPositionOptions = () => {
+    return [...(props.positionOptions || [])];
 };
 
 const statutClean = computed(() => (form.statut || '').toLowerCase().trim());

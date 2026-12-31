@@ -219,7 +219,7 @@ const uniteFieldMeta = computed(() => {
             label: 'Position / Structure de détachement',
             placeholder: 'Sélectionner une position de détachement',
             filterPlaceholder: 'Rechercher une position de détachement...',
-            badge: 'Détachement uniquement — les 8 DRTTIA restent disponibles pour la région'
+            badge: 'Détachement (structures B, B1, B3 et encadrement détaché en école B2) — les 8 DRTTIA restent disponibles pour la région'
         };
     }
     if (isStage.value) {

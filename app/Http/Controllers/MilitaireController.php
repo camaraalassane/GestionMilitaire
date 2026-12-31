@@ -191,6 +191,16 @@ class MilitaireController extends Controller
                     ? [['label' => 'Écoles & Centres de Formation', 'items' => $formationItems]]
                     : SpaReferentiel::unitesFormationGroupedOptions();
 
+                $detFormationItems = !empty($formationItems)
+                    ? $formationItems
+                    : ($formationUniteOptions[0]['items'] ?? []);
+                if (!empty($detFormationItems)) {
+                    $detachementUniteOptions[] = [
+                        'label' => 'Écoles & Centres (Encadrement détaché — Tableau B2)',
+                        'items' => $detFormationItems,
+                    ];
+                }
+
                 // 3. Unités propres DTTIA réparties par les régions DRTTIA
                 $dttiaByRegion = [];
                 $dttiaGrouped = [];

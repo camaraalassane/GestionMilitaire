@@ -438,6 +438,14 @@ class SpaReferentiel
             $knownLower[$pLower] = true;
             $extrasClean[] = ['label' => $p, 'value' => $p];
         }
+        $formationOpts = self::unitesFormationGroupedOptions();
+        if (!empty($formationOpts[0]['items'])) {
+            $out[] = [
+                'label' => 'Écoles & Centres (Encadrement détaché — Tableau B2)',
+                'items' => $formationOpts[0]['items'],
+            ];
+        }
+
         if (!empty($extrasClean)) {
             $out[] = [
                 'label' => 'Autres positions de détachement existantes',

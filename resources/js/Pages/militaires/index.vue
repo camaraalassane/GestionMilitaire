@@ -449,15 +449,21 @@ const deleteMilitaire = () => {
                                 </template>
                             </Column>
 
-                            <!-- Colonne Nom & Prénom -->
-                            <Column field="nom" header="Nom & Prénom" style="min-width: 170px;">
+                            <!-- Colonne Nom & Prénom + Téléphone -->
+                            <Column field="nom" header="Nom & Prénom" style="min-width: 175px;">
                                 <template #body="slotProps">
-                                    <div class="flex items-center gap-1.5">
-                                        <Button :label="slotProps.data.nom + ' ' + slotProps.data.prenom"
-                                            class="p-button-link p-0 text-sky-900 hover:text-sky-700 font-bold text-left text-sm"
-                                            @click="viewMilitaire(slotProps.data.uuid)" />
-                                        <Badge v-if="slotProps.data.alertes_count > 0" value="!"
-                                            style="background: #f97316; color: white;" class="ml-1" />
+                                    <div class="space-y-0.5">
+                                        <div class="flex items-center gap-1.5">
+                                            <Button :label="slotProps.data.nom + ' ' + slotProps.data.prenom"
+                                                class="p-button-link p-0 text-sky-900 hover:text-sky-700 font-bold text-left text-sm"
+                                                @click="viewMilitaire(slotProps.data.uuid)" />
+                                            <Badge v-if="slotProps.data.alertes_count > 0" value="!"
+                                                style="background: #f97316; color: white;" class="ml-1" />
+                                        </div>
+                                        <div v-if="slotProps.data.telephone" class="text-[11px] text-slate-600 flex items-center gap-1 font-medium">
+                                            <i class="pi pi-phone text-[10px] text-sky-700"></i>
+                                            <span>{{ slotProps.data.telephone }}</span>
+                                        </div>
                                     </div>
                                 </template>
                             </Column>
@@ -494,13 +500,6 @@ const deleteMilitaire = () => {
                                 </template>
                             </Column>
 
-                            <!-- Colonne Téléphone -->
-                            <Column field="telephone" header="Téléphone" style="min-width: 120px;">
-                                <template #body="slotProps">
-                                    <span class="text-xs font-medium text-slate-700">{{ slotProps.data.telephone || '-' }}</span>
-                                </template>
-                            </Column>
-
                             <!-- Colonne Âge & Ancienneté -->
                             <Column header="Âge / Ancienneté" style="min-width: 145px;">
                                 <template #body="slotProps">
@@ -521,19 +520,18 @@ const deleteMilitaire = () => {
                                 </template>
                             </Column>
 
-                            <!-- Colonne Fonction passée -->
-                            <Column field="fonction_passee" header="Fonction passée" style="min-width: 120px;">
+                            <!-- Colonne Fonctions (actuelle & passée) -->
+                            <Column header="Fonctions" style="min-width: 165px;">
                                 <template #body="slotProps">
-                                    <span class="text-sm truncate block max-w-[100px]">{{ slotProps.data.fonction_passee
-                                        || '-' }}</span>
-                                </template>
-                            </Column>
-
-                            <!-- Colonne Fonction actuelle -->
-                            <Column field="fonction_actuelle" header="Fonction actuelle" style="min-width: 120px;">
-                                <template #body="slotProps">
-                                    <span class="text-sm truncate block max-w-[100px]">{{
-                                        slotProps.data.fonction_actuelle || '-' }}</span>
+                                    <div class="text-xs space-y-0.5 max-w-[175px]">
+                                        <div class="font-semibold text-slate-800 truncate" :title="slotProps.data.fonction_actuelle || '-'">
+                                            {{ slotProps.data.fonction_actuelle || '-' }}
+                                        </div>
+                                        <div v-if="slotProps.data.fonction_passee" class="text-[11px] text-slate-500 truncate"
+                                            :title="'Passée : ' + slotProps.data.fonction_passee">
+                                            Passée : {{ slotProps.data.fonction_passee }}
+                                        </div>
+                                    </div>
                                 </template>
                             </Column>
 

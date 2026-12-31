@@ -10,7 +10,6 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
-use PhpOffice\PhpSpreadsheet\Worksheet\SheetView;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SpaFemininSheet implements FromArray, WithTitle, WithStyles
@@ -94,13 +93,14 @@ class SpaFemininSheet implements FromArray, WithTitle, WithStyles
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($c))->setWidth(12.5);
         }
 
-        $sheet->getSheetView()->setView(SheetView::SHEETVIEW_PAGE_LAYOUT);
         $sheet->getPageMargins()->setTop(0.4)->setBottom(0.4)->setLeft(0.35)->setRight(0.35);
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToWidth(1)
             ->setFitToHeight(1);
+
+        $sheet->setSelectedCell('A1');
 
         return [];
     }

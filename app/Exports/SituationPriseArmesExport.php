@@ -10,7 +10,6 @@ use App\Exports\Sheets\SpaTableauxBSheet;
 use App\Exports\Sheets\SpaVariationSheet;
 use App\Models\RegistreOperationnel;
 use App\Services\SituationPriseArmeService;
-use App\Support\SpaReferentiel;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
@@ -238,11 +237,9 @@ class SituationPriseArmesExport implements WithMultipleSheets
             }
 
             $layoutMeta = SpaTableauxBSheet::computeLayoutMeta();
-            $spaColBreak = 2 + count(SpaReferentiel::regions());
             $tableauxColBreak = max(1, ((int) ($layoutMeta['rightStartCol'] ?? 14)) - 1);
 
             $sheetBreaks = [
-                'SPA' => [$spaColBreak],
                 'Tableaux ' => [$tableauxColBreak],
             ];
 

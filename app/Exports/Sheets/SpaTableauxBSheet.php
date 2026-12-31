@@ -10,7 +10,6 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
-use PhpOffice\PhpSpreadsheet\Worksheet\SheetView;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
@@ -160,17 +159,23 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
             $sheet->getRowDimension($r0)->setRowHeight(18);
             $sheet->getRowDimension($r0 + 1)->setRowHeight(17);
             $sheet->getRowDimension($rSpacer)->setRowHeight(8);
-            $sheet->getRowDimension($rHeader)->setRowHeight(36);
+            $sheet->getRowDimension($rHeader)->setRowHeight(42);
             for ($r = $rDataStart; $r <= $rTotal; $r++) {
                 $sheet->getRowDimension($r)->setRowHeight(15);
             }
 
-            // Largeurs de colonnes (identiques à la capture)
-            $sheet->getColumnDimension($cStart)->setWidth(9.5);
+            // Largeurs de colonnes ajustées pour garder PRESIDENCE / PRIMATURE sur 1 ligne tout en tenant sur 2 pages Paysage
+            $sheet->getColumnDimension($cStart)->setWidth(8.5);
             foreach ($unites as $uIdx => $uName) {
                 $colLetter = Coordinate::stringFromColumnIndex($c0 + 1 + $uIdx);
                 $len = mb_strlen($uName);
-                $width = $len >= 18 ? 13.5 : ($len >= 10 ? 11 : 9.5);
+                $width = match (true) {
+                    str_contains($uName, 'PRESIDENCE') || $len >= 18 => 14.5,
+                    str_contains($uName, 'PRIMATURE') => 13.0,
+                    $len >= 13 => 12.5,
+                    $len >= 10 => 11.0,
+                    default => 8.5,
+                };
                 $existing = $sheet->getColumnDimension($colLetter)->getWidth();
                 if ($existing < $width) {
                     $sheet->getColumnDimension($colLetter)->setWidth($width);
@@ -178,8 +183,7 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
             }
         }
 
-        // Ouverture en vue Mise en page A4 Paysage : 4 pages séparées (B, B2, B1, B3)
-        $sheet->getSheetView()->setView(SheetView::SHEETVIEW_PAGE_LAYOUT);
+        // Mise en page A4 Paysage en vue Normale (évite le repli Portrait du Mode Protégé Excel) : 4 pages (B, B2, B1, B3)
         $sheet->getPageMargins()->setTop(0.35)->setBottom(0.35)->setLeft(0.3)->setRight(0.3);
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
@@ -188,6 +192,7 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
             ->setFitToHeight(2);
 
         $sheet->setBreak('A' . ($meta['bottomStartRow'] - 1), Worksheet::BREAK_ROW);
+        $sheet->setSelectedCell('A1');
 
         return [];
     }

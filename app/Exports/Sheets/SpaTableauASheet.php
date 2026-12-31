@@ -10,7 +10,6 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
-use PhpOffice\PhpSpreadsheet\Worksheet\SheetView;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SpaTableauASheet implements FromArray, WithTitle, WithStyles
@@ -148,14 +147,15 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
         $sheet->getColumnDimension($recapCol1)->setWidth(15);
         $sheet->getColumnDimension($recapCol2)->setWidth(10);
 
-        // Ouverture directe en mode Mise en page A4 Paysage (Tableau A sur page 1, Récapitulatif sur page 2)
-        $sheet->getSheetView()->setView(SheetView::SHEETVIEW_PAGE_LAYOUT);
+        // Mise en page paysage A4 sur une seule page (première feuille conservée intacte)
         $sheet->getPageMargins()->setTop(0.4)->setBottom(0.4)->setLeft(0.35)->setRight(0.35);
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
-            ->setFitToWidth(2)
+            ->setFitToWidth(1)
             ->setFitToHeight(1);
+
+        $sheet->setSelectedCell('A1');
 
         return [];
     }

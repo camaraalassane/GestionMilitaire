@@ -206,5 +206,8 @@ class CorrectifsPerformanceEtRegistresTest extends TestCase
 
         $this->assertSame('GDD', SpaReferentiel::resolveGradeSpaCode('militaire', $grade->id, null));
         $this->assertSame('Général de Division (Test)', SpaReferentiel::gradesLibelles()['GDD'] ?? null);
+
+        $this->assertSame('EMGA', SpaReferentiel::normalizeUnite('EM/GA'));
+        $this->assertSame('MAECI', SpaReferentiel::normalizeUnite('EMBASSADEUR TURQUIE'));
     }
 }

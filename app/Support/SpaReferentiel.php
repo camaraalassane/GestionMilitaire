@@ -744,16 +744,41 @@ class SpaReferentiel
     private static function resoudreUnite(string $unite): ?string
     {
         $clean = mb_strtolower(preg_replace('/\s+/u', ' ', trim($unite)));
-        foreach (self::toutesUnites() as $u) {
+        $toutes = self::toutesUnites();
+
+        foreach ($toutes as $u) {
             $uClean = mb_strtolower(preg_replace('/\s+/u', ' ', trim($u)));
             if ($clean === $uClean) {
                 return $u;
             }
         }
-        // Correspondance tolérante sur apostrophes / ponctuation finale
-        $stripPunct = fn (string $s) => str_replace(['’', '\'', '.', ' '], ['', '', '', ''], mb_strtolower($s));
+
+        $aliases = [
+            'em/ga' => 'EMGA',
+            'embassadeur turquie' => 'MAECI',
+            'ambassadeur turquie' => 'MAECI',
+            'mscp' => 'MSPC',
+            'qg/police militaire' => 'QG POLICE MILITAIRE',
+            'ama-snj' => 'AMA SNJ',
+            'matcl' => 'MATD',
+            'm.a.t.c.l' => 'MATD',
+            'm.a.t.d' => 'MATD',
+            'dfm/mdac' => 'DFM (MDAC)',
+            'presidence de la republique' => 'PRESIDENCE',
+            'présidence de la république' => 'PRESIDENCE',
+            'ecole de guerre bko' => 'ECOLE DE GUERRE',
+            'école de guerre bko' => 'ECOLE DE GUERRE',
+            'eso/banankoro' => 'ESO',
+            'emat' => 'EMAT PRM',
+        ];
+        if (isset($aliases[$clean]) && in_array($aliases[$clean], $toutes, true)) {
+            return $aliases[$clean];
+        }
+
+        // Correspondance tolérante sur apostrophes / ponctuation finale / barres / tirets
+        $stripPunct = fn (string $s) => str_replace(['’', '\'', '.', '/', '-', ' '], ['', '', '', '', '', ''], mb_strtolower($s));
         $cleanStripped = $stripPunct($clean);
-        foreach (self::toutesUnites() as $u) {
+        foreach ($toutes as $u) {
             if ($cleanStripped === $stripPunct($u)) {
                 return $u;
             }

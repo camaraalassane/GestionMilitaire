@@ -76,7 +76,7 @@ const submit = () => {
 </script>
 
 <template>
-    <div class="h-screen flex items-center justify-center bg-gradient-to-br from-sky-950 via-sky-900 to-slate-950 relative overflow-hidden">
+    <main class="h-screen flex items-center justify-center bg-gradient-to-br from-sky-950 via-sky-900 to-slate-950 relative overflow-hidden">
         <!-- Formes décoratives animées + trame géométrique discrète -->
         <div class="absolute inset-0 overflow-hidden pointer-events-none">
             <div class="absolute -top-40 -right-40 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
@@ -179,7 +179,7 @@ const submit = () => {
                                     class="w-full !pl-9 pr-9 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
                                     :class="{ 'p-invalid': form.errors.password }"
                                     placeholder="••••••••" />
-                                <button type="button" @click="showPassword = !showPassword" class="absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-sky-600" aria-label="Afficher ou masquer le mot de passe">
+                                <button type="button" @click="showPassword = !showPassword" class="absolute right-1 top-1/2 flex h-7 w-7 items-center justify-center transform -translate-y-1/2 text-gray-500 hover:text-sky-600" aria-label="Afficher ou masquer le mot de passe">
                                     <AppIcon :name="showPassword ? 'eyeOff' : 'eye'" :size="16" />
                                 </button>
                             </div>
@@ -191,14 +191,14 @@ const submit = () => {
 
                         <!-- Remember & Forgot -->
                         <div class="flex items-center justify-between">
-                            <label class="flex items-center gap-1 cursor-pointer group">
-                                <Checkbox v-model="form.remember" :binary="true" class="scale-75" />
+                            <label class="flex min-h-6 items-center gap-1.5 cursor-pointer group">
+                                <Checkbox v-model="form.remember" :binary="true" />
                                 <span class="text-[11px] text-gray-600 group-hover:text-gray-800">Se souvenir</span>
                             </label>
                             <Link 
                                 v-if="canResetPassword" 
                                 :href="route('password.request')" 
-                                class="text-[11px] text-sky-600 hover:text-sky-700 hover:underline">
+                                class="inline-flex min-h-6 items-center text-[11px] text-sky-700 hover:underline">
                                 Mot de passe oublié ?
                             </Link>
                         </div>
@@ -230,7 +230,7 @@ const submit = () => {
                 <p class="text-white/40 text-[10px]">© {{ new Date().getFullYear() }} - Gestion Militaire (DTTIA)</p>
             </div>
         </div>
-    </div>
+    </main>
 </template>
 
 <style scoped>

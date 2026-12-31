@@ -186,7 +186,7 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
         // Bordure noire épaisse entre les tableaux de gauche (B, B1) et ceux de droite (B2, B3)
         $sepLeftCol = Coordinate::stringFromColumnIndex($meta['rightStartCol'] - 1);
         $sepRightCol = Coordinate::stringFromColumnIndex($meta['rightStartCol']);
-        $topEndRow = 4 + $gradesCount;
+        $topEndRow = 5 + $gradesCount;
         $bottomStartRow = $meta['bottomStartRow'];
         $bottomEndRow = $meta['totalRows'];
 

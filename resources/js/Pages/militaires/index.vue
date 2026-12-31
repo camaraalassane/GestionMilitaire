@@ -128,22 +128,41 @@ watch([() => filters.grade, () => filters.statut], () => {
     loadMilitaires(1);
 });
 
+const getDisplayStatut = (militaire) => {
+    const st = (militaire?.statut || '').toLowerCase().trim();
+    const pos = (militaire?.position_actuelle || '').toLowerCase().trim();
+
+    if (st.startsWith('déc') || st.startsWith('dec') || st.startsWith('mort')) return 'Décédé';
+    if (st.startsWith('radi')) return 'Radiation';
+    if (st.startsWith('retrait')) return 'Retraité';
+    if (st === 'déserteur' || st === 'deserteur') return 'Déserteur';
+    if (st === 'procédure en cours' || st === 'procedure en cours') return 'Procédure en cours';
+
+    if ((pos.includes('désert') || pos.includes('desert')) && !/r[eéè]int[eéè]gr/i.test(pos)) return 'Déserteur';
+    if (pos.includes('procédure') || pos.includes('procedure')) return 'Procédure en cours';
+    if (pos.includes('disparu')) return 'Porté disparu';
+    if (pos.includes('otage') && !pos.includes('ex-otage') && !pos.includes('ex otage')) return 'Otage';
+    if (pos.includes('détach') || pos.includes('detach') || st === 'détaché' || st === 'detache') return 'Détaché';
+    if (pos.includes('stage') || st === 'stage' || st === 'en stage') return 'Stage';
+    if (pos.includes('format') || st === 'formation') return 'Formation';
+    if (pos.includes('mission') || st === 'en mission') return 'En mission';
+
+    return 'Actif';
+};
+
 const getStatutStyle = (statut) => {
-    const styles = {
-        'actif': { background: '#7dd3fc', color: '#0369a1' },
-        'détaché': { background: '#dbeafe', color: '#1d4ed8' },
-        'detache': { background: '#dbeafe', color: '#1d4ed8' },
-        'retraité': { background: '#e5e7eb', color: '#374151' },
-        'déserteur': { background: '#fecaca', color: '#991b1b' },
-        'décédé': { background: '#fecaca', color: '#991b1b' },
-        'radiation': { background: '#fee2e2', color: '#991b1b' },
-        'radié': { background: '#fee2e2', color: '#991b1b' },
-        'formation': { background: '#bae6fd', color: '#0369a1' },
-        'stage': { background: '#fed7aa', color: '#c2410c' },
-        'procédure en cours': { background: '#fef3c7', color: '#92400e' },
-        'procedure en cours': { background: '#fef3c7', color: '#92400e' }
-    };
-    return styles[statut] || { background: '#e5e7eb', color: '#374151' };
+    const s = (statut || '').toLowerCase().trim();
+    if (s === 'actif') return { background: '#16a34a', color: '#ffffff' };
+    if (s.includes('détach') || s.includes('detach')) return { background: '#0284c7', color: '#ffffff' };
+    if (s.includes('stage')) return { background: '#d97706', color: '#ffffff' };
+    if (s.includes('format')) return { background: '#0369a1', color: '#ffffff' };
+    if (s.includes('mission')) return { background: '#7c3aed', color: '#ffffff' };
+    if (s.includes('procédure') || s.includes('procedure')) return { background: '#f59e0b', color: '#ffffff' };
+    if (s.includes('désert') || s.includes('desert') || s.includes('disparu') || s.includes('otage')) return { background: '#dc2626', color: '#ffffff' };
+    if (s.startsWith('retrait')) return { background: '#64748b', color: '#ffffff' };
+    if (s.startsWith('radi')) return { background: '#b91c1c', color: '#ffffff' };
+    if (s.startsWith('déc') || s.startsWith('dec') || s.startsWith('mort')) return { background: '#1e293b', color: '#ffffff' };
+    return { background: '#64748b', color: '#ffffff' };
 };
 
 const loadMilitaires = (page = 1) => {
@@ -452,11 +471,20 @@ const deleteMilitaire = () => {
                             </Column>
 
                             <!-- Colonne Unité & Région -->
-                            <Column header="Affectation" style="min-width: 160px;">
+                            <Column header="Affectation" style="min-width: 170px;">
                                 <template #body="slotProps">
-                                    <div class="text-xs">
-                                        <div class="font-semibold text-slate-800">{{ slotProps.data.unite || '-' }}</div>
-                                        <div class="text-slate-500 text-[11px]">{{ slotProps.data.region || '-' }}</div>
+                                    <div class="text-xs space-y-0.5">
+                                        <div class="font-semibold text-slate-800 truncate max-w-[170px]" :title="slotProps.data.unite || '-'">
+                                            {{ slotProps.data.unite || '-' }}
+                                        </div>
+                                        <div v-if="slotProps.data.region" class="text-sky-800 flex items-center gap-1 font-medium">
+                                            <i class="pi pi-map-marker text-[10px]"></i>
+                                            <span>{{ slotProps.data.region }}</span>
+                                        </div>
+                                        <div v-if="slotProps.data.position_actuelle" class="text-teal-700 flex items-center gap-1 font-medium">
+                                            <i class="pi pi-compass text-[10px]"></i>
+                                            <span class="truncate max-w-[170px]">{{ slotProps.data.position_actuelle }}</span>
+                                        </div>
                                     </div>
                                 </template>
                             </Column>
@@ -479,10 +507,10 @@ const deleteMilitaire = () => {
                             </Column>
 
                             <!-- Colonne Statut -->
-                            <Column header="Statut" style="min-width: 90px;">
+                            <Column header="Statut" style="min-width: 110px;">
                                 <template #body="slotProps">
-                                    <Tag :value="slotProps.data.statut" :style="getStatutStyle(slotProps.data.statut)"
-                                        class="text-xs" />
+                                    <Tag :value="getDisplayStatut(slotProps.data)" :style="getStatutStyle(getDisplayStatut(slotProps.data))"
+                                        class="text-xs uppercase font-medium" />
                                 </template>
                             </Column>
 

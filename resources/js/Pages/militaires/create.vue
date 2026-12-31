@@ -1210,7 +1210,6 @@ const cancel = () => {
                                         <Select id="position_actuelle"
                                                 v-model="form.position_actuelle"
                                                 :options="getPositionOptions(form.position_actuelle)"
-                                                :editable="true"
                                                 :filter="true"
                                                 filterPlaceholder="Rechercher une position..."
                                                 placeholder="Sélectionner une position (En activité, En détachement, En désertion...)"

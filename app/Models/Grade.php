@@ -194,6 +194,8 @@ class Grade extends Model
                     }
                 }
             }
+            // Clés les plus longues d'abord pour éviter qu'un sous-grade ("colonel") prime sur "lieutenant-colonel"
+            uksort(self::$retraiteCache, fn (string $a, string $b) => mb_strlen($b) <=> mb_strlen($a));
         }
 
         // 1. Recherche exacte

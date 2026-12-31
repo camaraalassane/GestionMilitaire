@@ -32,15 +32,18 @@ const loading = ref(false);
 
 // Style pour les badges selon le type de grade
 const getTypeStyle = (type) => {
+    const key = String(type || '').toLowerCase().trim();
     const styles = {
-        'Officier général': { background: '#fecaca', color: '#991b1b' },
-        'Officier supérieur': { background: '#fed7aa', color: '#c2410c' },
-        'Officier subalterne': { background: '#bae6fd', color: '#0369a1' },
-        'Sous-officier supérieur': { background: '#7dd3fc', color: '#0369a1' },
-        'Sous-officier subalterne': { background: '#7dd3fc', color: '#0369a1' },
-        'Militaires du rang': { background: '#e5e7eb', color: '#374151' }
+        'officier général': { background: '#fecaca', color: '#991b1b' },
+        'officier supérieur': { background: '#fed7aa', color: '#c2410c' },
+        'officier subalterne': { background: '#bae6fd', color: '#0369a1' },
+        'sous-officier supérieur': { background: '#7dd3fc', color: '#0369a1' },
+        'sous-officier subalterne': { background: '#7dd3fc', color: '#0369a1' },
+        'sous-officier': { background: '#7dd3fc', color: '#0369a1' },
+        'militaire du rang': { background: '#e5e7eb', color: '#374151' },
+        'militaires du rang': { background: '#e5e7eb', color: '#374151' }
     };
-    return styles[type] || { background: '#bae6fd', color: '#0369a1' };
+    return styles[key] || { background: '#bae6fd', color: '#0369a1' };
 };
 
 // Changement de page
@@ -174,6 +177,17 @@ const goBack = () => {
                                         </div>
                                         <div class="text-3xl font-bold text-sky-600">{{ statistiques.effectif_retraite }}</div>
                                         <small class="text-gray-500">militaires retraités</small>
+                                    </div>
+
+                                    <!-- Âge limite de retraite -->
+                                    <div class="border rounded-lg p-4 hover:border-sky-300 transition-all">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <i class="pi pi-calendar text-sky-500"></i>
+                                            <span class="font-medium text-gray-700">Âge limite de retraite</span>
+                                        </div>
+                                        <div class="text-2xl font-bold text-sky-600">
+                                            {{ grade.retraite_obligatoire ? grade.retraite_obligatoire + ' ans' : 'Non défini' }}
+                                        </div>
                                     </div>
                                 </div>
                             </template>

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Grade;
+use App\Models\Militaire;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class GradeController extends Controller
@@ -15,24 +17,8 @@ class GradeController extends Controller
     {
         $query = Grade::query();
 
-        // RECHERCHE AMÉLIORÉE AVEC GESTION DES ESPACES (CORRECTION SERVEUR)
         if ($request->filled('search')) {
-            // Supprime les espaces multiples et nettoie les bords
-            $search = preg_replace('/\s+/', ' ', $request->search);
-            $searchTerms = explode(' ', trim($search));
-            
-            $query->where(function($q) use ($searchTerms) {
-                foreach ($searchTerms as $term) {
-                    if (!empty($term)) {
-                        // Force l'application du AND entre chaque mot, mais OR entre les colonnes
-                        $q->where(function($subQ) use ($term) {
-                            $subQ->where('nom_grade', 'like', "%{$term}%")
-                                 ->orWhere('code_grade', 'like', "%{$term}%")
-                                 ->orWhere('type_grade', 'like', "%{$term}%");
-                        });
-                    }
-                }
-            });
+            $this->applyCaseInsensitiveSearch($query, (string) $request->search, ['nom_grade', 'code_grade', 'type_grade']);
         }
 
         // Filtre par type
@@ -44,7 +30,7 @@ class GradeController extends Controller
                 'militaires as effectif_total',
                 'militaires as effectif_actif' => fn ($q) => $q->enActivite(),
             ])
-            ->orderBy('ordre')
+            ->orderBy('ordre', 'desc')
             ->paginate(20)
             ->withQueryString()
             ->through(fn ($grade) => [
@@ -53,6 +39,8 @@ class GradeController extends Controller
                 'nom_grade' => $grade->nom_grade,
                 'type_grade' => $grade->type_grade,
                 'ordre' => $grade->ordre,
+                'retraite_obligatoire' => $grade->retraite_obligatoire,
+                'description' => $grade->description,
                 'effectif_actif' => $grade->effectif_actif,
                 'effectif_total' => $grade->effectif_total,
             ]);
@@ -83,27 +71,11 @@ class GradeController extends Controller
      */
     public function show(Request $request, Grade $grade)
     {
-        // Récupérer les militaires ayant ce grade avec recherche améliorée
+        // Récupérer les militaires ayant ce grade avec recherche insensible à la casse
         $militairesQuery = $grade->militaires()->enActivite();
-        
-        // RECHERCHE AMÉLIORÉE POUR LES MILITAIRES DANS LE GRADE (CORRECTION SERVEUR)
+
         if ($request->filled('search')) {
-            // Supprime les espaces multiples et nettoie les bords
-            $search = preg_replace('/\s+/', ' ', $request->search);
-            $searchTerms = explode(' ', trim($search));
-            
-            $militairesQuery->where(function($q) use ($searchTerms) {
-                foreach ($searchTerms as $term) {
-                    if (!empty($term)) {
-                        // Force l'application du AND entre chaque mot, mais OR entre les colonnes
-                        $q->where(function($subQ) use ($term) {
-                            $subQ->where('nom', 'like', "%{$term}%")
-                                 ->orWhere('prenom', 'like', "%{$term}%")
-                                 ->orWhere('matricule', 'like', "%{$term}%");
-                        });
-                    }
-                }
-            });
+            $this->applyCaseInsensitiveSearch($militairesQuery, (string) $request->search, ['nom', 'prenom', 'matricule']);
         }
         
         $militaires = $militairesQuery
@@ -136,6 +108,7 @@ class GradeController extends Controller
                 'nom_grade' => $grade->nom_grade,
                 'type_grade' => $grade->type_grade,
                 'ordre' => $grade->ordre,
+                'retraite_obligatoire' => $grade->retraite_obligatoire,
                 'description' => $grade->description,
             ],
             'militaires' => $militaires,
@@ -157,10 +130,11 @@ class GradeController extends Controller
             'nom_grade'  => 'required|string|max:100',
             'type_grade' => 'required|string|max:50',
             'ordre'      => 'required|integer|min:0|unique:grades,ordre',
+            'retraite_obligatoire' => 'nullable|integer|min:18|max:80',
             'description'=> 'nullable|string',
         ]);
 
-        $grade = Grade::create($validated);
+        Grade::create($validated);
 
         return redirect()->route('grades.index')
                          ->with('success', 'Grade créé avec succès.');
@@ -176,12 +150,57 @@ class GradeController extends Controller
             'nom_grade'  => 'required|string|max:100',
             'type_grade' => 'required|string|max:50',
             'ordre'      => 'required|integer|min:0|unique:grades,ordre,' . $grade->id,
+            'retraite_obligatoire' => 'nullable|integer|min:18|max:80',
             'description'=> 'nullable|string',
         ]);
 
-        $grade->update($validated);
+        $ancienNom = $grade->nom_grade;
+
+        DB::transaction(function () use ($grade, $validated, $ancienNom) {
+            $grade->update($validated);
+
+            // Maintenir la cohérence de grade_actuel sur les fiches liées si le libellé change
+            if ($ancienNom !== $validated['nom_grade']) {
+                DB::table('militaires')
+                    ->where(function ($q) use ($grade, $ancienNom) {
+                        $q->where('grade_id', $grade->id)
+                          ->orWhereRaw('TRIM(LOWER(grade_actuel)) = ?', [mb_strtolower(trim($ancienNom))]);
+                    })
+                    ->update([
+                        'grade_id' => $grade->id,
+                        'grade_actuel' => $validated['nom_grade'],
+                    ]);
+                Militaire::incrementCacheVersion();
+            }
+        });
 
         return redirect()->route('grades.index')
                          ->with('success', 'Grade mis à jour avec succès.');
+    }
+
+    /**
+     * Recherche multi-mots insensible à la casse (compatible PostgreSQL et SQLite).
+     *
+     * @param  string[]  $columns
+     */
+    private function applyCaseInsensitiveSearch($query, string $search, array $columns): void
+    {
+        $clean = preg_replace('/\s+/', ' ', trim($search));
+        if ($clean === '') {
+            return;
+        }
+
+        $terms = explode(' ', $clean);
+        $query->where(function ($q) use ($terms, $columns) {
+            foreach ($terms as $term) {
+                $like = '%' . mb_strtolower($term) . '%';
+                $q->where(function ($subQ) use ($columns, $like) {
+                    foreach ($columns as $idx => $col) {
+                        $method = $idx === 0 ? 'whereRaw' : 'orWhereRaw';
+                        $subQ->$method("LOWER(COALESCE({$col}, '')) LIKE ?", [$like]);
+                    }
+                });
+            }
+        });
     }
 }

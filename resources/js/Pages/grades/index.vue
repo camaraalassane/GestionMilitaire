@@ -47,6 +47,7 @@ const editForm = useForm({
     nom_grade: '',
     type_grade: null,
     ordre: null,
+    retraite_obligatoire: null,
     description: ''
 });
 
@@ -55,6 +56,7 @@ const form = useForm({
     nom_grade: '',
     type_grade: null,
     ordre: null,
+    retraite_obligatoire: null,
     description: ''
 });
 
@@ -65,15 +67,7 @@ const filters = reactive({
 
 const debouncedSearch = debounce(() => {
     loadGrades(1);
-}, 500);
-
-const onSearchInput = () => {
-    debouncedSearch();
-};
-
-const onFilterChange = () => {
-    loadGrades(1);
-};
+}, 400);
 
 watch(() => filters.search, () => {
     debouncedSearch();
@@ -84,15 +78,18 @@ watch(() => filters.type, () => {
 });
 
 const getTypeStyle = (type) => {
+    const key = String(type || '').toLowerCase().trim();
     const styles = {
-        'Officier général': { background: '#fecaca', color: '#991b1b' },
-        'Officier supérieur': { background: '#fed7aa', color: '#c2410c' },
-        'Officier subalterne': { background: '#bae6fd', color: '#0369a1' },
-        'Sous-officier supérieur': { background: '#7dd3fc', color: '#0369a1' },
-        'Sous-officier subalterne': { background: '#7dd3fc', color: '#0369a1' },
-        'Militaires du rang': { background: '#e5e7eb', color: '#374151' }
+        'officier général': { background: '#fecaca', color: '#991b1b' },
+        'officier supérieur': { background: '#fed7aa', color: '#c2410c' },
+        'officier subalterne': { background: '#bae6fd', color: '#0369a1' },
+        'sous-officier supérieur': { background: '#7dd3fc', color: '#0369a1' },
+        'sous-officier subalterne': { background: '#7dd3fc', color: '#0369a1' },
+        'sous-officier': { background: '#7dd3fc', color: '#0369a1' },
+        'militaire du rang': { background: '#e5e7eb', color: '#374151' },
+        'militaires du rang': { background: '#e5e7eb', color: '#374151' }
     };
-    return styles[type] || { background: '#bae6fd', color: '#0369a1' };
+    return styles[key] || { background: '#bae6fd', color: '#0369a1' };
 };
 
 const loadGrades = (page = 1) => {
@@ -178,6 +175,7 @@ const editGrade = (grade) => {
     editForm.nom_grade = grade.nom_grade;
     editForm.type_grade = grade.type_grade;
     editForm.ordre = grade.ordre;
+    editForm.retraite_obligatoire = grade.retraite_obligatoire ?? null;
     editForm.description = grade.description || '';
     editForm.clearErrors();
     showEditDialog.value = true;
@@ -269,8 +267,7 @@ const submitEdit = () => {
                                     <i class="pi pi-search" />
                                     <InputText v-model="filters.search" 
                                               placeholder="Rechercher un grade..." 
-                                              class="w-full"
-                                              @input="onSearchInput" />
+                                              class="w-full" />
                                 </span>
                             </div>
                             <!-- Filtre type -->
@@ -342,6 +339,14 @@ const submitEdit = () => {
                                 <template #body="slotProps">
                                     <Badge :value="slotProps.data.ordre" 
                                            style="background: #bae6fd; color: #0369a1;" />
+                                </template>
+                            </Column>
+
+                            <Column field="retraite_obligatoire" header="Retraite" style="width: 100px">
+                                <template #body="slotProps">
+                                    <span class="text-sm font-medium text-gray-700">
+                                        {{ slotProps.data.retraite_obligatoire ? slotProps.data.retraite_obligatoire + ' ans' : '—' }}
+                                    </span>
                                 </template>
                             </Column>
 
@@ -424,13 +429,24 @@ const submitEdit = () => {
 
                 <div class="field">
                     <label for="ordre" class="block text-sm font-medium text-gray-700 mb-1">
-                        Ordre * <span class="text-xs text-gray-500">(entier unique, plus petit = plus haut grade)</span>
+                        Ordre * <span class="text-xs text-gray-500">(entier unique, plus grand = plus haut grade)</span>
                     </label>
                     <InputNumber id="ordre" v-model="form.ordre" 
                                  :min="0" :step="1"
                                  :class="{ 'p-invalid': form.errors.ordre }"
                                  class="w-full" />
                     <small v-if="form.errors.ordre" class="text-red-600">{{ form.errors.ordre }}</small>
+                </div>
+
+                <div class="field">
+                    <label for="retraite_obligatoire" class="block text-sm font-medium text-gray-700 mb-1">
+                        Âge limite de retraite <span class="text-xs text-gray-500">(en années, optionnel)</span>
+                    </label>
+                    <InputNumber id="retraite_obligatoire" v-model="form.retraite_obligatoire"
+                                 :min="18" :max="80" :step="1"
+                                 :class="{ 'p-invalid': form.errors.retraite_obligatoire }"
+                                 class="w-full" />
+                    <small v-if="form.errors.retraite_obligatoire" class="text-red-600">{{ form.errors.retraite_obligatoire }}</small>
                 </div>
 
                 <div class="field">
@@ -490,13 +506,24 @@ const submitEdit = () => {
 
                 <div class="field">
                     <label for="edit_ordre" class="block text-sm font-medium text-gray-700 mb-1">
-                        Ordre * <span class="text-xs text-gray-500">(entier unique, plus petit = plus haut grade)</span>
+                        Ordre * <span class="text-xs text-gray-500">(entier unique, plus grand = plus haut grade)</span>
                     </label>
                     <InputNumber id="edit_ordre" v-model="editForm.ordre" 
                                  :min="0" :step="1"
                                  :class="{ 'p-invalid': editForm.errors.ordre }"
                                  class="w-full" />
                     <small v-if="editForm.errors.ordre" class="text-red-600">{{ editForm.errors.ordre }}</small>
+                </div>
+
+                <div class="field">
+                    <label for="edit_retraite_obligatoire" class="block text-sm font-medium text-gray-700 mb-1">
+                        Âge limite de retraite <span class="text-xs text-gray-500">(en années, optionnel)</span>
+                    </label>
+                    <InputNumber id="edit_retraite_obligatoire" v-model="editForm.retraite_obligatoire"
+                                 :min="18" :max="80" :step="1"
+                                 :class="{ 'p-invalid': editForm.errors.retraite_obligatoire }"
+                                 class="w-full" />
+                    <small v-if="editForm.errors.retraite_obligatoire" class="text-red-600">{{ editForm.errors.retraite_obligatoire }}</small>
                 </div>
 
                 <div class="field">

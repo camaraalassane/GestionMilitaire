@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Militaire;
 use App\Support\Distinctions;
+use App\Support\ReglesAvancement;
 use App\Support\SpaReferentiel;
 use App\Models\Grade;
 use App\Models\Region;
@@ -1149,45 +1150,6 @@ class MilitaireController extends Controller
         return Carbon::create($annee, 12, 31, 23, 59, 59);
     }
 
-    private function getDateAnciennetePromotion(Militaire $militaire, string $gradeCible)
-    {
-        $gradeActuel = $militaire->grade_actuel;
-        // Normalisation pour équivalences de grades
-        if ($gradeActuel === 'Sapeur 1ère classe') {
-            $gradeActuel = 'Soldat 1';
-        } elseif ($gradeActuel === 'Commissaire') {
-            $gradeActuel = 'Lieutenant';
-        }
-        $dateDernierePromotion = $militaire->date_derniere_promotion;
-        $dateEntreeService = $militaire->date_entree_service;
-
-        $regles = [
-            'Caporal'          => ['grade' => 'Soldat 1',         'annees' => 5, 'base' => 'entree'],
-            'Sergent'          => ['grade' => 'Caporal',          'annees' => 3, 'base' => 'promotion'],
-            'Sergent-Chef'     => ['grade' => 'Sergent',          'annees' => 2, 'base' => 'promotion'],
-            'Adjudant'         => ['grade' => 'Sergent-Chef',     'annees' => 3, 'base' => 'promotion'],
-            'Adjudant-Chef'    => ['grade' => 'Adjudant',         'annees' => 2, 'base' => 'promotion'],
-            'Lieutenant'       => ['grade' => 'Sous-lieutenant',  'annees' => 2, 'base' => 'promotion'],
-            'Capitaine'        => ['grade' => 'Lieutenant',       'annees' => 3, 'base' => 'promotion'],
-            'Commandant'       => ['grade' => 'Capitaine',        'annees' => 3, 'base' => 'promotion'],
-            'Lieutenant-colonel' => ['grade' => 'Commandant',    'annees' => 3, 'base' => 'promotion'],
-            'Colonel'          => ['grade' => 'Lieutenant-colonel','annees' => 3, 'base' => 'promotion'],
-            'Colonel-Major'    => ['grade' => 'Colonel',          'annees' => 6, 'base' => 'promotion'],
-        ];
-
-        foreach ($regles as $cible => $regle) {
-            if ($cible === $gradeCible && $regle['grade'] === $gradeActuel) {
-                if ($regle['base'] === 'entree' && $dateEntreeService) {
-                    return Carbon::parse($dateEntreeService)->addYears($regle['annees']);
-                } elseif ($regle['base'] === 'promotion' && $dateDernierePromotion) {
-                    return Carbon::parse($dateDernierePromotion)->addYears($regle['annees']);
-                }
-            }
-        }
-
-        return null;
-    }
-
     /**
      * Vérifie les promotions et supprime les alertes si la promotion est obtenue
      */
@@ -1195,20 +1157,10 @@ class MilitaireController extends Controller
     {
         if (!$militaire->estEnActivite()) return;
 
-        $grade = $militaire->grade_actuel;
-        // Normalisation pour équivalences de grades
-        if ($grade === 'Sapeur 1ère classe') {
-            $grade = 'Soldat 1';
-        } elseif ($grade === 'Commissaire') {
-            $grade = 'Lieutenant';
-        }
-        
-        $age = $militaire->age;
-        $ancienneteGrade = $militaire->ancienneteGrade;
         $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
         $certificatsObtenus = $militaire->relationLoaded('certificats')
-            ? $militaire->certificats->pluck('niveau_certificat')->toArray()
-            : $militaire->certificats()->pluck('niveau_certificat')->toArray();
+            ? $militaire->certificats->pluck('niveau_certificat')->filter()->values()->all()
+            : $militaire->certificats()->pluck('niveau_certificat')->filter()->values()->all();
 
         // Suppression en lot uniquement des alertes de promotion non lues pour préserver celles déjà consultées
         if (!$enLot) {
@@ -1220,76 +1172,18 @@ class MilitaireController extends Controller
 
         $dateProposition = $this->getDateProposition();
 
-        // Créer les alertes de promotion
-        if ($grade == 'Soldat 1' && in_array('CAT1', $certificatsObtenus) && $conditionsBase && $militaire->anciennete >= 5) {
-            $dateAnciennete = Carbon::parse($militaire->date_entree_service)->addYears(5);
-            $this->creerAlertePromotion($militaire, 'Caporal', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
+        $promo = ReglesAvancement::evaluerPromotion(
+            $militaire->grade_actuel,
+            $certificatsObtenus,
+            $militaire->date_naissance ? Carbon::parse($militaire->date_naissance) : null,
+            $militaire->date_entree_service ? Carbon::parse($militaire->date_entree_service) : null,
+            $militaire->date_derniere_promotion ? Carbon::parse($militaire->date_derniere_promotion) : null,
+            $dateProposition,
+            $conditionsBase
+        );
 
-        if ($grade == 'Caporal' && in_array('CAT1', $certificatsObtenus) && in_array('CAT2', $certificatsObtenus) && $conditionsBase) {
-            $certifCAT1 = $militaire->relationLoaded('certificats')
-                ? $militaire->certificats->where('niveau_certificat', 'CAT1')->first()
-                : $militaire->certificats()->where('niveau_certificat', 'CAT1')->first();
-            $dateAnciennete = null;
-            if ($certifCAT1 && $certifCAT1->pivot->date_obtention) {
-                $dateAnciennete = Carbon::parse($certifCAT1->pivot->date_obtention)->addYears(3);
-            }
-            $this->creerAlertePromotion($militaire, 'Sergent', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        $calcDateAnciennete = function ($annees) use ($militaire) {
-            $ref = $militaire->date_derniere_promotion ?? $militaire->date_grade_actuel ?? $militaire->date_entree_service;
-            return $ref ? Carbon::parse($ref)->addYears($annees) : null;
-        };
-
-        if ($grade == 'Caporal' && in_array('CAT1', $certificatsObtenus) && !in_array('CAT2', $certificatsObtenus) && $age >= 47 && $ancienneteGrade >= 3 && $conditionsBase) {
-            $dateAnciennete = $calcDateAnciennete(3);
-            $this->creerAlertePromotion($militaire, 'Caporal-chef', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Sergent' && $conditionsBase && $ancienneteGrade >= 2 && $militaire->anciennete >= 5) {
-            $dateAnciennete = $calcDateAnciennete(2);
-            $this->creerAlertePromotion($militaire, 'Sergent-Chef', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Sergent-Chef' && $conditionsBase && $ancienneteGrade >= 3) {
-            $dateAnciennete = $calcDateAnciennete(3);
-            $this->creerAlertePromotion($militaire, 'Adjudant', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Adjudant' && $conditionsBase && $ancienneteGrade >= 2) {
-            $dateAnciennete = $calcDateAnciennete(2);
-            $this->creerAlertePromotion($militaire, 'Adjudant-Chef', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Sous-lieutenant' && $ancienneteGrade >= 2) {
-            $dateAnciennete = $calcDateAnciennete(2);
-            $this->creerAlertePromotion($militaire, 'Lieutenant', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Lieutenant' && $ancienneteGrade >= 3) {
-            $dateAnciennete = $calcDateAnciennete(3);
-            $this->creerAlertePromotion($militaire, 'Capitaine', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Capitaine' && $ancienneteGrade >= 3) {
-            $dateAnciennete = $calcDateAnciennete(3);
-            $this->creerAlertePromotion($militaire, 'Commandant', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Commandant' && $ancienneteGrade >= 3) {
-            $dateAnciennete = $calcDateAnciennete(3);
-            $this->creerAlertePromotion($militaire, 'Lieutenant-colonel', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Lieutenant-colonel' && $ancienneteGrade >= 3) {
-            $dateAnciennete = $calcDateAnciennete(3);
-            $this->creerAlertePromotion($militaire, 'Colonel', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
-        }
-
-        if ($grade == 'Colonel' && $ancienneteGrade >= 6) {
-            $dateAnciennete = $calcDateAnciennete(6);
-            $this->creerAlertePromotion($militaire, 'Colonel-Major', $dateProposition, $dateAnciennete, $enLot, $buffer, $now);
+        if ($promo) {
+            $this->creerAlertePromotion($militaire, $promo['grade_cible'], $dateProposition, $promo['date_anciennete'], $enLot, $buffer, $now);
         }
     }
 
@@ -1300,13 +1194,17 @@ class MilitaireController extends Controller
     {
         if (!$militaire->estEnActivite()) return;
 
-        $grade = $militaire->grade_actuel;
-        $age = $militaire->age;
-        $anciennete = $militaire->anciennete;
-        $ancienneteGrade = $militaire->ancienneteGrade;
-        $certificatsObtenus = $militaire->relationLoaded('certificats')
-            ? $militaire->certificats->pluck('niveau_certificat')->toArray()
-            : $militaire->certificats()->pluck('niveau_certificat')->toArray();
+        $certificatsCollection = $militaire->relationLoaded('certificats')
+            ? $militaire->certificats
+            : $militaire->certificats()->get();
+        $certificatsObtenus = $certificatsCollection->pluck('niveau_certificat')->filter()->values()->all();
+        $certDates = [];
+        foreach ($certificatsCollection as $certItem) {
+            if ($certItem->niveau_certificat && !empty($certItem->pivot?->date_obtention)) {
+                $certDates[$certItem->niveau_certificat] = (string) $certItem->pivot->date_obtention;
+            }
+        }
+
         $conditionsBase = !$militaire->antecedent_judiciaire && !$militaire->antecedent_disciplinaire;
         $dateProposition = $this->getDateProposition();
 
@@ -1318,102 +1216,29 @@ class MilitaireController extends Controller
                 ->delete();
         }
 
-        // 1. APLI
-        if (!in_array('APLI', $certificatsObtenus)) {
-            if (in_array($grade, ['Sous-lieutenant', 'Lieutenant', 'Capitaine']) && !in_array('CFCU', $certificatsObtenus) && $age <= 50) {
-                $this->creerAlerteFormation($militaire, 'APLI', "Cour d'Application", $dateProposition, null, $enLot, $buffer, $now);
-            }
-        }
+        $formations = ReglesAvancement::evaluerFormations(
+            $militaire->grade_actuel,
+            $certificatsObtenus,
+            $certDates,
+            $militaire->date_naissance ? Carbon::parse($militaire->date_naissance) : null,
+            $militaire->date_entree_service ? Carbon::parse($militaire->date_entree_service) : null,
+            $militaire->date_derniere_promotion ? Carbon::parse($militaire->date_derniere_promotion) : null,
+            $dateProposition,
+            $conditionsBase,
+            (bool) $militaire->a_permis_conduire
+        );
 
-        // 2. CFCU
-        if (!in_array('CFCU', $certificatsObtenus)) {
-            if (in_array($grade, ['Lieutenant', 'Capitaine'])) {
-                if ($grade == 'Capitaine' || in_array('APLI', $certificatsObtenus)) {
-                    $this->creerAlerteFormation($militaire, 'CFCU', "Cour des Futurs Commandants d'Unité", $dateProposition, null, $enLot, $buffer, $now);
-                }
-            }
-        }
-
-        // 3. CAT1
-        if (!in_array('CAT1', $certificatsObtenus)) {
-            if (in_array($grade, ['Soldat 2', 'Soldat 1']) && $ancienneteGrade >= 5 && $conditionsBase) {
-                $dateConditions = Carbon::parse($militaire->date_entree_service)->addYears(5);
-                $this->creerAlerteFormation($militaire, 'CAT1', "Certificat d'Aptitude Technique Niveau 1", $dateProposition, $dateConditions, $enLot, $buffer, $now);
-            }
-        }
-
-        // 4. CAT2
-        if (!in_array('CAT2', $certificatsObtenus)) {
-            if ($grade == 'Caporal' && $age < 47 && $ancienneteGrade >= 3 && $conditionsBase && in_array('CAT1', $certificatsObtenus)) {
-                $certifCAT1 = $militaire->relationLoaded('certificats')
-                    ? $militaire->certificats->where('niveau_certificat', 'CAT1')->first()
-                    : $militaire->certificats()->where('niveau_certificat', 'CAT1')->first();
-                $dateConditions = null;
-                if ($certifCAT1 && $certifCAT1->pivot->date_obtention) {
-                    $dateConditions = Carbon::parse($certifCAT1->pivot->date_obtention)->addYears(3);
-                }
-                $this->creerAlerteFormation($militaire, 'CAT2', "Certificat d'Aptitude Technique Niveau 2", $dateProposition, $dateConditions, $enLot, $buffer, $now);
-            }
-        }
-
-        // 5. CIA
-        if (!in_array('CIA', $certificatsObtenus)) {
-            if (in_array($grade, ['Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef']) && $conditionsBase && $militaire->a_permis_conduire) {
-                $this->creerAlerteFormation($militaire, 'CIA', "Certificat Interarmes (CIA)", $dateProposition, null, $enLot, $buffer, $now);
-            }
-        }
-
-        // 6. BA1
-        if (!in_array('BA1', $certificatsObtenus)) {
-            if (in_array($grade, ['Sergent-Chef', 'Adjudant', 'Adjudant-Chef']) && in_array('CIA', $certificatsObtenus) && $conditionsBase && $anciennete >= 8) {
-                $certifCIA = $militaire->relationLoaded('certificats')
-                    ? $militaire->certificats->where('niveau_certificat', 'CIA')->first()
-                    : $militaire->certificats()->where('niveau_certificat', 'CIA')->first();
-                $dateConditions = null;
-                if ($certifCIA && $certifCIA->pivot->date_obtention) {
-                    $dateConditions = Carbon::parse($certifCIA->pivot->date_obtention)->addYears(3);
-                }
-                $this->creerAlerteFormation($militaire, 'BA1', "Brevet d'Arme N1", $dateProposition, $dateConditions, $enLot, $buffer, $now);
-            }
-        }
-
-        // 7. BA2
-        if (!in_array('BA2', $certificatsObtenus)) {
-            if (in_array($grade, ['Adjudant', 'Adjudant-Chef']) && in_array('BA1', $certificatsObtenus) && $conditionsBase) {
-                $certifBA1 = $militaire->relationLoaded('certificats')
-                    ? $militaire->certificats->where('niveau_certificat', 'BA1')->first()
-                    : $militaire->certificats()->where('niveau_certificat', 'BA1')->first();
-                $dateConditions = null;
-                if ($certifBA1 && $certifBA1->pivot->date_obtention) {
-                    $dateConditions = Carbon::parse($certifBA1->pivot->date_obtention)->addYears(3);
-                }
-                $this->creerAlerteFormation($militaire, 'BA2', "Brevet d'Arme N2", $dateProposition, $dateConditions, $enLot, $buffer, $now);
-            }
-        }
-
-        // 8. CEM
-        if (!in_array('CEM', $certificatsObtenus)) {
-            if (in_array($grade, ['Capitaine', 'Commandant'])) {
-                if (($grade === 'Capitaine' && $ancienneteGrade >= 3) || $grade === 'Commandant') {
-                    if ($age <= 45) {
-                        $this->creerAlerteFormation($militaire, 'CEM', "Cour d'État-Major", $dateProposition, null, $enLot, $buffer, $now);
-                    }
-                }
-            }
-        }
-
-        // 9. CERT_EM
-        if (!in_array('CERT_EM', $certificatsObtenus)) {
-            if ($grade == 'Commandant' && $age > 45) {
-                $this->creerAlerteFormation($militaire, 'CERT_EM', "Certificat d'État-Major", $dateProposition, null, $enLot, $buffer, $now);
-            }
-        }
-
-        // 10. ECOLE_GUERRE
-        if (!in_array('ECOLE_GUERRE', $certificatsObtenus)) {
-            if (in_array($grade, ['Lieutenant-colonel', 'Colonel', 'Colonel-Major']) && $ancienneteGrade >= 2 && $age <= 53) {
-                $this->creerAlerteFormation($militaire, 'ECOLE_GUERRE', "École de Guerre", $dateProposition, null, $enLot, $buffer, $now);
-            }
+        foreach ($formations as $f) {
+            $this->creerAlerteFormation(
+                $militaire,
+                $f['formation'],
+                $f['nom_formation'],
+                $dateProposition,
+                $f['date_conditions'],
+                $enLot,
+                $buffer,
+                $now
+            );
         }
     }
 

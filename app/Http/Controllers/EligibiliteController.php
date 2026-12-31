@@ -6,6 +6,7 @@ use App\Models\Militaire;
 use App\Models\Alerte;
 use App\Models\Grade;
 use App\Exports\EligibilitesExport;
+use App\Support\ReglesAvancement;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -173,137 +174,30 @@ class EligibiliteController extends Controller
             $dEntree = $m->date_entree_service;
             $dPromo = $m->date_derniere_promotion;
 
-            $certs = null;
-
-            // 1. PROMOTIONS
-            $gradeCible = null;
-            $dateAnciennete = null;
-            $promoDetail = '';
-
-            switch ($grade) {
-                case 'Soldat 1':
-                    if ($conditionsBase) {
-                        $anc = $dEntree ? $dEntree->diffInYears($refDate) : 0;
-                        if ($anc >= 5) {
-                            $certs = $m->certificats->pluck('niveau_certificat')->all();
-                            if (in_array('CAT1', $certs, true)) {
-                                $gradeCible = 'Caporal';
-                                $dateAnciennete = $dEntree->copy()->addYears(5);
-                            }
-                        }
-                    }
-                    break;
-
-                case 'Caporal':
-                    if ($conditionsBase) {
-                        $certs = $m->certificats->pluck('niveau_certificat')->all();
-                        $hasCAT1 = in_array('CAT1', $certs, true);
-                        if ($hasCAT1) {
-                            $hasCAT2 = in_array('CAT2', $certs, true);
-                            if ($hasCAT2) {
-                                $gradeCible = 'Sergent';
-                                $c1 = $m->certificats->firstWhere('niveau_certificat', 'CAT1');
-                                if ($c1 && $c1->pivot->date_obtention) {
-                                    $dateAnciennete = Carbon::parse($c1->pivot->date_obtention)->addYears(3);
-                                }
-                            } else {
-                                $age = $dNaissance ? $dNaissance->age : 0;
-                                if ($age >= 47) {
-                                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                                    if ($ancG >= 3) {
-                                        $gradeCible = 'Caporal-chef';
-                                        $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(3) : null;
-                                        $promoDetail = 'âge ≥ 47 ans';
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    break;
-
-                case 'Sergent':
-                    if ($conditionsBase) {
-                        $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                        if ($ancG >= 2) {
-                            $anc = $dEntree ? $dEntree->diffInYears($refDate) : 0;
-                            if ($anc >= 5) {
-                                $gradeCible = 'Sergent-Chef';
-                                $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(2) : ($dEntree ? $dEntree->copy()->addYears(2) : null);
-                            }
-                        }
-                    }
-                    break;
-
-                case 'Sergent-Chef':
-                    if ($conditionsBase) {
-                        $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                        if ($ancG >= 3) {
-                            $gradeCible = 'Adjudant';
-                            $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(3) : null;
-                        }
-                    }
-                    break;
-
-                case 'Adjudant':
-                    if ($conditionsBase) {
-                        $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                        if ($ancG >= 2) {
-                            $gradeCible = 'Adjudant-Chef';
-                            $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(2) : null;
-                        }
-                    }
-                    break;
-
-                case 'Sous-lieutenant':
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if ($ancG >= 2) {
-                        $gradeCible = 'Lieutenant';
-                        $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(2) : null;
-                    }
-                    break;
-
-                case 'Lieutenant':
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if ($ancG >= 3) {
-                        $gradeCible = 'Capitaine';
-                        $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(3) : null;
-                    }
-                    break;
-
-                case 'Capitaine':
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if ($ancG >= 3) {
-                        $gradeCible = 'Commandant';
-                        $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(3) : null;
-                    }
-                    break;
-
-                case 'Commandant':
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if ($ancG >= 3) {
-                        $gradeCible = 'Lieutenant-colonel';
-                        $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(3) : null;
-                    }
-                    break;
-
-                case 'Lieutenant-colonel':
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if ($ancG >= 3) {
-                        $gradeCible = 'Colonel';
-                        $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(3) : null;
-                    }
-                    break;
-
-                case 'Colonel':
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if ($ancG >= 6) {
-                        $gradeCible = 'Colonel-Major';
-                        $dateAnciennete = $dPromo ? $dPromo->copy()->addYears(6) : null;
-                    }
-                    break;
+            $certs = $m->certificats->pluck('niveau_certificat')->filter()->values()->all();
+            $certDates = [];
+            foreach ($m->certificats as $certItem) {
+                if ($certItem->niveau_certificat && !empty($certItem->pivot?->date_obtention)) {
+                    $certDates[$certItem->niveau_certificat] = (string) $certItem->pivot->date_obtention;
+                }
             }
 
-            if ($gradeCible) {
+            // 1. PROMOTIONS
+            $promo = ReglesAvancement::evaluerPromotion(
+                $grade,
+                $certs,
+                $dNaissance,
+                $dEntree,
+                $dPromo,
+                $refDate,
+                $conditionsBase
+            );
+
+            if ($promo) {
+                $gradeCible = $promo['grade_cible'];
+                $dateAnciennete = $promo['date_anciennete'];
+                $promoDetail = $promo['detail'];
+
                 if ($dateAnciennete && $dateAnciennete->year <= $refYear) {
                     $msg = "Proposable pour {$refYearStr} (ancienneté atteinte le " . $dateAnciennete->format('d/m/Y') . ")";
                 } elseif ($dateAnciennete) {
@@ -328,218 +222,38 @@ class EligibiliteController extends Controller
             }
 
             // 2. FORMATIONS
-            $age = null;
-            $anc = null;
-            $ancG = null;
+            $eligibleFormations = ReglesAvancement::evaluerFormations(
+                $grade,
+                $certs,
+                $certDates,
+                $dNaissance,
+                $dEntree,
+                $dPromo,
+                $refDate,
+                $conditionsBase,
+                (bool) $m->a_permis_conduire
+            );
 
-            // CAT1
-            if (($grade === 'Soldat 2' || $grade === 'Soldat 1') && $conditionsBase) {
-                $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                if ($ancG >= 5) {
-                    if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                    if (!in_array('CAT1', $certs, true)) {
-                        $dCond = $dEntree ? $dEntree->copy()->addYears(5) : null;
-                        $allFormations[] = [
-                            'militaire' => $makeMilitaireInfo($m, $grade),
-                            'formation' => 'CAT1',
-                            'nom_formation' => 'Certificat d\'Aptitude Technique Niveau 1',
-                            'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
-                            'date_estimation' => $datePropStr,
-                            'annee_proposition' => $refYearStr,
-                            'date_conditions' => $dCond ? $dCond->format('Y-m-d') : null,
-                        ];
-                        $formationCounts['CAT1'] = ($formationCounts['CAT1'] ?? 0) + 1;
-                    }
+            foreach ($eligibleFormations as $f) {
+                $dCond = $f['date_conditions'];
+                if ($dCond) {
+                    $suffixe = " (conditions remplies le " . $dCond->format('d/m/Y') . ")";
+                } elseif ($f['detail'] !== '') {
+                    $suffixe = " ({$f['detail']})";
+                } else {
+                    $suffixe = "";
                 }
-            }
 
-            // CAT2
-            if ($grade === 'Caporal' && $conditionsBase) {
-                if ($age === null) $age = $dNaissance ? $dNaissance->age : 0;
-                if ($age < 47) {
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if ($ancG >= 3) {
-                        if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                        if (!in_array('CAT2', $certs, true) && in_array('CAT1', $certs, true)) {
-                            $c1 = $m->certificats->firstWhere('niveau_certificat', 'CAT1');
-                            $dCond = ($c1 && $c1->pivot->date_obtention) ? Carbon::parse($c1->pivot->date_obtention)->addYears(3) : null;
-                            $allFormations[] = [
-                                'militaire' => $makeMilitaireInfo($m, $grade),
-                                'formation' => 'CAT2',
-                                'nom_formation' => 'Certificat d\'Aptitude Technique Niveau 2',
-                                'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
-                                'date_estimation' => $datePropStr,
-                                'annee_proposition' => $refYearStr,
-                                'date_conditions' => $dCond ? $dCond->format('Y-m-d') : null,
-                            ];
-                            $formationCounts['CAT2'] = ($formationCounts['CAT2'] ?? 0) + 1;
-                        }
-                    }
-                }
-            }
-
-            // CIA
-            if (in_array($grade, ['Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef'], true) && $conditionsBase && $m->a_permis_conduire) {
-                if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                if (!in_array('CIA', $certs, true)) {
-                    $allFormations[] = [
-                        'militaire' => $makeMilitaireInfo($m, $grade),
-                        'formation' => 'CIA',
-                        'nom_formation' => 'Certificat d\'Instruction d\'Armes',
-                        'message' => "Proposable pour {$refYearStr} (permis de conduire requis)",
-                        'date_estimation' => $datePropStr,
-                        'annee_proposition' => $refYearStr,
-                        'date_conditions' => null,
-                    ];
-                    $formationCounts['CIA'] = ($formationCounts['CIA'] ?? 0) + 1;
-                }
-            }
-
-            // BA1
-            if (in_array($grade, ['Sergent-Chef', 'Adjudant', 'Adjudant-Chef'], true) && $conditionsBase) {
-                $anc = $dEntree ? $dEntree->diffInYears($refDate) : 0;
-                if ($anc >= 8) {
-                    if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                    if (!in_array('BA1', $certs, true) && in_array('CIA', $certs, true)) {
-                        $c = $m->certificats->firstWhere('niveau_certificat', 'CIA');
-                        $dCond = ($c && $c->pivot->date_obtention) ? Carbon::parse($c->pivot->date_obtention)->addYears(3) : null;
-                        $allFormations[] = [
-                            'militaire' => $makeMilitaireInfo($m, $grade),
-                            'formation' => 'BA1',
-                            'nom_formation' => 'Brevet d\'Aptitude Niveau 1',
-                            'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
-                            'date_estimation' => $datePropStr,
-                            'annee_proposition' => $refYearStr,
-                            'date_conditions' => $dCond ? $dCond->format('Y-m-d') : null,
-                        ];
-                        $formationCounts['BA1'] = ($formationCounts['BA1'] ?? 0) + 1;
-                    }
-                }
-            }
-
-            // BA2
-            if (in_array($grade, ['Adjudant', 'Adjudant-Chef'], true) && $conditionsBase) {
-                if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                if (!in_array('BA2', $certs, true) && in_array('BA1', $certs, true)) {
-                    $c = $m->certificats->firstWhere('niveau_certificat', 'BA1');
-                    $dCond = ($c && $c->pivot->date_obtention) ? Carbon::parse($c->pivot->date_obtention)->addYears(3) : null;
-                    $allFormations[] = [
-                        'militaire' => $makeMilitaireInfo($m, $grade),
-                        'formation' => 'BA2',
-                        'nom_formation' => 'Brevet d\'Aptitude Niveau 2',
-                        'message' => "Proposable pour {$refYearStr}" . ($dCond ? " (conditions remplies le " . $dCond->format('d/m/Y') . ")" : ""),
-                        'date_estimation' => $datePropStr,
-                        'annee_proposition' => $refYearStr,
-                        'date_conditions' => $dCond ? $dCond->format('Y-m-d') : null,
-                    ];
-                    $formationCounts['BA2'] = ($formationCounts['BA2'] ?? 0) + 1;
-                }
-            }
-
-            // APLI
-            if (in_array($grade, ['Sous-lieutenant', 'Lieutenant', 'Capitaine'], true)) {
-                if ($age === null) $age = $dNaissance ? $dNaissance->age : 0;
-                if ($age <= 50) {
-                    if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                    if (!in_array('APLI', $certs, true) && !in_array('CFCU', $certs, true)) {
-                        $allFormations[] = [
-                            'militaire' => $makeMilitaireInfo($m, $grade),
-                            'formation' => 'APLI',
-                            'nom_formation' => 'Cour d\'Application',
-                            'message' => "Proposable pour {$refYearStr} (âge ≤ 50 ans)",
-                            'date_estimation' => $datePropStr,
-                            'annee_proposition' => $refYearStr,
-                            'date_conditions' => null,
-                        ];
-                        $formationCounts['APLI'] = ($formationCounts['APLI'] ?? 0) + 1;
-                    }
-                }
-            }
-
-            // CFCU
-            if (in_array($grade, ['Lieutenant', 'Capitaine'], true)) {
-                if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                if (!in_array('CFCU', $certs, true)) {
-                    if ($grade === 'Capitaine' || in_array('APLI', $certs, true)) {
-                        $cond = $grade === 'Capitaine' ? 'grade Capitaine' : 'APLI validé';
-                        $allFormations[] = [
-                            'militaire' => $makeMilitaireInfo($m, $grade),
-                            'formation' => 'CFCU',
-                            'nom_formation' => 'Cour des Futurs Commandants d\'Unité',
-                            'message' => "Proposable pour {$refYearStr} ({$cond})",
-                            'date_estimation' => $datePropStr,
-                            'annee_proposition' => $refYearStr,
-                            'date_conditions' => null,
-                        ];
-                        $formationCounts['CFCU'] = ($formationCounts['CFCU'] ?? 0) + 1;
-                    }
-                }
-            }
-
-            // CEM
-            if (in_array($grade, ['Capitaine', 'Commandant'], true)) {
-                if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                if (!in_array('CEM', $certs, true)) {
-                    $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                    if (($grade === 'Capitaine' && $ancG >= 3) || $grade === 'Commandant') {
-                        if ($age === null) $age = $dNaissance ? $dNaissance->age : 0;
-                        if ($age <= 45) {
-                            $allFormations[] = [
-                                'militaire' => $makeMilitaireInfo($m, $grade),
-                                'formation' => 'CEM',
-                                'nom_formation' => 'Cour d\'État-Major',
-                                'message' => "Proposable pour {$refYearStr} (âge ≤ 45 ans)",
-                                'date_estimation' => $datePropStr,
-                                'annee_proposition' => $refYearStr,
-                                'date_conditions' => null,
-                            ];
-                            $formationCounts['CEM'] = ($formationCounts['CEM'] ?? 0) + 1;
-                        }
-                    }
-                }
-            }
-
-            // Certificat d'État-Major (CERT_EM)
-            if ($grade === 'Commandant') {
-                if ($age === null) $age = $dNaissance ? $dNaissance->age : 0;
-                if ($age > 45) {
-                    if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                    if (!in_array('CERT_EM', $certs, true)) {
-                        $allFormations[] = [
-                            'militaire' => $makeMilitaireInfo($m, $grade),
-                            'formation' => 'CERT_EM',
-                            'nom_formation' => 'Certificat d\'État-Major',
-                            'message' => "Proposable pour {$refYearStr} (âge > 45 ans)",
-                            'date_estimation' => $datePropStr,
-                            'annee_proposition' => $refYearStr,
-                            'date_conditions' => null,
-                        ];
-                        $formationCounts['CERT_EM'] = ($formationCounts['CERT_EM'] ?? 0) + 1;
-                    }
-                }
-            }
-
-            // École de Guerre (ECOLE_GUERRE)
-            if (in_array($grade, ['Lieutenant-colonel', 'Colonel', 'Colonel-Major'], true)) {
-                $ancG = $dPromo ? $dPromo->diffInYears($refDate) : ($dEntree ? $dEntree->diffInYears($refDate) : 0);
-                if ($ancG >= 2) {
-                    if ($age === null) $age = $dNaissance ? $dNaissance->age : 0;
-                    if ($age <= 53) {
-                        if ($certs === null) $certs = $m->certificats->pluck('niveau_certificat')->all();
-                        if (!in_array('ECOLE_GUERRE', $certs, true)) {
-                            $allFormations[] = [
-                                'militaire' => $makeMilitaireInfo($m, $grade),
-                                'formation' => 'ECOLE_GUERRE',
-                                'nom_formation' => 'École de Guerre',
-                                'message' => "Proposable pour {$refYearStr} (âge ≤ 53 ans)",
-                                'date_estimation' => $datePropStr,
-                                'annee_proposition' => $refYearStr,
-                                'date_conditions' => null,
-                            ];
-                            $formationCounts['ECOLE_GUERRE'] = ($formationCounts['ECOLE_GUERRE'] ?? 0) + 1;
-                        }
-                    }
-                }
+                $allFormations[] = [
+                    'militaire' => $makeMilitaireInfo($m, $grade),
+                    'formation' => $f['formation'],
+                    'nom_formation' => $f['nom_formation'],
+                    'message' => "Proposable pour {$refYearStr}{$suffixe}",
+                    'date_estimation' => $datePropStr,
+                    'annee_proposition' => $refYearStr,
+                    'date_conditions' => $dCond ? $dCond->format('Y-m-d') : null,
+                ];
+                $formationCounts[$f['formation']] = ($formationCounts[$f['formation']] ?? 0) + 1;
             }
 
             // 3. RETRAITES (Optimisation : calcul uniquement pour les militaires proches de la retraite)
@@ -640,6 +354,7 @@ class EligibiliteController extends Controller
             ['id' => 'BA2', 'nom' => 'BA2 (Brevet d\'Arme N2)'],
             ['id' => 'APLI', 'nom' => 'APLI (Cour d\'Application)'],
             ['id' => 'CFCU', 'nom' => 'CFCU (Cour des Futurs Commandants)'],
+            ['id' => 'CEM', 'nom' => 'CEM (Cour d\'État-Major)'],
             ['id' => 'CERT_EM', 'nom' => 'Certificat d\'État-Major'],
             ['id' => 'ECOLE_GUERRE', 'nom' => 'École de Guerre'],
         ];

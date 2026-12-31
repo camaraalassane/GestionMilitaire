@@ -24,13 +24,13 @@ return new class extends Migration
         }
 
         // Remplissage automatique et immédiat des grade_id pour tous les militaires existants
+        // Sous-requête corrélée : syntaxe commune à PostgreSQL et SQLite (tests).
+        $correspond = 'LOWER(TRIM(militaires.grade_actuel)) IN (LOWER(TRIM(g.nom_grade)), LOWER(TRIM(g.code_grade)))';
         DB::statement("
-            UPDATE militaires m
-            SET grade_id = g.id
-            FROM grades g
-            WHERE (LOWER(TRIM(m.grade_actuel)) = LOWER(TRIM(g.nom_grade))
-               OR LOWER(TRIM(m.grade_actuel)) = LOWER(TRIM(g.code_grade)))
-              AND m.grade_id IS NULL
+            UPDATE militaires
+            SET grade_id = (SELECT MIN(g.id) FROM grades g WHERE {$correspond})
+            WHERE grade_id IS NULL
+              AND EXISTS (SELECT 1 FROM grades g WHERE {$correspond})
         ");
 
         // Index composé si statut_code existe

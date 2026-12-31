@@ -9,6 +9,7 @@ use App\Models\RegistreOperationnel;
 use App\Services\SituationPriseArmeService;
 use App\Support\SpaReferentiel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
@@ -41,8 +42,8 @@ class PriseArmeController extends Controller
             'variation' => $donnees['variation'],
             'registres' => $registres,
             'referentiel' => [
-                'regions' => SpaReferentiel::REGIONS,
-                'tableauxUnites' => SpaReferentiel::TABLEAUX_UNITES,
+                'regions' => SpaReferentiel::regions(),
+                'tableauxUnites' => SpaReferentiel::tableauxUnites(),
                 'toutesUnites' => SpaReferentiel::toutesUnites(),
                 'gradesSpa' => SpaReferentiel::GRADES_SPA,
                 'gradesMilitairesSpa' => SpaReferentiel::GRADES_MILITAIRES_SPA,
@@ -83,13 +84,16 @@ class PriseArmeController extends Controller
             return response()->json([]);
         }
 
-        $like = '%' . mb_strtolower($search) . '%';
-        $results = Militaire::query()
-            ->where(function ($q) use ($like) {
+        $query = Militaire::query();
+        foreach (preg_split('/\s+/u', mb_strtolower($search)) as $mot) {
+            $like = '%' . $mot . '%';
+            $query->where(function ($q) use ($like) {
                 $q->whereRaw('LOWER(matricule) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(nom) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(prenom) LIKE ?', [$like]);
-            })
+            });
+        }
+        $results = $query
             ->limit(15)
             ->get([
                 'id', 'matricule', 'nom', 'prenom', 'grade_actuel',
@@ -127,16 +131,26 @@ class PriseArmeController extends Controller
     public function updateRegistre(Request $request, RegistreOperationnel $registre)
     {
         $validated = $this->validateRegistre($request);
-        $registre->update($validated);
-
-        $this->synchroniserMilitaireSiApplicable($registre);
+        DB::transaction(function () use ($registre, $validated) {
+            // Annule d'abord l'effet de l'ancienne saisie, puis applique la nouvelle.
+            $this->restaurerMilitaire($registre);
+            $registre->fill($validated);
+            if ($registre->isDirty('matricule')) {
+                $registre->militaire_id = null;
+            }
+            $registre->save();
+            $this->synchroniserMilitaireSiApplicable($registre);
+        });
 
         return redirect()->back()->with('success', 'Entrée du registre mise à jour avec succès.');
     }
 
     public function destroyRegistre(RegistreOperationnel $registre)
     {
-        $registre->delete();
+        DB::transaction(function () use ($registre) {
+            $this->restaurerMilitaire($registre);
+            $registre->delete();
+        });
 
         return redirect()->back()->with('success', 'Entrée supprimée du registre.');
     }
@@ -167,6 +181,46 @@ class PriseArmeController extends Controller
         ]);
     }
 
+    private const CHAMPS_ETAT = ['statut', 'date_deces', 'circonstances_deces', 'motif_radiation'];
+
+    private const TYPES_AVEC_STATUT = [
+        RegistreOperationnel::TYPE_DECEDE,
+        RegistreOperationnel::TYPE_DESERTION,
+    ];
+
+    /**
+     * Rend au militaire l'état qu'il avait avant cette entrée de registre.
+     */
+    private function restaurerMilitaire(RegistreOperationnel $registre): void
+    {
+        $etat = $registre->etat_precedent;
+        if (!$etat || !$registre->militaire_id) {
+            return;
+        }
+
+        $autre = RegistreOperationnel::where('militaire_id', $registre->militaire_id)
+            ->whereKeyNot($registre->getKey())
+            ->whereIn('type_registre_code', self::TYPES_AVEC_STATUT)
+            ->latest('id')
+            ->first();
+
+        // Toujours revenir à l'état d'origine, puis réappliquer l'autre entrée s'il y en a une.
+        if ($militaire = Militaire::find($registre->militaire_id)) {
+            $militaire->forceFill($etat)->save();
+        }
+
+        if ($autre) {
+            if (!$autre->etat_precedent || $autre->id > $registre->id) {
+                $autre->etat_precedent = $etat;
+                $autre->saveQuietly();
+            }
+            $this->synchroniserMilitaireSiApplicable($autre);
+        }
+
+        $registre->etat_precedent = null;
+        $registre->saveQuietly();
+    }
+
     private function synchroniserMilitaireSiApplicable(RegistreOperationnel $registre): void
     {
         if (!$registre->militaire_id && empty($registre->matricule)) {
@@ -183,6 +237,13 @@ class PriseArmeController extends Controller
 
         if ($registre->militaire_id !== $militaire->id) {
             $registre->militaire_id = $militaire->id;
+            $registre->saveQuietly();
+        }
+
+        if (!$registre->etat_precedent && in_array($registre->type_registre_code, self::TYPES_AVEC_STATUT, true)) {
+            $registre->etat_precedent = collect(self::CHAMPS_ETAT)
+                ->mapWithKeys(fn ($champ) => [$champ => $militaire->getRawOriginal($champ)])
+                ->all();
             $registre->saveQuietly();
         }
 

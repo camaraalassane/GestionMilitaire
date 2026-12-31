@@ -2,6 +2,11 @@
 
 namespace App\Support;
 
+use App\Models\Militaire;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
 class SpaReferentiel
 {
     /**
@@ -177,16 +182,65 @@ class SpaReferentiel
     ];
 
     /**
+     * Régions issues de la page Configuration (repli sur la liste officielle).
+     *
+     * @return string[]
+     */
+    public static function regions(): array
+    {
+        return self::configuration()['regions'];
+    }
+
+    /**
+     * Unités des tableaux B, B2, B1, B3 issues de la page Configuration.
+     *
+     * @return array<string, string[]>
+     */
+    public static function tableauxUnites(): array
+    {
+        return self::configuration()['tableaux'];
+    }
+
+    private static function configuration(): array
+    {
+        // La version change à chaque modification d'une région ou d'une unité.
+        $v = Militaire::getCacheVersion();
+
+        return Cache::remember("v{$v}:spa:referentiel", 3600, function () {
+            $regions = self::REGIONS;
+            $tableaux = self::TABLEAUX_UNITES;
+
+            if (Schema::hasTable('regions') && Schema::hasTable('unites')) {
+                $db = DB::table('regions')->orderBy('ordre')->orderBy('code')->pluck('code')->all();
+                if ($db) {
+                    $regions = $db;
+                }
+
+                $rows = DB::table('unites')->whereNotNull('tableau_spa')->orderBy('id')->get(['nom', 'tableau_spa']);
+                if ($rows->isNotEmpty()) {
+                    foreach ($tableaux as $key => $officielles) {
+                        $noms = $rows->where('tableau_spa', $key)->pluck('nom')->all();
+                        // Ordre officiel d'abord, puis les unités ajoutées.
+                        $tableaux[$key] = array_values(array_merge(
+                            array_intersect($officielles, $noms),
+                            array_diff($noms, $officielles)
+                        ));
+                    }
+                }
+            }
+
+            return ['regions' => $regions, 'tableaux' => $tableaux];
+        });
+    }
+
+    /**
      * Retourne la liste plate de toutes les unités (41 structures).
      */
     public static function toutesUnites(): array
     {
-        return array_merge(
-            self::TABLEAUX_UNITES['B'],
-            self::TABLEAUX_UNITES['B2'],
-            self::TABLEAUX_UNITES['B1'],
-            self::TABLEAUX_UNITES['B3']
-        );
+        $t = self::tableauxUnites();
+
+        return array_merge($t['B'], $t['B2'], $t['B1'], $t['B3']);
     }
 
     /**
@@ -194,7 +248,7 @@ class SpaReferentiel
      */
     public static function regionsOptions(): array
     {
-        return array_map(fn (string $r) => ['label' => $r, 'value' => $r], self::REGIONS);
+        return array_map(fn (string $r) => ['label' => $r, 'value' => $r], self::regions());
     }
 
     /**
@@ -215,7 +269,7 @@ class SpaReferentiel
                 'label' => $label,
                 'items' => array_map(
                     fn (string $u) => ['label' => $u, 'value' => $u],
-                    self::TABLEAUX_UNITES[$key]
+                    self::tableauxUnites()[$key]
                 ),
             ];
         }
@@ -240,7 +294,7 @@ class SpaReferentiel
         $out = [];
         foreach ($groups as $key => $label) {
             $items = [];
-            foreach (self::TABLEAUX_UNITES[$key] as $u) {
+            foreach (self::tableauxUnites()[$key] as $u) {
                 $knownLower[mb_strtolower(trim($u))] = true;
                 $items[] = ['label' => $u, 'value' => $u];
             }
@@ -314,7 +368,7 @@ class SpaReferentiel
     {
         $excluded = [];
         foreach (['B', 'B1', 'B3'] as $k) {
-            foreach (self::TABLEAUX_UNITES[$k] as $u) {
+            foreach (self::tableauxUnites()[$k] as $u) {
                 $excluded[mb_strtolower(trim($u))] = true;
             }
         }
@@ -371,7 +425,7 @@ class SpaReferentiel
 
         $uniteToRegion = [];
         $bucket = [];
-        foreach (self::REGIONS as $reg) {
+        foreach (self::regions() as $reg) {
             $bucket[$reg] = [];
             foreach ($canonicalByRegion[$reg] ?? [] as $u) {
                 $key = mb_strtolower(trim($u));
@@ -415,7 +469,7 @@ class SpaReferentiel
 
         $byRegion = [];
         $grouped = [];
-        foreach (self::REGIONS as $reg) {
+        foreach (self::regions() as $reg) {
             $items = array_map(
                 fn (string $u) => ['label' => $u, 'value' => $u],
                 array_values($bucket[$reg])
@@ -523,19 +577,20 @@ class SpaReferentiel
             return null;
         }
         $clean = trim($region);
-        foreach (self::REGIONS as $r) {
+        $regions = self::regions();
+        foreach ($regions as $r) {
             if (mb_strtolower($clean) === mb_strtolower($r)) {
                 return $r;
             }
         }
         if (preg_match('/(?:drttia|dttia|r[eé]gion(?:\s+militaire)?)\s*(?:n[°o]?\s*)?([1-8])\b/iu', $clean, $m)) {
-            return 'DRTTIA N°' . $m[1];
+            return in_array('DRTTIA N°' . $m[1], $regions, true) ? 'DRTTIA N°' . $m[1] : null;
         }
         if (preg_match('/\b([1-8])\s*(?:[eè]re|[eè]me|e)\s*(?:r[eé]gion|rm)\b/iu', $clean, $m)) {
-            return 'DRTTIA N°' . $m[1];
+            return in_array('DRTTIA N°' . $m[1], $regions, true) ? 'DRTTIA N°' . $m[1] : null;
         }
         if (preg_match('/^(?:rm|r)\s*[-_°]?\s*([1-8])$/iu', $clean, $m)) {
-            return 'DRTTIA N°' . $m[1];
+            return in_array('DRTTIA N°' . $m[1], $regions, true) ? 'DRTTIA N°' . $m[1] : null;
         }
 
         return null;

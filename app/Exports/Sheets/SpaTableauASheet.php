@@ -26,7 +26,7 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
 
     public function array(): array
     {
-        $regions = SpaReferentiel::REGIONS;
+        $regions = SpaReferentiel::regions();
         $grades = SpaReferentiel::GRADES_SPA;
         $rowsData = $this->tableauA['rows'] ?? [];
         $totaux = $this->tableauA['totaux'] ?? [];
@@ -107,7 +107,9 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
         $sheet->getStyle('M5:N5')->getFont()->setBold(true);
         $sheet->getStyle('M10:N10')->getFont()->setBold(true);
 
-        foreach (range('A', 'N') as $col) {
+        $derniere = max(14, count(SpaReferentiel::regions()) + 6);
+        foreach (range(1, $derniere) as $i) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
             $sheet->getColumnDimension($col)->setWidth($col === 'A' ? 14 : 13);
         }
 

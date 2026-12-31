@@ -67,6 +67,7 @@ class MilitaireIndexFilterTest extends TestCase
             $table->string('grade_actuel')->nullable();
             $table->foreignId('grade_id')->nullable();
             $table->string('categorie')->nullable();
+            $table->string('type_personnel')->default('militaire');
             $table->date('date_derniere_promotion')->nullable();
             $table->string('specialite')->nullable();
             $table->string('position_actuelle')->nullable();

@@ -49,6 +49,7 @@ class RegistreOperationnel extends Model
         'lieu',
         'avis_medecin',
         'observations',
+        'etat_precedent',
     ];
 
     protected $casts = [
@@ -59,6 +60,7 @@ class RegistreOperationnel extends Model
         'date_engagement' => 'date',
         'date_evenement' => 'date',
         'date_avis_recherche' => 'date',
+        'etat_precedent' => 'array',
     ];
 
     protected static function booted(): void

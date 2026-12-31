@@ -98,10 +98,10 @@ class SituationPriseArmeService
         return Cache::remember($cacheKey, 1800, function () use ($annee, $regionFilterNorm) {
             $militaires = $this->chargerMilitairesBase();
 
-            $regions = SpaReferentiel::REGIONS;
+            $regions = SpaReferentiel::regions();
             $gradesSpa = SpaReferentiel::GRADES_SPA;
             $gradesMilitaires = SpaReferentiel::GRADES_MILITAIRES_SPA;
-            $tableauxDef = SpaReferentiel::TABLEAUX_UNITES;
+            $tableauxDef = SpaReferentiel::tableauxUnites();
 
             // 1. Initialisation Tableau "A" (SPA par DRTTIA) + Cartes H/D
             $tableauA = [];
@@ -803,6 +803,15 @@ class SituationPriseArmeService
      * Retourne la liste nominale pour la modale SPA (par grade, région ou unité, ou pertes d'un mois).
      */
     public function listerMilitairesFiltres(array $filters): array
+    {
+        ksort($filters);
+        $v = Militaire::getCacheVersion();
+        $cle = "v{$v}:spa:liste:" . md5(json_encode($filters));
+
+        return Cache::remember($cle, 600, fn () => $this->filtrerMilitaires($filters));
+    }
+
+    private function filtrerMilitaires(array $filters): array
     {
         $militaires = $this->chargerMilitairesBase();
 

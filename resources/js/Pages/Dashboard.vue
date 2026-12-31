@@ -8,8 +8,8 @@ import Button from 'primevue/button';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Tag from 'primevue/tag';
-import ProgressBar from 'primevue/progressbar';
 import Toast from 'primevue/toast';
+import DashboardCharts from '@/Components/DashboardCharts.vue';
 import { useToast } from 'primevue/usetoast';
 
 const props = defineProps({
@@ -18,6 +18,7 @@ const props = defineProps({
     grades: Array,
     initialSection: Object,
     statsAvancement: Object,
+    graphiques: Object,
 });
 
 const toast = useToast();
@@ -49,8 +50,6 @@ watch(() => props.statsAvancement, (newVal) => {
         if (newVal.total_proposables_n1 !== undefined) proposablesN1Total.value = newVal.total_proposables_n1;
     }
 }, { immediate: true });
-
-const gradesFiltres = computed(() => props.grades.filter(g => g.militaires_count > 0));
 
 const loadSection = (section) => {
     if (activeSection.value === section && sectionData.value) return;
@@ -132,11 +131,6 @@ const getAlerteClass = (type) => {
     return classes[type] || 'border-gray-200 bg-gray-50';
 };
 
-const calculerPourcentage = (count) => {
-    if (!props.statistiques || props.statistiques.militaires_actifs === 0) return 0;
-    return (count / props.statistiques.militaires_actifs) * 100;
-};
-
 const marquerAlerteVue = (alerteId) => {
     loadingStates.value[alerteId] = true;
     router.post(route('alertes.marquer-vue', alerteId), {}, {
@@ -167,7 +161,7 @@ const marquerAlerteVue = (alerteId) => {
             <h2 class="font-semibold text-xl text-white leading-tight">Tableau de bord</h2>
         </template>
 
-        <div class="py-12">
+        <div class="py-6">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6">
@@ -339,6 +333,8 @@ const marquerAlerteVue = (alerteId) => {
                         </div>
 
 
+                        <DashboardCharts class="mb-8" :grades="grades" :graphiques="graphiques" />
+
                         <div v-if="loading" class="text-center py-12">
                             <i class="pi pi-spin pi-spinner text-3xl text-sky-600"></i>
                             <p class="mt-2 text-gray-500">Chargement...</p>
@@ -453,37 +449,6 @@ const marquerAlerteVue = (alerteId) => {
                             </Card>
                         </div>
 
-                        <Card class="mt-8">
-                            <template #title>
-                                <div class="flex items-center gap-2">
-                                    <i class="pi pi-chart-bar"></i>
-                                    <span>Répartition par grade</span>
-                                </div>
-                            </template>
-                            <template #content>
-                                <DataTable :value="gradesFiltres" stripedRows responsiveLayout="scroll" class="p-datatable-sm">
-                                    <Column field="nom_grade" header="Grade">
-                                        <template #body="slotProps">
-                                            <div class="font-medium">{{ slotProps.data.nom_grade }}</div>
-                                            <small class="text-gray-500">{{ slotProps.data.type_grade }}</small>
-                                        </template>
-                                    </Column>
-                                    <Column field="militaires_count" header="Nombre">
-                                        <template #body="slotProps">
-                                            <Tag :value="slotProps.data.militaires_count" severity="info" />
-                                        </template>
-                                    </Column>
-                                    <Column header="Pourcentage">
-                                        <template #body="slotProps">
-                                            <div class="flex items-center gap-2">
-                                                <ProgressBar :value="calculerPourcentage(slotProps.data.militaires_count)" class="w-48 h-2" />
-                                                <span class="text-sm font-medium">{{ calculerPourcentage(slotProps.data.militaires_count).toFixed(1) }}%</span>
-                                            </div>
-                                        </template>
-                                    </Column>
-                                </DataTable>
-                            </template>
-                        </Card>
                     </div>
                 </div>
             </div>

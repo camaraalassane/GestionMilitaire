@@ -28,7 +28,7 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
     public function array(): array
     {
         $grades = SpaReferentiel::GRADES_MILITAIRES_SPA;
-        $def = SpaReferentiel::TABLEAUX_UNITES;
+        $def = SpaReferentiel::tableauxUnites();
         $rowsData = $this->tableauxB['rows'] ?? [];
         $totaux = $this->tableauxB['totaux'] ?? [];
 

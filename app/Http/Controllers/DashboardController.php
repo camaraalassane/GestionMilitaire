@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Militaire;
 use App\Models\Alerte;
 use App\Models\Grade;
+use App\Services\SituationPriseArmeService;
+use App\Support\SpaReferentiel;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
@@ -47,7 +49,8 @@ class DashboardController extends Controller
                 ] : null,
             ]);
 
-        $statistiques = Cache::remember('dashboard:statistiques_cards', 120, function () {
+        $v = Militaire::getCacheVersion();
+        $statistiques = Cache::remember("v{$v}:dashboard:statistiques_cards", 120, function () {
             return [
                 'total_militaires' => Militaire::count(),
                 'militaires_actifs' => Militaire::enActivite()->count(),
@@ -61,7 +64,6 @@ class DashboardController extends Controller
         // Calcul dynamique en temps réel pour une mise à jour instantanée sans attendre l'expiration du cache
         $statistiques['alertes_non_vues'] = Alerte::where('est_vue', false)->count();
 
-        $v = Militaire::getCacheVersion();
         $grades = Cache::remember("v{$v}:dashboard:grades_distribution", 3600, function () {
             return Grade::withCount(['militaires' => fn($q) => $q->enActivite()])
                 ->orderBy('ordre', 'desc')
@@ -88,6 +90,11 @@ class DashboardController extends Controller
             'alertesNonVues' => $alertesNonVues,
             'statistiques' => $statistiques,
             'grades' => $grades,
+            'graphiques' => Inertia::defer(fn () => Cache::remember(
+                "v{$v}:dashboard:graphiques",
+                3600,
+                fn () => $this->buildGraphiques()
+            )),
             'statsAvancement' => Inertia::defer(function () use ($v) {
                 return Cache::remember("v{$v}:dashboard:statistiques", 3600, function () {
                     $retraites = $this->getRetraitesBoth();
@@ -102,6 +109,50 @@ class DashboardController extends Controller
                 });
             }),
         ]);
+    }
+
+    /**
+     * Répartitions des militaires en activité, pour les graphiques.
+     */
+    private function buildGraphiques(): array
+    {
+        $rows = Militaire::enActivite()
+            ->toBase()
+            ->select('statut', 'region', 'sexe', 'date_naissance')
+            ->get();
+
+        $annee = (int) date('Y');
+        $ages = ['Moins de 25' => 0, '25–29' => 0, '30–34' => 0, '35–39' => 0, '40–44' => 0, '45–49' => 0, '50–54' => 0, '55 et plus' => 0];
+        $statuts = $regions = [];
+        $femmes = 0;
+
+        foreach ($rows as $r) {
+            $statut = mb_strtolower(trim((string) $r->statut)) ?: 'non renseigné';
+            $statuts[$statut] = ($statuts[$statut] ?? 0) + 1;
+
+            $region = SpaReferentiel::normalizeRegion($r->region) ?? 'Non précisée';
+            $regions[$region] = ($regions[$region] ?? 0) + 1;
+
+            $femmes += SituationPriseArmeService::estFeminin($r->sexe) ? 1 : 0;
+
+            if ($r->date_naissance) {
+                $age = $annee - (int) substr((string) $r->date_naissance, 0, 4);
+                $tranche = $age < 25 ? 0 : min(7, intdiv($age - 20, 5));
+                $ages[array_keys($ages)[$tranche]]++;
+            }
+        }
+
+        arsort($statuts);
+        ksort($regions, SORT_NATURAL);
+        $liste = fn (array $t) => collect($t)->map(fn ($n, $label) => ['label' => (string) $label, 'total' => $n])->values()->all();
+
+        return [
+            'statuts' => $liste($statuts),
+            'regions' => $liste($regions),
+            'ages' => $liste($ages),
+            'femmes' => $femmes,
+            'hommes' => $rows->count() - $femmes,
+        ];
     }
 
     /**
@@ -717,7 +768,7 @@ class DashboardController extends Controller
 
         Cache::forget('alertes:non_vues_count');
         Cache::forget('alertes:non_vues_count_gendarme');
-        Cache::forget('dashboard:statistiques_cards');
+        Cache::forget('v' . Militaire::getCacheVersion() . ':dashboard:statistiques_cards');
         Cache::forget('alertes:statistiques_globales');
 
         return request()->wantsJson() ? response()->json(['success' => true]) : redirect()->back()->with('success', 'Alerte marquée comme vue.');

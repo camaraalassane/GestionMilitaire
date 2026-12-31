@@ -1,0 +1,39 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Militaire;
+use App\Models\User;
+use Tests\Concerns\UsesThrowawaySqlite;
+use Tests\TestCase;
+
+class RegistreRestaurationTest extends TestCase
+{
+    use UsesThrowawaySqlite;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->useThrowawaySqlite();
+        $this->artisan('migrate:fresh');
+    }
+
+    public function test_supprimer_une_entree_de_deces_restaure_le_statut(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 1]));
+        $militaire = Militaire::create([
+            'matricule' => 'T-1', 'nom' => 'Test', 'prenom' => 'Un',
+            'statut' => 'actif', 'grade_actuel' => 'Caporal',
+        ]);
+
+        $this->post(route('prise-armes.registres.store'), [
+            'type_registre_code' => 3, 'matricule' => 'T-1', 'nom' => 'Test', 'date_evenement' => '2026-01-10',
+        ]);
+        $this->assertSame('décédé', $militaire->fresh()->statut);
+
+        $this->delete(route('prise-armes.registres.destroy', \App\Models\RegistreOperationnel::first()));
+
+        $this->assertSame('actif', $militaire->fresh()->statut);
+        $this->assertNull($militaire->fresh()->date_deces);
+    }
+}

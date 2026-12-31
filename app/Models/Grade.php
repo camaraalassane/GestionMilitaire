@@ -160,6 +160,14 @@ class Grade extends Model
 
     protected static function booted(): void
     {
+        $vider = function () {
+            \Illuminate\Support\Facades\Cache::forget('grades:ordered_desc');
+            self::$retraiteCache = null;
+            Militaire::incrementCacheVersion();
+        };
+        static::saved($vider);
+        static::deleted($vider);
+
         static::saved(fn() => self::clearCache());
         static::deleted(fn() => self::clearCache());
     }

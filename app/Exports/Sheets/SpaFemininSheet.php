@@ -26,7 +26,7 @@ class SpaFemininSheet implements FromArray, WithTitle, WithStyles
 
     public function array(): array
     {
-        $regions = SpaReferentiel::REGIONS;
+        $regions = SpaReferentiel::regions();
         $grades = SpaReferentiel::GRADES_MILITAIRES_SPA;
         $rowsData = $this->feminin['rows'] ?? [];
         $totaux = $this->feminin['totaux'] ?? [];
@@ -70,7 +70,9 @@ class SpaFemininSheet implements FromArray, WithTitle, WithStyles
         $sheet->getStyle('A4:J24')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle('A24:J24')->getFont()->setBold(true);
 
-        foreach (range('A', 'J') as $col) {
+        $derniere = max(10, count(SpaReferentiel::regions()) + 2);
+        foreach (range(1, $derniere) as $i) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
             $sheet->getColumnDimension($col)->setWidth(13);
         }
 

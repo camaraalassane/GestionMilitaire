@@ -46,7 +46,9 @@ class MilitaireController extends Controller
         $query = Militaire::query()
             ->leftJoin('grades', function ($join) {
                 $join->on('militaires.grade_id', '=', 'grades.id')
-                     ->orOn('militaires.grade_actuel', '=', 'grades.nom_grade');
+                     ->orOn(fn ($or) => $or
+                         ->whereNull('militaires.grade_id')
+                         ->whereColumn('militaires.grade_actuel', 'grades.nom_grade'));
             })
             ->search($search)
             ->filterGrade($gradeVal)
@@ -79,6 +81,8 @@ class MilitaireController extends Controller
                     'grade_actuel' => $militaire->grade_actuel,
                     'date_entree_service' => $militaire->date_entree_service?->format('d/m/Y'),
                     'date_derniere_promotion' => $militaire->date_derniere_promotion?->format('d/m/Y'),
+                    'unite' => $militaire->unite,
+                    'region' => $militaire->region,
                     'specialite' => $militaire->specialite,
                     'position_actuelle' => $militaire->position_actuelle,
                     'fonction_passee' => $militaire->fonction_passee,
@@ -270,6 +274,13 @@ class MilitaireController extends Controller
 
     public function store(Request $request)
     {
+        $request->validate([
+            'region' => 'nullable|string|max:150',
+            'unite' => 'nullable|string|max:150',
+            'affectations.*.region' => 'nullable|string|max:150',
+            'affectations.*.unite' => 'nullable|string|max:150',
+        ]);
+
         $isCivil = $request->input('type_personnel') === 'civil';
 
         if ($isCivil && !$request->filled('matricule')) {
@@ -587,6 +598,13 @@ class MilitaireController extends Controller
 
     public function update(Request $request, Militaire $militaire)
     {
+        $request->validate([
+            'region' => 'nullable|string|max:150',
+            'unite' => 'nullable|string|max:150',
+            'affectations.*.region' => 'nullable|string|max:150',
+            'affectations.*.unite' => 'nullable|string|max:150',
+        ]);
+
         $isCivil = $request->input('type_personnel') === 'civil';
 
         if ($isCivil && !$request->filled('matricule')) {

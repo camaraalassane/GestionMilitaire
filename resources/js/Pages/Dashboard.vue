@@ -358,8 +358,6 @@ const marquerAlerteVue = (alerteId) => {
                         </div>
 
 
-                        <DashboardCharts class="mb-8" :grades="grades" :graphiques="graphiques" />
-
                         <div v-if="loading" class="text-center py-12">
                             <i class="pi pi-spin pi-spinner text-3xl text-sky-600"></i>
                             <p class="mt-2 text-gray-500">Chargement...</p>
@@ -430,6 +428,8 @@ const marquerAlerteVue = (alerteId) => {
                             <i class="pi pi-info-circle text-4xl mb-2"></i>
                             <p>Sélectionnez une section ci-dessus</p>
                         </div>
+
+                        <DashboardCharts class="mt-8" :grades="grades" :graphiques="graphiques" />
 
                         <div class="mt-8">
                             <Card>

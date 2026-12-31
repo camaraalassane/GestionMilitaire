@@ -1517,7 +1517,10 @@ class MilitaireController extends Controller
                 continue;
             }
 
-            $anneeNaissance = (int) substr((string) $m->date_naissance, 0, 4);
+            $rawDate = (string) $m->date_naissance;
+            $anneeNaissance = preg_match('/^\d{4}/', $rawDate)
+                ? (int) substr($rawDate, 0, 4)
+                : (int) Carbon::parse($rawDate)->year;
             if ($anneeNaissance <= 0) {
                 continue;
             }

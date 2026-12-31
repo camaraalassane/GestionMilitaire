@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Grade;
 use App\Models\Militaire;
+use App\Models\Region;
 use App\Models\RegistreOperationnel;
 use App\Models\User;
 use App\Support\SpaReferentiel;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\UsesThrowawaySqlite;
 use Tests\TestCase;
 
@@ -102,5 +105,59 @@ class CorrectifsPerformanceEtRegistresTest extends TestCase
 
         $response->assertOk();
         $this->assertStringContainsString('T-20', $response->getContent());
+    }
+
+    public function test_retraites_n_et_n1_sont_calcules_correctement_en_un_passage(): void
+    {
+        Grade::firstOrCreate(
+            ['nom_grade' => 'Caporal'],
+            ['code_grade' => 'CAL', 'type_grade' => 'militaire du rang', 'ordre' => 3, 'retraite_obligatoire' => 50]
+        );
+
+        $annee = (int) now()->year;
+        $retN = Militaire::create([
+            'matricule' => 'RET-N', 'nom' => 'Retraite', 'prenom' => 'AnneeN',
+            'statut' => 'actif', 'grade_actuel' => 'Caporal',
+            'date_naissance' => ($annee - 50) . '-05-15',
+        ]);
+        $retN1 = Militaire::create([
+            'matricule' => 'RET-N1', 'nom' => 'Retraite', 'prenom' => 'AnneeN1',
+            'statut' => 'actif', 'grade_actuel' => 'Caporal',
+            'date_naissance' => ($annee + 1 - 50) . '-05-15',
+        ]);
+        Militaire::create([
+            'matricule' => 'JEUNE-1', 'nom' => 'Actif', 'prenom' => 'Jeune',
+            'statut' => 'actif', 'grade_actuel' => 'Caporal',
+            'date_naissance' => ($annee - 30) . '-05-15',
+        ]);
+
+        $this->get(route('militaires.index', ['statut' => 'retraites_n']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('militaires.data', 1)
+                ->where('militaires.data.0.matricule', $retN->matricule)
+                ->where('statistiques.retraites_n', 1)
+                ->where('statistiques.retraites_n1', 1)
+            );
+
+        $this->get(route('militaires.index', ['statut' => 'retraites_n1']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('militaires.data', 1)
+                ->where('militaires.data.0.matricule', $retN1->matricule)
+            );
+    }
+
+    public function test_normalisation_region_a_deux_chiffres_apres_ajout_en_configuration(): void
+    {
+        Region::create([
+            'code' => 'DRTTIA N°10',
+            'nom' => '10ème Région',
+            'ordre' => 10,
+        ]);
+
+        $this->assertSame('DRTTIA N°10', SpaReferentiel::normalizeRegion('10ème région'));
+        $this->assertSame('DRTTIA N°10', SpaReferentiel::normalizeRegion('RM10'));
+        $this->assertSame('DRTTIA N°10', SpaReferentiel::normalizeRegion('DRTTIA 10'));
     }
 }

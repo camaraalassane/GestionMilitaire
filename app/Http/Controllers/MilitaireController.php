@@ -1401,21 +1401,32 @@ class MilitaireController extends Controller
     private function creerAlertePromotion(Militaire $militaire, string $gradeCible, $dateProposition, $dateAnciennete, bool $enLot = false, ?array &$buffer = null, $now = null): void
     {
         $anneeProposition = $dateProposition->format('Y');
-        $dateAncienneteTexte = $dateAnciennete ? $dateAnciennete->format('d/m/Y') : 'conditions remplies';
-        $message = "Proposable pour {$anneeProposition} (ancienneté atteinte le {$dateAncienneteTexte}) - Promotion à {$gradeCible}";
+        $detailAnciennete = $dateAnciennete
+            ? 'ancienneté atteinte le ' . $dateAnciennete->format('d/m/Y')
+            : 'conditions remplies';
+        $message = "Proposable pour {$anneeProposition} ({$detailAnciennete}) - Promotion à {$gradeCible}";
         $this->creerAlerte($militaire, 'promotion', $message, $dateProposition, $enLot, $buffer, $now);
     }
 
     private function creerAlerteFormation(Militaire $militaire, string $formation, string $nomFormation, $dateProposition, $dateConditions, bool $enLot = false, ?array &$buffer = null, $now = null): void
     {
         $anneeProposition = $dateProposition->format('Y');
-        $dateConditionsTexte = $dateConditions ? $dateConditions->format('d/m/Y') : 'conditions remplies';
-        $message = "Proposable pour {$anneeProposition} (conditions remplies le {$dateConditionsTexte}) - Formation {$nomFormation}";
+        $detailConditions = $dateConditions
+            ? 'conditions remplies le ' . $dateConditions->format('d/m/Y')
+            : 'conditions remplies';
+        $message = "Proposable pour {$anneeProposition} ({$detailConditions}) - Formation {$nomFormation}";
         $this->creerAlerte($militaire, 'formation', $message, $dateProposition, $enLot, $buffer, $now);
     }
 
     private function verifierRetraite(Militaire $militaire, bool $enLot = false, ?array &$buffer = null, $now = null): void
     {
+        if (!$enLot) {
+            Alerte::where('militaire_id', $militaire->id)
+                ->where('type_alerte', 'retraite')
+                ->where('est_vue', false)
+                ->delete();
+        }
+
         $dateRetraite = $militaire->calculerDateRetraite();
 
         if ($dateRetraite) {
@@ -1434,47 +1445,41 @@ class MilitaireController extends Controller
         $echeance = $dateEcheance ?? Carbon::now()->addDays(2);
 
         if ($buffer !== null) {
-            $buffer[] = [
-                'militaire_id'  => $militaire->id,
-                'type_alerte'   => $type,
-                'message'       => $message,
-                'date_echeance' => $echeance,
-                'est_vue'       => false,
-                'created_at'    => $now ?? now(),
-                'updated_at'    => $now ?? now(),
-            ];
+            $dedupKey = "{$militaire->id}|{$type}|{$message}";
+            if (!isset($buffer[$dedupKey])) {
+                $buffer[$dedupKey] = [
+                    'militaire_id'  => $militaire->id,
+                    'type_alerte'   => $type,
+                    'message'       => $message,
+                    'date_echeance' => $echeance,
+                    'est_vue'       => false,
+                    'created_at'    => $now ?? now(),
+                    'updated_at'    => $now ?? now(),
+                ];
+            }
             return;
         }
 
-        if ($enLot) {
-            Alerte::create([
-                'militaire_id'  => $militaire->id,
-                'type_alerte'   => $type,
-                'message'       => $message,
-                'date_echeance' => $echeance,
-                'est_vue'       => false,
-            ]);
-            return;
-        }
-
-        $alerte = Alerte::where('militaire_id', $militaire->id)
+        $existantes = Alerte::where('militaire_id', $militaire->id)
             ->where('type_alerte', $type)
             ->where('message', $message)
-            ->first();
+            ->orderBy('id')
+            ->get();
 
-        if ($alerte) {
-            if ($alerte->est_vue) {
-                $alerte->update(['est_vue' => false]);
+        if ($existantes->isNotEmpty()) {
+            if ($existantes->count() > 1) {
+                Alerte::whereIn('id', $existantes->slice(1)->pluck('id'))->delete();
             }
-        } else {
-            Alerte::create([
-                'militaire_id'  => $militaire->id,
-                'type_alerte'   => $type,
-                'message'       => $message,
-                'date_echeance' => $echeance,
-                'est_vue'       => false,
-            ]);
+            return;
         }
+
+        Alerte::create([
+            'militaire_id'  => $militaire->id,
+            'type_alerte'   => $type,
+            'message'       => $message,
+            'date_echeance' => $echeance,
+            'est_vue'       => false,
+        ]);
     }
 
     /**

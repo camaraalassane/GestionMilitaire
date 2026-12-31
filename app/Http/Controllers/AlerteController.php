@@ -10,6 +10,7 @@ use Inertia\Inertia;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class AlerteController extends Controller
 {
@@ -278,48 +279,52 @@ class AlerteController extends Controller
      */
     public function genererAlertes()
     {
-        // 1. Basculer automatiquement en 'retraité' les militaires ayant dépassé la limite d'âge de leur grade
-        $this->actualiserStatutRetraites();
+        $lock = Cache::lock('alertes:generer_lock', 60);
 
-        // 2. Vider et réinitialiser la table des alertes pour générer à neuf et ultra-rapidement
-        Alerte::query()->delete();
+        $executer = function () {
+            // 1. Basculer automatiquement en 'retraité' les militaires ayant dépassé la limite d'âge de leur grade
+            $this->actualiserStatutRetraites();
 
-        // 3. Générer l'ensemble de toutes les alertes via le vérificateur complet (Promotions, Formations, Retraites, Contrats)
-        // en préchargeant certificats et contrats pour éliminer les requêtes N+1 et insérer par paquets ultra-rapides
-        $militaireController = app(MilitaireController::class);
-        $buffer = [];
-        $now = now();
+            // 2. Régénérer toutes les alertes dans une transaction atomique et sans doublons
+            $militaireController = app(MilitaireController::class);
+            $buffer = [];
+            $now = now();
 
-        Militaire::enActivite()
-            ->with(['certificats', 'contratActif', 'contrats'])
-            ->chunkById(500, function ($militaires) use ($militaireController, &$buffer, $now) {
-                foreach ($militaires as $militaire) {
-                    $militaireController->verifierAlertes($militaire, true, $buffer, $now);
-                }
-                if (!empty($buffer)) {
-                    foreach (array_chunk($buffer, 500) as $chunk) {
-                        Alerte::insert($chunk);
+            Militaire::enActivite()
+                ->with(['certificats', 'contratActif', 'contrats'])
+                ->chunkById(500, function ($militaires) use ($militaireController, &$buffer, $now) {
+                    foreach ($militaires as $militaire) {
+                        $militaireController->verifierAlertes($militaire, true, $buffer, $now);
                     }
-                    $buffer = [];
+                });
+
+            $lignes = array_values(array_filter(
+                $buffer,
+                fn (array $row) => ($row['type_alerte'] ?? null) !== 'mutation'
+            ));
+
+            DB::transaction(function () use ($lignes) {
+                Alerte::query()->delete();
+
+                foreach (array_chunk($lignes, 500) as $chunk) {
+                    Alerte::insert($chunk);
                 }
             });
 
-        if (!empty($buffer)) {
-            foreach (array_chunk($buffer, 500) as $chunk) {
-                Alerte::insert($chunk);
-            }
-            $buffer = [];
+            // 3. Purger les caches statistiques et compteurs
+            Cache::forget('alertes:non_vues_count');
+            Cache::forget('alertes:non_vues_count_gendarme');
+            Cache::forget('dashboard:statistiques_cards');
+            Cache::forget('alertes:statistiques_globales');
+            Militaire::incrementCacheVersion();
+        };
+
+        try {
+            $lock->block(5, $executer);
+        } catch (\Throwable $e) {
+            // Si le driver de cache ne supporte pas les verrous atomiques, exécuter directement la transaction
+            $executer();
         }
-
-        // Purger les alertes de mutations éventuelles (réservées à la Gendarmerie)
-        Alerte::where('type_alerte', 'mutation')->delete();
-
-        // 3. Purger les caches statistiques et compteurs
-        Cache::forget('alertes:non_vues_count');
-        Cache::forget('alertes:non_vues_count_gendarme');
-        Cache::forget('dashboard:statistiques_cards');
-        Cache::forget('alertes:statistiques_globales');
-        Militaire::incrementCacheVersion();
 
         $totalNonVues = Alerte::where('type_alerte', '!=', 'mutation')->where('est_vue', false)->count();
 

@@ -50,14 +50,13 @@ const categorieOptions = [
 const categorieFormOptions = categorieOptions.filter(o => o.value !== null);
 
 const tableauSpaOptions = [
-    { label: '-- Aucun (hors tableaux B/B1/B2/B3) --', value: null },
     { label: 'Tableau B — Institutions & Commandements', value: 'B' },
     { label: 'Tableau B1 — Structures & Organismes Spécialisés', value: 'B1' },
     { label: 'Tableau B2 — Directions, Écoles & Stages', value: 'B2' },
     { label: 'Tableau B3 — Autres Structures & Ministères', value: 'B3' },
 ];
 
-const typeUniteOptions = [
+const baseTypeUniteOptions = [
     'Compagnie / CCL',
     'Compagnie / CTA',
     'Compagnie / CIM',
@@ -68,11 +67,23 @@ const typeUniteOptions = [
     'GTIA',
     'Institution / Commandement',
     'Structure / Organisme spécialisé',
+    'Structure de détachement',
     'Ministère / Organisme partenaire',
     'École / Centre de formation',
+    'École / Instruction',
     'Stage',
     'Unité DTTIA',
 ];
+
+const typeUniteFormOptions = computed(() => {
+    const set = new Set(baseTypeUniteOptions);
+    for (const u of props.unites) {
+        if (u?.type && String(u.type).trim()) {
+            set.add(String(u.type).trim());
+        }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
+});
 
 const regionOptionsWithAll = computed(() => [
     { label: 'Toutes les régions DRTTIA', value: null },
@@ -194,6 +205,7 @@ const executeDelete = () => {
 const uniteDialogVisible = ref(false);
 const uniteEditMode = ref(false);
 const savingUnite = ref(false);
+const uniteErrors = ref({});
 const uniteForm = ref({
     id: null,
     nom: '',
@@ -206,16 +218,27 @@ const uniteForm = ref({
     propager_militaires: true,
 });
 
+watch(() => uniteForm.value.categorie, (newCat) => {
+    if (newCat === 'detachement' || newCat === 'stage') {
+        uniteForm.value.region_id = null;
+    }
+    if (newCat === 'propre_dttia') {
+        uniteForm.value.tableau_spa = null;
+    }
+});
+
 const openCreateUniteDialog = () => {
     uniteEditMode.value = false;
+    uniteErrors.value = {};
+    const initialCat = filterCategorie.value || 'propre_dttia';
     uniteForm.value = {
         id: null,
         nom: '',
         code: '',
-        categorie: filterCategorie.value || 'propre_dttia',
-        region_id: filterRegion.value || null,
+        categorie: initialCat,
+        region_id: (initialCat === 'detachement' || initialCat === 'stage') ? null : (filterRegion.value || null),
         tableau_spa: null,
-        type: 'Unité DTTIA',
+        type: initialCat === 'detachement' ? 'Structure de détachement' : (initialCat === 'stage' ? 'Stage' : (initialCat === 'formation' ? 'École / Centre de formation' : 'Unité DTTIA')),
         est_operationnelle: true,
         propager_militaires: true,
     };
@@ -224,6 +247,7 @@ const openCreateUniteDialog = () => {
 
 const editUnite = (u) => {
     uniteEditMode.value = true;
+    uniteErrors.value = {};
     uniteForm.value = {
         id: u.id,
         nom: u.nom,
@@ -238,19 +262,31 @@ const editUnite = (u) => {
     uniteDialogVisible.value = true;
 };
 
+const showValidationErrors = (errors, targetRef) => {
+    targetRef.value = errors || {};
+    const firstMsg = Object.values(errors || {}).flat()[0];
+    if (firstMsg) {
+        toast.add({ severity: 'error', summary: 'Erreur de validation', detail: firstMsg, life: 4500 });
+    }
+};
+
 const saveUnite = () => {
+    uniteErrors.value = {};
     if (!uniteForm.value.nom?.trim()) {
-        toast.add({ severity: 'warn', summary: 'Champ requis', detail: 'Le nom de l\'unité/structure est obligatoire.', life: 3000 });
+        uniteErrors.value = { nom: 'Le nom de l\'unité ou structure est obligatoire.' };
+        toast.add({ severity: 'warn', summary: 'Champ requis', detail: uniteErrors.value.nom, life: 3000 });
         return;
     }
     if (uniteForm.value.categorie === 'propre_dttia' && !uniteForm.value.region_id) {
-        toast.add({ severity: 'warn', summary: 'Région requise', detail: 'Veuillez choisir la DRTTIA de rattachement pour une unité propre à la DTTIA.', life: 3500 });
+        uniteErrors.value = { region_id: 'Veuillez choisir la DRTTIA de rattachement pour une unité propre à la DTTIA.' };
+        toast.add({ severity: 'warn', summary: 'Région requise', detail: uniteErrors.value.region_id, life: 3500 });
         return;
     }
     savingUnite.value = true;
     const opts = {
         preserveScroll: true,
         onSuccess: () => { uniteDialogVisible.value = false; },
+        onError: (errors) => showValidationErrors(errors, uniteErrors),
         onFinish: () => { savingUnite.value = false; },
     };
     if (uniteEditMode.value) {
@@ -266,6 +302,7 @@ const saveUnite = () => {
 const regionDialogVisible = ref(false);
 const regionEditMode = ref(false);
 const savingRegion = ref(false);
+const regionErrors = ref({});
 const regionForm = ref({
     id: null,
     code: '',
@@ -277,6 +314,7 @@ const regionForm = ref({
 
 const openCreateRegionDialog = () => {
     regionEditMode.value = false;
+    regionErrors.value = {};
     regionForm.value = {
         id: null,
         code: '',
@@ -290,6 +328,7 @@ const openCreateRegionDialog = () => {
 
 const editRegion = (r) => {
     regionEditMode.value = true;
+    regionErrors.value = {};
     regionForm.value = {
         id: r.id,
         code: r.code,
@@ -302,7 +341,10 @@ const editRegion = (r) => {
 };
 
 const saveRegion = () => {
+    regionErrors.value = {};
     if (!regionForm.value.code?.trim() || !regionForm.value.nom?.trim()) {
+        if (!regionForm.value.code?.trim()) regionErrors.value.code = 'Le code de la région est obligatoire.';
+        if (!regionForm.value.nom?.trim()) regionErrors.value.nom = 'Le nom de la région est obligatoire.';
         toast.add({ severity: 'warn', summary: 'Champs requis', detail: 'Le code et le nom de la région sont obligatoires.', life: 3000 });
         return;
     }
@@ -310,6 +352,7 @@ const saveRegion = () => {
     const opts = {
         preserveScroll: true,
         onSuccess: () => { regionDialogVisible.value = false; },
+        onError: (errors) => showValidationErrors(errors, regionErrors),
         onFinish: () => { savingRegion.value = false; },
     };
     if (regionEditMode.value) {
@@ -325,6 +368,7 @@ const saveRegion = () => {
 const positionDialogVisible = ref(false);
 const positionEditMode = ref(false);
 const savingPosition = ref(false);
+const positionErrors = ref({});
 const positionForm = ref({
     id: null,
     nom: '',
@@ -337,6 +381,7 @@ const positionForm = ref({
 
 const openCreatePositionDialog = () => {
     positionEditMode.value = false;
+    positionErrors.value = {};
     positionForm.value = {
         id: null,
         nom: '',
@@ -351,6 +396,7 @@ const openCreatePositionDialog = () => {
 
 const editPosition = (p) => {
     positionEditMode.value = true;
+    positionErrors.value = {};
     positionForm.value = {
         id: p.id,
         nom: p.nom,
@@ -364,14 +410,17 @@ const editPosition = (p) => {
 };
 
 const savePosition = () => {
+    positionErrors.value = {};
     if (!positionForm.value.nom?.trim()) {
-        toast.add({ severity: 'warn', summary: 'Champ requis', detail: 'Le libellé de la position est obligatoire.', life: 3000 });
+        positionErrors.value = { nom: 'Le libellé de la position est obligatoire.' };
+        toast.add({ severity: 'warn', summary: 'Champ requis', detail: positionErrors.value.nom, life: 3000 });
         return;
     }
     savingPosition.value = true;
     const opts = {
         preserveScroll: true,
         onSuccess: () => { positionDialogVisible.value = false; },
+        onError: (errors) => showValidationErrors(errors, positionErrors),
         onFinish: () => { savingPosition.value = false; },
     };
     if (positionEditMode.value) {
@@ -492,8 +541,8 @@ const savePosition = () => {
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <div class="flex flex-wrap items-center gap-3 flex-1">
                         <div class="relative w-full sm:w-64">
-                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-                            <InputText v-model="searchUnite" placeholder="Rechercher une unité, détachement..." aria-label="Rechercher une unité ou structure" class="w-full pl-8 text-xs" />
+                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none z-10"></i>
+                            <InputText v-model="searchUnite" placeholder="Rechercher une unité, détachement..." aria-label="Rechercher une unité ou structure" class="w-full !pl-9 text-xs" />
                         </div>
                             <Select v-model="filterRegion" :options="regionOptionsWithAll" optionLabel="label" optionValue="value"
                                 placeholder="Filtrer par DRTTIA" class="w-full sm:w-56 text-xs" showClear />
@@ -501,7 +550,7 @@ const savePosition = () => {
                                 placeholder="Catégorie" class="w-full sm:w-52 text-xs" showClear />
                         </div>
 
-                        <Button label="Nouvelle Unité / Position" icon="pi pi-plus"
+                        <Button label="Nouvelle unité / structure" icon="pi pi-plus"
                             class="!bg-sky-700 hover:!bg-sky-800 text-white text-xs px-3 py-2 shrink-0 border-0 cursor-pointer"
                             @click="openCreateUniteDialog" />
                     </div>
@@ -583,8 +632,8 @@ const savePosition = () => {
                 <div v-if="activeTab === 'regions'" class="p-5 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <div class="relative w-full sm:w-72">
-                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-                            <InputText v-model="searchRegion" placeholder="Rechercher par code ou nom..." aria-label="Rechercher une région par code ou nom" class="w-full pl-8 text-xs" />
+                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none z-10"></i>
+                            <InputText v-model="searchRegion" placeholder="Rechercher par code ou nom..." aria-label="Rechercher une région par code ou nom" class="w-full !pl-9 text-xs" />
                         </div>
                         <Button label="Nouvelle Région" icon="pi pi-plus"
                             class="!bg-sky-700 hover:!bg-sky-800 text-white text-xs px-3 py-2 shrink-0 border-0 cursor-pointer"
@@ -639,8 +688,8 @@ const savePosition = () => {
                 <div v-if="activeTab === 'positions'" class="p-5 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <div class="relative w-full sm:w-72">
-                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-                            <InputText v-model="searchPosition" placeholder="Rechercher une position..." aria-label="Rechercher une position" class="w-full pl-8 text-xs" />
+                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none z-10"></i>
+                            <InputText v-model="searchPosition" placeholder="Rechercher une position..." aria-label="Rechercher une position" class="w-full !pl-9 text-xs" />
                         </div>
                         <Button label="Nouvelle Position" icon="pi pi-plus"
                             class="!bg-sky-700 hover:!bg-sky-800 text-white text-xs px-3 py-2 shrink-0 border-0 cursor-pointer"
@@ -703,25 +752,30 @@ const savePosition = () => {
             <div class="space-y-4 pt-2 text-sm">
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Nom de l'unité / structure <span class="text-red-500">*</span></label>
-                    <InputText v-model="uniteForm.nom" class="w-full text-sm" placeholder="Ex: 522°CIM/Goundam, ANSE..." />
+                    <InputText v-model="uniteForm.nom" :class="['w-full text-sm', uniteErrors.nom ? 'p-invalid' : '']" placeholder="Ex: 522°CIM/Goundam, ANSE..." />
+                    <small v-if="uniteErrors.nom" class="text-red-600 block mt-1">{{ uniteErrors.nom }}</small>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Catégorie <span class="text-red-500">*</span></label>
                         <Select v-model="uniteForm.categorie" :options="categorieFormOptions" optionLabel="label" optionValue="value" class="w-full text-sm" />
+                        <small v-if="uniteErrors.categorie" class="text-red-600 block mt-1">{{ uniteErrors.categorie }}</small>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">
                             Région DRTTIA <span v-if="uniteForm.categorie === 'propre_dttia'" class="text-red-500">*</span>
                         </label>
                         <Select v-model="uniteForm.region_id" :options="regionFormOptions" optionLabel="label" optionValue="value"
-                            placeholder="Sélectionner DRTTIA" class="w-full text-sm" showClear />
+                            :disabled="uniteForm.categorie === 'detachement' || uniteForm.categorie === 'stage'"
+                            :placeholder="(uniteForm.categorie === 'detachement' || uniteForm.categorie === 'stage') ? 'Toutes DRTTIA (structure externe)' : 'Sélectionner DRTTIA'"
+                            :class="['w-full text-sm', uniteErrors.region_id ? 'p-invalid' : '']" showClear />
+                        <small v-if="uniteErrors.region_id" class="text-red-600 block mt-1">{{ uniteErrors.region_id }}</small>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Type</label>
-                        <Select v-model="uniteForm.type" :options="typeUniteOptions" editable class="w-full text-sm" />
+                        <Select v-model="uniteForm.type" :options="typeUniteFormOptions" placeholder="Sélectionner un type" class="w-full text-sm" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Code court</label>
@@ -730,7 +784,10 @@ const savePosition = () => {
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Tableau SPA (optionnel)</label>
-                    <Select v-model="uniteForm.tableau_spa" :options="tableauSpaOptions" optionLabel="label" optionValue="value" class="w-full text-sm" showClear />
+                    <Select v-model="uniteForm.tableau_spa" :options="tableauSpaOptions" optionLabel="label" optionValue="value"
+                        :disabled="uniteForm.categorie === 'propre_dttia'"
+                        :placeholder="uniteForm.categorie === 'propre_dttia' ? 'Tableau A (unité propre DTTIA par région)' : 'Aucun (hors tableaux B/B1/B2/B3)'"
+                        class="w-full text-sm" showClear />
                 </div>
                 <div class="flex flex-col gap-2 pt-1">
                     <div class="flex items-center gap-2">
@@ -757,7 +814,8 @@ const savePosition = () => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Code officiel <span class="text-red-500">*</span></label>
-                        <InputText v-model="regionForm.code" class="w-full text-sm font-mono" placeholder="Ex: DRTTIA N°1" />
+                        <InputText v-model="regionForm.code" :class="['w-full text-sm font-mono', regionErrors.code ? 'p-invalid' : '']" placeholder="Ex: DRTTIA N°1" />
+                        <small v-if="regionErrors.code" class="text-red-600 block mt-1">{{ regionErrors.code }}</small>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Ordre d'affichage</label>
@@ -766,7 +824,8 @@ const savePosition = () => {
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Nom / Intitulé <span class="text-red-500">*</span></label>
-                    <InputText v-model="regionForm.nom" class="w-full text-sm" placeholder="Ex: DRTTIA N°1 — Gao / Ménaka" />
+                    <InputText v-model="regionForm.nom" :class="['w-full text-sm', regionErrors.nom ? 'p-invalid' : '']" placeholder="Ex: DRTTIA N°1 — Gao / Ménaka" />
+                    <small v-if="regionErrors.nom" class="text-red-600 block mt-1">{{ regionErrors.nom }}</small>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Description</label>
@@ -790,7 +849,8 @@ const savePosition = () => {
             <div class="space-y-4 pt-2 text-sm">
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Libellé de la position <span class="text-red-500">*</span></label>
-                    <InputText v-model="positionForm.nom" class="w-full text-sm" placeholder="Ex: En activité, Otage..." />
+                    <InputText v-model="positionForm.nom" :class="['w-full text-sm', positionErrors.nom ? 'p-invalid' : '']" placeholder="Ex: En activité, Otage..." />
+                    <small v-if="positionErrors.nom" class="text-red-600 block mt-1">{{ positionErrors.nom }}</small>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>

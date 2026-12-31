@@ -132,6 +132,11 @@ class ConfigurationController extends Controller
             'nom.required' => 'Le nom de la région est obligatoire.',
         ]);
 
+        $regionCodeLower = mb_strtolower(trim($validated['code']));
+        if (Region::whereRaw('LOWER(TRIM(code)) = ?', [$regionCodeLower])->exists()) {
+            return redirect()->back()->withErrors(['code' => 'Ce code de région existe déjà.']);
+        }
+
         $region = Region::create([
             'code' => trim($validated['code']),
             'nom' => trim($validated['nom']),
@@ -139,6 +144,7 @@ class ConfigurationController extends Controller
             'ordre' => (int) ($validated['ordre'] ?? 0),
         ]);
 
+        $this->invalidateReferentielCache();
         $this->logAction('Création', "A créé la région {$region->code} ({$region->nom})");
 
         return redirect()->back()->with('success', 'Région enregistrée avec succès.');
@@ -161,6 +167,10 @@ class ConfigurationController extends Controller
         $oldCode = trim($region->code);
         $newCode = trim($validated['code']);
 
+        if (Region::where('id', '!=', $region->id)->whereRaw('LOWER(TRIM(code)) = ?', [mb_strtolower($newCode)])->exists()) {
+            return redirect()->back()->withErrors(['code' => 'Ce code de région est déjà utilisé.']);
+        }
+
         DB::transaction(function () use ($region, $validated, $oldCode, $newCode, $request) {
             $region->update([
                 'code' => $newCode,
@@ -180,7 +190,7 @@ class ConfigurationController extends Controller
             }
         });
 
-        Militaire::incrementCacheVersion();
+        $this->invalidateReferentielCache();
         $this->logAction('Modification', "A modifié la région {$region->code} ({$region->nom})");
 
         return redirect()->back()->with('success', 'Région modifiée avec succès.');
@@ -203,6 +213,7 @@ class ConfigurationController extends Controller
 
         $code = $region->code;
         $region->delete();
+        $this->invalidateReferentielCache();
         $this->logAction('Suppression', "A supprimé la région {$code}");
 
         return redirect()->back()->with('success', 'Région supprimée avec succès.');
@@ -228,20 +239,33 @@ class ConfigurationController extends Controller
             'categorie.required' => 'La catégorie est obligatoire.',
         ]);
 
-        if ($validated['categorie'] === 'propre_dttia' && empty($validated['region_id'])) {
-            return redirect()->back()->with('error', 'Veuillez sélectionner une région DRTTIA pour une unité propre à la DTTIA.');
+        $nomTrimmed = trim($validated['nom']);
+        if (Unite::whereRaw('LOWER(TRIM(nom)) = ?', [mb_strtolower($nomTrimmed)])->exists()) {
+            return redirect()->back()->withErrors(['nom' => 'Cette unité ou structure existe déjà.']);
         }
 
+        if ($validated['categorie'] === 'propre_dttia' && empty($validated['region_id'])) {
+            return redirect()->back()->withErrors(['region_id' => 'Veuillez sélectionner une région DRTTIA pour une unité propre à la DTTIA.']);
+        }
+
+        $regionId = in_array($validated['categorie'], ['detachement', 'stage'], true)
+            ? null
+            : ($validated['region_id'] ?? null);
+        $tableauSpa = $validated['categorie'] === 'propre_dttia'
+            ? null
+            : (!empty($validated['tableau_spa']) ? $validated['tableau_spa'] : null);
+
         $unite = Unite::create([
-            'region_id' => $validated['region_id'] ?? null,
-            'nom' => trim($validated['nom']),
+            'region_id' => $regionId,
+            'nom' => $nomTrimmed,
             'code' => !empty($validated['code']) ? trim($validated['code']) : null,
             'categorie' => $validated['categorie'],
-            'tableau_spa' => !empty($validated['tableau_spa']) ? $validated['tableau_spa'] : null,
+            'tableau_spa' => $tableauSpa,
             'type' => !empty($validated['type']) ? trim($validated['type']) : null,
             'est_operationnelle' => $request->boolean('est_operationnelle', true),
         ]);
 
+        $this->invalidateReferentielCache();
         $this->logAction('Création', "A ajouté l'unité/structure {$unite->nom} ({$unite->categorie})");
 
         return redirect()->back()->with('success', 'Unité / structure enregistrée avec succès.');
@@ -264,19 +288,30 @@ class ConfigurationController extends Controller
         ]);
 
         if ($validated['categorie'] === 'propre_dttia' && empty($validated['region_id'])) {
-            return redirect()->back()->with('error', 'Veuillez sélectionner une région DRTTIA pour une unité propre à la DTTIA.');
+            return redirect()->back()->withErrors(['region_id' => 'Veuillez sélectionner une région DRTTIA pour une unité propre à la DTTIA.']);
         }
 
         $oldNom = trim($unite->nom);
         $newNom = trim($validated['nom']);
 
-        DB::transaction(function () use ($unite, $validated, $oldNom, $newNom, $request) {
+        if (Unite::where('id', '!=', $unite->id)->whereRaw('LOWER(TRIM(nom)) = ?', [mb_strtolower($newNom)])->exists()) {
+            return redirect()->back()->withErrors(['nom' => 'Ce nom d\'unité ou structure est déjà utilisé.']);
+        }
+
+        $regionId = in_array($validated['categorie'], ['detachement', 'stage'], true)
+            ? null
+            : ($validated['region_id'] ?? null);
+        $tableauSpa = $validated['categorie'] === 'propre_dttia'
+            ? null
+            : (!empty($validated['tableau_spa']) ? $validated['tableau_spa'] : null);
+
+        DB::transaction(function () use ($unite, $validated, $oldNom, $newNom, $regionId, $tableauSpa, $request) {
             $unite->update([
-                'region_id' => $validated['region_id'] ?? null,
+                'region_id' => $regionId,
                 'nom' => $newNom,
                 'code' => !empty($validated['code']) ? trim($validated['code']) : null,
                 'categorie' => $validated['categorie'],
-                'tableau_spa' => !empty($validated['tableau_spa']) ? $validated['tableau_spa'] : null,
+                'tableau_spa' => $tableauSpa,
                 'type' => !empty($validated['type']) ? trim($validated['type']) : null,
                 'est_operationnelle' => $request->boolean('est_operationnelle', true),
             ]);
@@ -292,7 +327,7 @@ class ConfigurationController extends Controller
             }
         });
 
-        Militaire::incrementCacheVersion();
+        $this->invalidateReferentielCache();
         $this->logAction('Modification', "A modifié l'unité/structure {$unite->nom}");
 
         return redirect()->back()->with('success', 'Unité / structure modifiée avec succès.');
@@ -314,6 +349,7 @@ class ConfigurationController extends Controller
 
         $nom = $unite->nom;
         $unite->delete();
+        $this->invalidateReferentielCache();
         $this->logAction('Suppression', "A supprimé l'unité/structure {$nom}");
 
         return redirect()->back()->with('success', 'Unité / structure supprimée avec succès.');
@@ -336,14 +372,20 @@ class ConfigurationController extends Controller
             'nom.required' => 'Le libellé de la position est obligatoire.',
         ]);
 
+        $nomTrimmed = trim($validated['nom']);
+        if (Position::whereRaw('LOWER(TRIM(nom)) = ?', [mb_strtolower($nomTrimmed)])->exists()) {
+            return redirect()->back()->withErrors(['nom' => 'Cette position existe déjà.']);
+        }
+
         $position = Position::create([
-            'nom' => trim($validated['nom']),
+            'nom' => $nomTrimmed,
             'code' => !empty($validated['code']) ? trim($validated['code']) : null,
             'type' => $validated['type'],
             'description' => !empty($validated['description']) ? trim($validated['description']) : null,
             'est_active' => $request->boolean('est_active', true),
         ]);
 
+        $this->invalidateReferentielCache();
         $this->logAction('Création', "A ajouté la position {$position->nom}");
 
         return redirect()->back()->with('success', 'Position enregistrée avec succès.');
@@ -366,6 +408,10 @@ class ConfigurationController extends Controller
         $oldNom = trim($position->nom);
         $newNom = trim($validated['nom']);
 
+        if (Position::where('id', '!=', $position->id)->whereRaw('LOWER(TRIM(nom)) = ?', [mb_strtolower($newNom)])->exists()) {
+            return redirect()->back()->withErrors(['nom' => 'Ce libellé de position est déjà utilisé.']);
+        }
+
         DB::transaction(function () use ($position, $validated, $oldNom, $newNom, $request) {
             $position->update([
                 'nom' => $newNom,
@@ -382,7 +428,7 @@ class ConfigurationController extends Controller
             }
         });
 
-        Militaire::incrementCacheVersion();
+        $this->invalidateReferentielCache();
         $this->logAction('Modification', "A modifié la position {$position->nom}");
 
         return redirect()->back()->with('success', 'Position modifiée avec succès.');
@@ -404,9 +450,16 @@ class ConfigurationController extends Controller
 
         $nom = $position->nom;
         $position->delete();
+        $this->invalidateReferentielCache();
         $this->logAction('Suppression', "A supprimé la position {$nom}");
 
         return redirect()->back()->with('success', 'Position supprimée avec succès.');
+    }
+
+    private function invalidateReferentielCache(): void
+    {
+        Militaire::incrementCacheVersion();
+        SpaReferentiel::oublier();
     }
 
     private function logAction(string $action, string $description): void

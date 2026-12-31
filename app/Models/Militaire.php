@@ -149,6 +149,8 @@ class Militaire extends Model
      */
     public static function incrementCacheVersion(): void
     {
+        \App\Support\SpaReferentiel::oublier();
+
         if (!\Illuminate\Support\Facades\Cache::has('militaires:cache_v')) {
             \Illuminate\Support\Facades\Cache::forever('militaires:cache_v', 2);
         } else {

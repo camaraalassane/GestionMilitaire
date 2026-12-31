@@ -80,6 +80,7 @@ class DashboardController extends Controller
         dispatch(function () {
             try {
                 app(\App\Http\Controllers\EligibiliteController::class)->getAllComputedData();
+                app(SituationPriseArmeService::class)->calculerDonneesSPA((int) date('Y'));
                 app(\App\Http\Controllers\AvancementController::class)->buildCandidatesList((int) date('Y'));
             } catch (\Throwable $e) {
                 // Silencieux pour préserver la robustesse

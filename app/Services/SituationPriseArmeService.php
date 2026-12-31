@@ -30,7 +30,7 @@ class SituationPriseArmeService
     /**
      * Charge la liste minimale des militaires en mémoire pour tous les calculs SPA.
      */
-    private function chargerMilitairesBase(): Collection
+    private function chargerMilitairesBase(?array $statuts = null): Collection
     {
         $cols = [
             'id', 'uuid', 'matricule', 'nom', 'prenom',
@@ -46,7 +46,9 @@ class SituationPriseArmeService
             $cols[] = 'date_radiation';
         }
 
-        return Militaire::query()->select($cols)->get();
+        return Militaire::query()->select($cols)
+            ->when($statuts, fn ($q) => $q->whereIn('statut', $statuts))
+            ->get();
     }
 
     /**
@@ -434,23 +436,18 @@ class SituationPriseArmeService
             $typePers = $m->getAttribute('type_personnel') ?? 'militaire';
             $gradeCode = SpaReferentiel::resolveGradeSpaCode($typePers, $m->grade_id ? (int) $m->grade_id : null, $m->grade_actuel);
 
-            $entryDate = $m->date_entree_service
-                ? Carbon::parse($m->date_entree_service)->startOfDay()
-                : ($m->created_at ? Carbon::parse($m->created_at)->startOfDay() : Carbon::create(2000, 1, 1));
+            $jour = fn ($date) => $date ? substr((string) $date, 0, 10) : null;
+
+            $entryDate = $jour($m->getRawOriginal('date_entree_service') ?: $m->getRawOriginal('created_at')) ?? '2000-01-01';
 
             $lossType = null;
             $lossDate = null;
             if ($isDecede) {
                 $lossType = 'deces';
-                $lossDate = $m->date_deces
-                    ? Carbon::parse($m->date_deces)->startOfDay()
-                    : ($m->updated_at ? Carbon::parse($m->updated_at)->startOfDay() : null);
+                $lossDate = $jour($m->getRawOriginal('date_deces') ?: $m->getRawOriginal('updated_at'));
             } elseif ($isRadie) {
                 $lossType = 'radiation';
-                $radDateRaw = $m->getAttribute('date_radiation');
-                $lossDate = $radDateRaw
-                    ? Carbon::parse($radDateRaw)->startOfDay()
-                    : ($m->updated_at ? Carbon::parse($m->updated_at)->startOfDay() : null);
+                $lossDate = $jour($m->getAttributes()['date_radiation'] ?? $m->getRawOriginal('updated_at'));
             }
 
             $cohorte[] = [
@@ -464,8 +461,8 @@ class SituationPriseArmeService
 
         $moisData = [];
         for ($mois = 1; $mois <= 12; $mois++) {
-            $start = Carbon::create($annee, $mois, 1)->startOfDay();
-            $end = Carbon::create($annee, $mois, 1)->endOfMonth()->endOfDay();
+            $start = sprintf('%04d-%02d-01', $annee, $mois);
+            $end = sprintf('%04d-%02d-31', $annee, $mois);
 
             $rows = [];
             foreach ($gradesSpa as $g) {
@@ -495,20 +492,20 @@ class SituationPriseArmeService
                 $lossDate = $item['lossDate'];
 
                 // Présent avant le début du mois et non perdu avant le début du mois
-                $wasPresentBefore = $entry->lt($start) && ($lossType === null || $lossDate === null || $lossDate->gte($start));
+                $wasPresentBefore = $entry < $start && ($lossType === null || $lossDate === null || $lossDate >= $start);
                 if ($wasPresentBefore) {
                     $rows[$g]['initial']++;
                     $totaux['initial']++;
                 }
 
                 // Entré durant ce mois
-                if ($entry->gte($start) && $entry->lte($end)) {
+                if ($entry >= $start && $entry <= $end) {
                     $rows[$g]['gain']++;
                     $totaux['gain']++;
                 }
 
                 // Perdu par décès ou radiation durant ce mois
-                if ($lossType !== null && $lossDate !== null && $lossDate->gte($start) && $lossDate->lte($end)) {
+                if ($lossType !== null && $lossDate !== null && $lossDate >= $start && $lossDate <= $end) {
                     $rows[$g]['perte']++;
                     $totaux['perte']++;
                     if ($lossType === 'deces') {
@@ -728,7 +725,11 @@ class SituationPriseArmeService
         }
 
         // Fusion automatique des militaires au statut 'décédé' (Type 3) et 'déserteur' (Type 4)
-        $militaires = $this->chargerMilitairesBase();
+        $statuts = Militaire::query()->toBase()->distinct()->pluck('statut')
+            ->filter(fn ($s) => self::estDecede($s) || in_array(mb_strtolower(trim((string) $s)), ['déserteur', 'deserteur'], true))
+            ->values()
+            ->all();
+        $militaires = $statuts ? $this->chargerMilitairesBase($statuts) : collect();
         foreach ($militaires as $m) {
             if (($typeCode === null || $typeCode === RegistreOperationnel::TYPE_DECEDE)
                 && self::estDecede($m->statut)

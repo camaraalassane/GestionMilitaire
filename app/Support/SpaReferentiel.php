@@ -201,7 +201,27 @@ class SpaReferentiel
         return self::configuration()['tableaux'];
     }
 
+    private const MEMO = 'spa.referentiel';
+
+    /**
+     * Oublie le référentiel gardé en mémoire (après modification de la configuration).
+     */
+    public static function oublier(): void
+    {
+        app()->forgetInstance(self::MEMO);
+    }
+
     private static function configuration(): array
+    {
+        // Appelé pour chaque militaire : le cache disque n'est lu qu'une fois par requête.
+        if (!app()->bound(self::MEMO)) {
+            app()->instance(self::MEMO, self::chargerConfiguration());
+        }
+
+        return app(self::MEMO);
+    }
+
+    private static function chargerConfiguration(): array
     {
         // La version change à chaque modification d'une région ou d'une unité.
         $v = Militaire::getCacheVersion();

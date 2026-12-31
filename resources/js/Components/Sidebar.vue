@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import NavLink from './NavLink.vue';
+import AppIcon from './AppIcon.vue';
 
 const props = defineProps({
     isOpen: {
@@ -37,26 +38,50 @@ const handleNavClick = () => {
     }
 };
 
-const menuItems = computed(() => {
+const menuGroups = computed(() => {
     if (page.props.auth.user.role === 1) {
         return [
-            { name: 'Utilisateurs', href: '/users', icon: 'pi pi-users' },
-            { name: 'Journal d\'activités', href: '/activity-logs', icon: 'pi pi-history' }
-        ];
-    } else {
-        return [
-            { name: 'Tableau de bord', href: '/dashboard', icon: 'pi pi-gauge' },
-            { name: 'Prise d\'Armes (SPA)', href: '/prise-armes', icon: 'pi pi-file-excel' },
-            { name: 'Militaires', href: '/militaires', icon: 'pi pi-shield' },
-            { name: 'Alertes', href: '/alertes', icon: 'pi pi-exclamation-triangle' },
-            { name: 'Éligibilités', href: '/eligibilites', icon: 'pi pi-check-square' },
-            { name: 'Avancement', href: '/avancements', icon: 'pi pi-angle-double-up' },
-            { name: 'Contrats', href: '/contrats', icon: 'pi pi-briefcase' },
-            { name: 'Grades', href: '/grades', icon: 'pi pi-sitemap' },
-            { name: 'Certificats', href: '/certificats', icon: 'pi pi-verified' },
-            { name: 'Configuration', href: '/configurations', icon: 'pi pi-cog' }
+            {
+                label: 'Administration',
+                items: [
+                    { name: 'Utilisateurs', href: '/users', icon: 'users' },
+                    { name: 'Journal d\'activités', href: '/activity-logs', icon: 'history' },
+                ],
+            },
         ];
     }
+
+    return [
+        {
+            label: 'Espace de travail',
+            items: [
+                { name: 'Tableau de bord', href: '/dashboard', icon: 'grid' },
+                { name: 'Prise d\'Armes (SPA)', href: '/prise-armes', icon: 'flag' },
+                { name: 'Militaires', href: '/militaires', icon: 'id' },
+                { name: 'Alertes', href: '/alertes', icon: 'bell' },
+                { name: 'Éligibilités', href: '/eligibilites', icon: 'check' },
+                { name: 'Avancement', href: '/avancements', icon: 'career' },
+                { name: 'Contrats', href: '/contrats', icon: 'contract' },
+                { name: 'Grades', href: '/grades', icon: 'star' },
+                { name: 'Certificats', href: '/certificats', icon: 'certificate' },
+            ],
+        },
+        {
+            label: 'Système',
+            items: [
+                { name: 'Configuration', href: '/configurations', icon: 'settings' },
+            ],
+        },
+    ];
+});
+
+const userInitials = computed(() => {
+    const name = String(page.props.auth.user?.name || 'GM').trim();
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
 });
 
 const isActive = (href) => {
@@ -106,52 +131,70 @@ const logout = () => {
             </div>
 
             <!-- Navigation -->
-            <nav class="flex-1 overflow-y-auto py-2 px-2 no-scrollbar" style="scrollbar-width: none; -ms-overflow-style: none;">
-                <ul class="space-y-0.5">
-                    <li v-for="item in menuItems" :key="item.name" class="relative group">
-                        <NavLink :href="item.href" :active="isActive(item.href)" @click="handleNavClick">
-                            <template #default>
-                                <div class="flex items-center justify-between w-full px-2.5 py-1.5">
-                                    <div class="flex items-center">
-                                        <!-- Icône toujours visible -->
-                                        <i :class="item.icon + ' text-lg w-5 shrink-0'"></i>
+            <nav class="flex-1 overflow-y-auto py-3 px-2 no-scrollbar" style="scrollbar-width: none; -ms-overflow-style: none;">
+                <div v-for="(group, gIdx) in menuGroups" :key="group.label" :class="gIdx > 0 ? 'mt-4 pt-3 border-t border-white/10' : ''">
+                    <p v-if="isMobile || isOpen" class="mb-1.5 px-3 text-[11px] font-bold tracking-[0.12em] text-sky-200/80 uppercase">
+                        {{ group.label }}
+                    </p>
+                    <ul class="space-y-0.5">
+                        <li v-for="item in group.items" :key="item.name" class="relative group">
+                            <NavLink :href="item.href" :active="isActive(item.href)" @click="handleNavClick">
+                                <template #default>
+                                    <span v-if="isActive(item.href)" aria-hidden="true"
+                                        class="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-white"></span>
+                                    <div :class="['flex items-center w-full py-0.5', (isMobile || isOpen) ? 'justify-between px-1' : 'justify-center']">
+                                        <div class="flex items-center min-w-0">
+                                            <!-- Icône SVG toujours visible -->
+                                            <span :class="isActive(item.href) ? 'text-white' : 'text-sky-100/90'">
+                                                <AppIcon :name="item.icon" :size="19" />
+                                            </span>
 
-                                        <!-- Texte : visible sur mobile ou quand menu ouvert -->
-                                        <span v-if="isMobile || isOpen" class="ml-2.5 whitespace-nowrap text-sm">
-                                            {{ item.name }}
-                                        </span>
+                                            <!-- Texte : visible sur mobile ou quand menu ouvert -->
+                                            <span v-if="isMobile || isOpen" class="ml-2.5 whitespace-nowrap text-sm truncate">
+                                                {{ item.name }}
+                                            </span>
 
-                                        <!-- Tooltip au survol quand menu réduit (desktop uniquement) -->
-                                        <div v-if="!isMobile && !isOpen"
-                                            class="absolute left-full ml-2 px-2 py-1 bg-gray-800 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-                                            {{ item.name }}
+                                            <!-- Tooltip au survol quand menu réduit (desktop uniquement) -->
+                                            <div v-if="!isMobile && !isOpen"
+                                                class="absolute left-full ml-2 px-2 py-1 bg-slate-800 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-md">
+                                                {{ item.name }}
+                                            </div>
                                         </div>
-                                    </div>
 
-                                    <!-- Badge alertes -->
-                                    <span v-if="item.name === 'Alertes' && alertesCount > 0 && (isMobile || isOpen)"
-                                        class="bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full ml-2 shrink-0">
-                                        {{ alertesCount > 99 ? '99+' : alertesCount }}
-                                    </span>
-                                </div>
-                            </template>
-                        </NavLink>
-                    </li>
-                </ul>
+                                        <!-- Badge alertes -->
+                                        <span v-if="item.name === 'Alertes' && alertesCount > 0 && (isMobile || isOpen)"
+                                            class="bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full ml-2 shrink-0">
+                                            {{ alertesCount > 99 ? '99+' : alertesCount }}
+                                        </span>
+                                    </div>
+                                </template>
+                            </NavLink>
+                        </li>
+                    </ul>
+                </div>
             </nav>
 
-            <!-- Déconnexion -->
-            <div class="border-t border-white/15 p-2.5">
+            <!-- Utilisateur & Déconnexion -->
+            <div class="border-t border-white/15 p-2.5 space-y-2">
+                <div v-if="isMobile || isOpen" class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-white/10">
+                    <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-white/20 text-xs font-extrabold text-white border border-white/25">
+                        {{ userInitials }}
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-white truncate">{{ page.props.auth.user?.name || 'Utilisateur' }}</p>
+                        <p class="text-[11px] text-sky-200 truncate">{{ page.props.auth.user?.role === 1 ? 'Administration' : 'Gestion RH DTTIA' }}</p>
+                    </div>
+                </div>
                 <button @click="logout"
-                    class="w-full flex items-center text-white hover:bg-white/15 rounded-lg px-2.5 py-1.5 transition-colors relative group">
-                    <i class="pi pi-sign-out text-lg shrink-0"></i>
+                    :class="['w-full flex items-center text-white hover:bg-white/15 rounded-lg py-1.5 transition-colors relative group', (isMobile || isOpen) ? 'px-2.5' : 'justify-center px-1']">
+                    <AppIcon name="logout" :size="18" />
 
                     <!-- Texte : visible sur mobile ou quand menu ouvert -->
                     <span v-if="isMobile || isOpen" class="ml-2.5 whitespace-nowrap text-sm">Déconnexion</span>
 
                     <!-- Tooltip au survol quand menu réduit (desktop uniquement) -->
                     <div v-if="!isMobile && !isOpen"
-                        class="absolute left-full ml-2 px-2 py-1 bg-gray-800 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                        class="absolute left-full ml-2 px-2 py-1 bg-slate-800 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-md">
                         Déconnexion
                     </div>
                 </button>

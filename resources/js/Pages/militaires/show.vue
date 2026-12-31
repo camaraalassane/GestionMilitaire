@@ -10,6 +10,7 @@ import Dialog from 'primevue/dialog';
 import Toast from 'primevue/toast';
 import { useToast } from 'primevue/usetoast';
 import { parseDistinctions, formatDateFr } from '@/Utils/distinctions';
+import AppIcon from '@/Components/AppIcon.vue';
 
 const props = defineProps({
     militaire: { type: Object, required: true },
@@ -146,8 +147,14 @@ const deleteMilitaire = () => {
 
                 <!-- 1. HERO BANNER - CARTE D'IDENTITÉ MILITAIRE -->
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div class="p-6 bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 text-white">
-                        <div class="flex flex-col md:flex-row items-center md:items-start gap-6">
+                    <div class="relative isolate overflow-hidden p-6 bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 text-white">
+                        <!-- Motif géométrique discret inspiré de la maquette -->
+                        <svg aria-hidden="true" class="pointer-events-none absolute right-0 top-0 -z-10 h-full w-auto text-sky-200 opacity-20" viewBox="0 0 420 270" fill="none">
+                            <path v-for="i in 12" :key="i" :d="`M${80 + (i - 1) * 20} -25 440 ${110 + (i - 1) * 15} 172 300`" stroke="currentColor" stroke-width="1" opacity=".45" />
+                            <path d="m349 58 35 28-35 28-35-28z" stroke="currentColor" stroke-width="1.2" opacity=".6" />
+                            <path d="m349 76 12 10-12 10-12-10z" fill="currentColor" opacity=".75" />
+                        </svg>
+                        <div class="relative flex flex-col md:flex-row items-center md:items-start gap-6">
                             
                             <!-- PHOTO D'IDENTITÉ (FORMAT 3:4) -->
                             <div class="flex-shrink-0">
@@ -182,25 +189,33 @@ const deleteMilitaire = () => {
                                 <!-- TILES STATISTIQUES HERO -->
                                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-sky-700/50">
                                     <div class="bg-white/10 backdrop-blur-xs rounded-lg p-2.5 text-center">
-                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium">Unité / Corps</div>
+                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium flex items-center justify-center gap-1">
+                                            <AppIcon name="building" :size="12" /><span>Unité / Corps</span>
+                                        </div>
                                         <div class="text-sm font-bold text-white truncate" :title="currentAffectation?.unite || militaire.unite || '-'">
                                             {{ currentAffectation?.unite || militaire.unite || '-' }}
                                         </div>
                                     </div>
                                     <div class="bg-white/10 backdrop-blur-xs rounded-lg p-2.5 text-center">
-                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium">Région Militaire</div>
+                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium flex items-center justify-center gap-1">
+                                            <AppIcon name="pin" :size="12" /><span>Région Militaire</span>
+                                        </div>
                                         <div class="text-sm font-bold text-white truncate" :title="currentAffectation?.region || militaire.region || '-'">
                                             {{ currentAffectation?.region || militaire.region || '-' }}
                                         </div>
                                     </div>
                                     <div class="bg-white/10 backdrop-blur-xs rounded-lg p-2.5 text-center">
-                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium">Âge</div>
+                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium flex items-center justify-center gap-1">
+                                            <AppIcon name="calendar" :size="12" /><span>Âge</span>
+                                        </div>
                                         <div class="text-sm font-bold text-white">
                                             {{ militaire.age ? militaire.age + ' ans' : '-' }}
                                         </div>
                                     </div>
                                     <div class="bg-white/10 backdrop-blur-xs rounded-lg p-2.5 text-center">
-                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium">Ancienneté</div>
+                                        <div class="text-[11px] uppercase tracking-wider text-sky-200 font-medium flex items-center justify-center gap-1">
+                                            <AppIcon name="career" :size="12" /><span>Ancienneté</span>
+                                        </div>
                                         <div class="text-sm font-bold text-white">
                                             {{ formatAnciennete(militaire.anciennete) }}
                                         </div>
@@ -217,7 +232,7 @@ const deleteMilitaire = () => {
                     <!-- CARTE 1 : IDENTIFIANTS & ÉTAT CIVIL -->
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
                         <div class="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100 text-sky-900 font-bold text-base">
-                            <i class="pi pi-id-card text-sky-800"></i>
+                            <span class="text-sky-800"><AppIcon name="id" :size="19" /></span>
                             <span>Identifiants & État Civil</span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -265,7 +280,7 @@ const deleteMilitaire = () => {
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
                         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                             <div class="flex items-center gap-2 text-sky-900 font-bold text-base">
-                                <i class="pi pi-building text-sky-800"></i>
+                                <span class="text-sky-800"><AppIcon name="building" :size="19" /></span>
                                 <span>Affectation & Maillage Territorial</span>
                             </div>
                             <span class="text-xs text-slate-500 font-medium">
@@ -275,10 +290,15 @@ const deleteMilitaire = () => {
 
                         <div v-if="sortedAffectations && sortedAffectations.length" class="space-y-3">
                             <div v-for="(aff, idx) in sortedAffectations" :key="idx"
-                                class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                class="relative p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <span v-if="idx < sortedAffectations.length - 1" aria-hidden="true"
+                                    class="hidden sm:block absolute left-[30px] top-[44px] bottom-[-18px] w-px bg-sky-200"></span>
                                 <div class="flex items-center gap-3">
-                                    <div class="w-8 h-8 rounded-full bg-sky-800 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                                        {{ idx + 1 }}
+                                    <div :class="[
+                                        'relative z-10 w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
+                                        idx === 0 ? 'bg-sky-800 text-white' : 'bg-sky-100 text-sky-800'
+                                    ]">
+                                        <AppIcon :name="idx === 0 ? 'building' : 'pin'" :size="16" />
                                     </div>
                                     <div>
                                         <div class="flex items-center gap-2">
@@ -315,7 +335,7 @@ const deleteMilitaire = () => {
                     <!-- CARTE 2B : MAILLAGE & CARRIÈRE -->
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
                         <div class="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100 text-sky-900 font-bold text-base">
-                            <i class="pi pi-briefcase text-sky-800"></i>
+                            <span class="text-sky-800"><AppIcon name="career" :size="19" /></span>
                             <span>Maillage & Carrière</span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -359,7 +379,7 @@ const deleteMilitaire = () => {
                     <!-- CARTE 3 : SANTÉ & ENGAGEMENT OPÉRATIONNEL (OPS) -->
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
                         <div class="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100 text-sky-900 font-bold text-base">
-                            <i class="pi pi-shield text-sky-800"></i>
+                            <span class="text-sky-800"><AppIcon name="shield" :size="19" /></span>
                             <span>Aptitude Médicale & Engagement OPS</span>
                         </div>
                         <div class="space-y-4">
@@ -400,7 +420,7 @@ const deleteMilitaire = () => {
                     <!-- CARTE 4 : DÉCORATIONS & DIPLÔMES ACADÉMIQUES -->
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
                         <div class="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100 text-sky-900 font-bold text-base">
-                            <i class="pi pi-star text-sky-800"></i>
+                            <span class="text-sky-800"><AppIcon name="star" :size="19" /></span>
                             <span>Décorations & Qualifications Académiques</span>
                         </div>
                         <div class="space-y-4">

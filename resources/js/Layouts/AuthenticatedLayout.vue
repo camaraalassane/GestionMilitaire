@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import Sidebar from '@/Components/Sidebar.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import { syncCsrfToken, redirectToLogin } from '@/Utils/sessionSync';
 
 const page = usePage();
@@ -222,7 +223,7 @@ onUnmounted(() => {
             <header class="bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 shadow-md z-10 border-b border-sky-600/30 print:hidden">
                 <div class="flex justify-between items-center px-4 py-3">
                     <button @click="toggleSidebarMobile" class="lg:hidden text-white">
-                        <i class="pi pi-bars text-xl"></i>
+                        <AppIcon name="menu" :size="22" />
                     </button>
 
                     <div class="lg:hidden flex-1 text-center min-w-0 px-2">
@@ -244,7 +245,7 @@ onUnmounted(() => {
 
                         <button v-if="$page.props.auth.user.role !== 1" @click="showNotifications" class="relative text-white hover:text-sky-200"
                             title="Alertes">
-                            <i class="pi pi-bell text-xl"></i>
+                            <AppIcon name="bell" :size="20" />
                             <span v-if="alertesCount > 0"
                                 class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
                                 {{ alertesCount > 9 ? '9+' : alertesCount }}

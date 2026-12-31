@@ -10,6 +10,7 @@ import Column from 'primevue/column';
 import Tag from 'primevue/tag';
 import Toast from 'primevue/toast';
 import DashboardCharts from '@/Components/DashboardCharts.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import { useToast } from 'primevue/usetoast';
 
 const props = defineProps({
@@ -175,12 +176,12 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Total Militaires</span>
                                     <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-800">
-                                        <i class="pi pi-users text-base"></i>
+                                        <AppIcon name="users" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-sky-950">{{ statistiques.total_militaires }}</div>
                                 <div class="text-[11px] text-sky-700 mt-1 flex items-center gap-1 font-medium">
-                                    <span>Consulter</span> <i class="pi pi-arrow-right text-[9px]"></i>
+                                    <span>Consulter</span> <AppIcon name="arrow" :size="12" />
                                 </div>
                             </div>
                             
@@ -191,12 +192,12 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Militaires Actifs</span>
                                     <div class="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
-                                        <i class="pi pi-check-circle text-base"></i>
+                                        <AppIcon name="check" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-emerald-600">{{ statistiques.militaires_actifs }}</div>
                                 <div class="text-[11px] text-emerald-700 mt-1 flex items-center gap-1 font-medium">
-                                    <span>Consulter</span> <i class="pi pi-arrow-right text-[9px]"></i>
+                                    <span>Consulter</span> <AppIcon name="arrow" :size="12" />
                                 </div>
                             </div>
 
@@ -207,12 +208,12 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Retraités</span>
                                     <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
-                                        <i class="pi pi-history text-base"></i>
+                                        <AppIcon name="history" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-slate-700">{{ statistiques.total_retraites || 0 }}</div>
                                 <div class="text-[11px] text-slate-600 mt-1 flex items-center gap-1 font-medium">
-                                    <span>Consulter</span> <i class="pi pi-arrow-right text-[9px]"></i>
+                                    <span>Consulter</span> <AppIcon name="arrow" :size="12" />
                                 </div>
                             </div>
 
@@ -223,12 +224,12 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Décédés</span>
                                     <div class="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center text-rose-600">
-                                        <i class="pi pi-heart text-base"></i>
+                                        <AppIcon name="heart" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-rose-700">{{ statistiques.total_decedes || 0 }}</div>
                                 <div class="text-[11px] text-rose-700 mt-1 flex items-center gap-1 font-medium">
-                                    <span>Consulter</span> <i class="pi pi-arrow-right text-[9px]"></i>
+                                    <span>Consulter</span> <AppIcon name="arrow" :size="12" />
                                 </div>
                             </div>
                             
@@ -239,12 +240,12 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Alertes Non Vues</span>
                                     <div class="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
-                                        <i class="pi pi-bell text-base"></i>
+                                        <AppIcon name="bell" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-amber-600">{{ statistiques.alertes_non_vues }}</div>
                                 <div class="text-[11px] text-amber-700 mt-1 flex items-center gap-1 font-medium">
-                                    <span>Consulter</span> <i class="pi pi-arrow-right text-[9px]"></i>
+                                    <span>Consulter</span> <AppIcon name="arrow" :size="12" />
                                 </div>
                             </div>
                         </div>
@@ -259,7 +260,7 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Retraites N</span>
                                     <div class="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
-                                        <i class="pi pi-calendar text-base"></i>
+                                        <AppIcon name="calendar" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-purple-700 min-h-[2.25rem] flex items-center">
@@ -279,7 +280,7 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Retraites N+1</span>
                                     <div class="w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
-                                        <i class="pi pi-calendar text-base"></i>
+                                        <AppIcon name="calendar" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-indigo-700 min-h-[2.25rem] flex items-center">
@@ -299,7 +300,7 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Proposables N</span>
                                     <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-600">
-                                        <i class="pi pi-star text-base"></i>
+                                        <AppIcon name="star" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-sky-800 min-h-[2.25rem] flex items-center">
@@ -319,7 +320,7 @@ const marquerAlerteVue = (alerteId) => {
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Proposables N+1</span>
                                     <div class="w-8 h-8 rounded-full bg-teal-50 flex items-center justify-center text-teal-600">
-                                        <i class="pi pi-star text-base"></i>
+                                        <AppIcon name="career" :size="17" />
                                     </div>
                                 </div>
                                 <div class="text-2xl md:text-3xl font-extrabold text-teal-700 min-h-[2.25rem] flex items-center">

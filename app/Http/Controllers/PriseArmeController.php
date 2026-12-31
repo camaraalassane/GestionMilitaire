@@ -210,7 +210,7 @@ class PriseArmeController extends Controller
         // si le militaire a été corrigé à la main depuis, cette correction est conservée.
         $militaire = Militaire::find($registre->militaire_id);
         if ($militaire && $this->etatPoseParEntree($militaire, (int) $registre->type_registre_code)) {
-            $militaire->forceFill($etat)->save();
+            Militaire::withoutRegistreSync(fn () => $militaire->forceFill($etat)->save());
 
             // Puis on réapplique l'autre entrée s'il y en a une.
             if ($autre) {
@@ -269,28 +269,30 @@ class PriseArmeController extends Controller
             $registre->saveQuietly();
         }
 
-        if ($registre->type_registre_code === RegistreOperationnel::TYPE_DECEDE) {
-            $militaire->statut = 'décédé';
-            if ($registre->date_evenement) {
-                $militaire->date_deces = $registre->date_evenement;
+        Militaire::withoutRegistreSync(function () use ($registre, $militaire) {
+            if ($registre->type_registre_code === RegistreOperationnel::TYPE_DECEDE) {
+                $militaire->statut = 'décédé';
+                if ($registre->date_evenement) {
+                    $militaire->date_deces = $registre->date_evenement;
+                }
+                if ($registre->circonstances) {
+                    $militaire->circonstances_deces = $registre->circonstances;
+                }
+                $militaire->save();
+            } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_DESERTION) {
+                $militaire->statut = 'déserteur';
+                if ($registre->observations || $registre->circonstances) {
+                    $militaire->motif_radiation = $registre->circonstances ?: $registre->observations;
+                }
+                $militaire->save();
+            } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_DISPARU) {
+                $militaire->position_actuelle = 'Porté disparu';
+                $militaire->save();
+            } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_CAPTIVITE) {
+                $militaire->position_actuelle = 'Otage';
+                $militaire->save();
             }
-            if ($registre->circonstances) {
-                $militaire->circonstances_deces = $registre->circonstances;
-            }
-            $militaire->save();
-        } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_DESERTION) {
-            $militaire->statut = 'déserteur';
-            if ($registre->observations || $registre->circonstances) {
-                $militaire->motif_radiation = $registre->circonstances ?: $registre->observations;
-            }
-            $militaire->save();
-        } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_DISPARU) {
-            $militaire->position_actuelle = 'Porté disparu';
-            $militaire->save();
-        } elseif ($registre->type_registre_code === RegistreOperationnel::TYPE_CAPTIVITE) {
-            $militaire->position_actuelle = 'Otage';
-            $militaire->save();
-        }
+        });
     }
 
     public function export(Request $request)

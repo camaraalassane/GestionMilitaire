@@ -33,6 +33,7 @@ const statutOptions = [
     { label: 'Détaché', value: 'détaché' },
     { label: 'Stage', value: 'stage' },
     { label: 'Formation', value: 'formation' },
+    { label: 'Procédure en cours', value: 'procédure en cours' },
     { label: 'Retraites N', value: 'retraites_n' },
     { label: 'Retraites N+1', value: 'retraites_n1' },
     { label: 'Retraité', value: 'retraité' },
@@ -138,7 +139,9 @@ const getStatutStyle = (statut) => {
         'radiation': { background: '#fee2e2', color: '#991b1b' },
         'radié': { background: '#fee2e2', color: '#991b1b' },
         'formation': { background: '#bae6fd', color: '#0369a1' },
-        'stage': { background: '#fed7aa', color: '#c2410c' }
+        'stage': { background: '#fed7aa', color: '#c2410c' },
+        'procédure en cours': { background: '#fef3c7', color: '#92400e' },
+        'procedure en cours': { background: '#fef3c7', color: '#92400e' }
     };
     return styles[statut] || { background: '#e5e7eb', color: '#374151' };
 };

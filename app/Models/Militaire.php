@@ -84,6 +84,7 @@ class Militaire extends Model
     protected static function booted(): void
     {
         static::saving(function (Militaire $militaire) {
+            $militaire->previousStatutBeforeSave = $militaire->exists ? (string) $militaire->getOriginal('statut') : null;
             // Gestion dédiée du personnel civil
             if (mb_strtolower((string) ($militaire->type_personnel ?? 'militaire')) === 'civil') {
                 $militaire->type_personnel = 'civil';
@@ -93,10 +94,46 @@ class Militaire extends Model
                 $militaire->type_personnel = 'militaire';
             }
 
+            // Un otage / porté disparu reste maintenu actif au fichier (jamais basculé automatiquement en retraité)
+            $posLowerInit = mb_strtolower(trim((string) $militaire->position_actuelle));
+            $estOtageOuDisparu = $posLowerInit !== '' && (
+                str_contains($posLowerInit, 'disparu')
+                || (str_contains($posLowerInit, 'otage') && !str_contains($posLowerInit, 'ex-otage') && !str_contains($posLowerInit, 'ex otage'))
+            );
+
             // Si le militaire est en activité mais que son âge limite de retraite est déjà dépassé,
             // on le bascule automatiquement en statut 'retraité'.
-            if ($militaire->type_personnel !== 'civil' && $militaire->estEnActivite() && $militaire->estRetraiteDepassee()) {
+            if (!$estOtageOuDisparu && $militaire->type_personnel !== 'civil' && $militaire->estEnActivite() && $militaire->estRetraiteDepassee()) {
                 $militaire->statut = 'retraité';
+            }
+
+            // Synchronisation bidirectionnelle Statut <-> Position (déserteurs & procédures en cours)
+            $statutLower = mb_strtolower(trim((string) $militaire->statut));
+            $posLower = mb_strtolower(trim((string) $militaire->position_actuelle));
+            $uniteLower = mb_strtolower(trim((string) $militaire->unite));
+            $posRemplacable = $posLower === '' || $posLower === $uniteLower || $posLower === 'en activité';
+
+            if (in_array($statutLower, ['déserteur', 'deserteur'], true)) {
+                $militaire->statut = 'déserteur';
+                if ($militaire->isDirty('statut') || $posRemplacable) {
+                    $militaire->position_actuelle = 'En désertion';
+                }
+            } elseif ($militaire->isDirty('position_actuelle') && (str_contains($posLower, 'désert') || str_contains($posLower, 'desert')) && !preg_match('/r[eéè]int[eéè]gr/iu', $posLower)) {
+                $militaire->statut = 'déserteur';
+            } elseif (in_array($statutLower, ['procédure en cours', 'procedure en cours'], true)) {
+                $militaire->statut = 'procédure en cours';
+                if ($militaire->isDirty('statut') || $posRemplacable) {
+                    $militaire->position_actuelle = 'Procédure en cours';
+                }
+            } elseif ($militaire->isDirty('position_actuelle') && str_contains($posLower, 'procédure')) {
+                $militaire->statut = 'procédure en cours';
+            } else {
+                $origStatutLower = mb_strtolower(trim((string) $militaire->getOriginal('statut')));
+                if (in_array($origStatutLower, ['déserteur', 'deserteur', 'procédure en cours', 'procedure en cours'], true) && $militaire->estEnActivite()) {
+                    if (in_array($posLower, ['en désertion', 'en desertion', 'procédure en cours', 'procedure en cours'], true)) {
+                        $militaire->position_actuelle = 'En activité';
+                    }
+                }
             }
 
             // Synchronisation grade_id <-> grade_actuel <-> catégorie
@@ -127,13 +164,106 @@ class Militaire extends Model
             }
         });
 
-        static::saved(function () {
+        static::saved(function (Militaire $militaire) {
+            if (!self::$pauseRegistreSync) {
+                $militaire->synchroniserRegistresOperationnels();
+            }
             static::incrementCacheVersion();
         });
 
         static::deleted(function () {
             static::incrementCacheVersion();
         });
+    }
+
+    private static bool $pauseRegistreSync = false;
+    private ?string $previousStatutBeforeSave = null;
+
+    public static function withoutRegistreSync(callable $callback): mixed
+    {
+        $prev = self::$pauseRegistreSync;
+        self::$pauseRegistreSync = true;
+        try {
+            return $callback();
+        } finally {
+            self::$pauseRegistreSync = $prev;
+        }
+    }
+
+    /**
+     * Synchronise automatiquement la fiche militaire avec les registres opérationnels SPA
+     * (Déserteurs, Décédés, Portés disparus, Captivité), sur le modèle Gendarme.
+     */
+    private function synchroniserRegistresOperationnels(): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('registres_operationnels')) {
+            return;
+        }
+
+        $statutLower = mb_strtolower(trim((string) $this->statut));
+        $posLower = mb_strtolower(trim((string) $this->position_actuelle));
+        $origStatutLower = mb_strtolower(trim((string) $this->previousStatutBeforeSave));
+
+        $payloadBase = [
+            'militaire_id' => $this->id,
+            'matricule' => $this->matricule,
+            'prenom' => $this->prenom,
+            'nom' => $this->nom,
+            'grade' => $this->grade_actuel,
+            'date_naissance' => $this->date_naissance,
+            'date_incorporation' => $this->date_entree_service,
+            'unite' => $this->unite,
+            'region' => $this->region,
+        ];
+
+        $upsertType = function (int $typeCode, array $extra = []) use ($payloadBase) {
+            $reg = RegistreOperationnel::where('type_registre_code', $typeCode)
+                ->where(function ($q) {
+                    $q->where('militaire_id', $this->id)
+                      ->orWhere('matricule', $this->matricule);
+                })
+                ->first();
+
+            if ($reg) {
+                $reg->fill(array_merge($payloadBase, $extra))->saveQuietly();
+                return;
+            }
+
+            $maxOrdre = (int) RegistreOperationnel::where('type_registre_code', $typeCode)->max('numero_ordre');
+            RegistreOperationnel::create(array_merge($payloadBase, $extra, [
+                'type_registre_code' => $typeCode,
+                'numero_ordre' => $maxOrdre + 1,
+            ]));
+        };
+
+        if (in_array($statutLower, ['déserteur', 'deserteur'], true)) {
+            $upsertType(RegistreOperationnel::TYPE_DESERTION, [
+                'circonstances' => $this->motif_radiation ?: ($this->observations ?: 'Déserteur'),
+            ]);
+        } elseif ($this->wasChanged('statut') && in_array($origStatutLower, ['déserteur', 'deserteur'], true)) {
+            RegistreOperationnel::where('militaire_id', $this->id)
+                ->where('type_registre_code', RegistreOperationnel::TYPE_DESERTION)
+                ->delete();
+        }
+
+        if (in_array($statutLower, ['décédé', 'decede'], true)) {
+            $upsertType(RegistreOperationnel::TYPE_DECEDE, [
+                'date_evenement' => $this->date_deces,
+                'circonstances' => $this->circonstances_deces ?: $this->observations,
+            ]);
+        }
+
+        if (in_array($posLower, ['porté disparu', 'porte disparu'], true)) {
+            $upsertType(RegistreOperationnel::TYPE_DISPARU, [
+                'circonstances' => $this->observations,
+            ]);
+        }
+
+        if (str_contains($posLower, 'otage') && !str_contains($posLower, 'ex-otage') && !str_contains($posLower, 'ex otage')) {
+            $upsertType(RegistreOperationnel::TYPE_CAPTIVITE, [
+                'circonstances' => $this->observations,
+            ]);
+        }
     }
 
     /**

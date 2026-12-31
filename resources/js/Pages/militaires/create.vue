@@ -175,10 +175,11 @@ const statutOptions = [
     { label: 'Détaché', value: 'détaché' },
     { label: 'Stage', value: 'stage' },
     { label: 'Formation', value: 'formation' },
-    { label: 'Retraité', value: 'retraité' },
+    { label: 'Procédure en cours', value: 'procédure en cours' },
     { label: 'Déserteur', value: 'déserteur' },
-    { label: 'Décédé', value: 'décédé' },
-    { label: 'Radiation', value: 'radiation' }
+    { label: 'Retraité', value: 'retraité' },
+    { label: 'Radiation', value: 'radiation' },
+    { label: 'Décédé', value: 'décédé' }
 ];
 
 const getRegionOptions = (currentVal) => {
@@ -201,7 +202,7 @@ const statutClean = computed(() => (form.statut || '').toLowerCase().trim());
 const isDetache = computed(() => ['détaché', 'detache'].includes(statutClean.value));
 const isStage = computed(() => ['stage', 'en stage'].includes(statutClean.value));
 const isFormation = computed(() => statutClean.value === 'formation');
-const isPropreDttia = computed(() => !isDetache.value && !isStage.value && !isFormation.value);
+const isPropreDttia = computed(() => statutClean.value === 'actif' || statutClean.value === '');
 
 const activeUniteGroups = computed(() => {
     if (isDetache.value) return props.detachementUniteOptions || [];
@@ -524,14 +525,13 @@ watch(() => form.grade_actuel, (newGrade) => {
 });
 
 // Synchronisation bidirectionnelle Statut <-> Position administrative
-const AUTO_SYNCED_POSITIONS = ['en activité', 'en détachement', 'en stage', 'en formation'];
+const AUTO_SYNCED_POSITIONS = ['en activité', 'en détachement', 'en stage', 'en formation', 'en désertion', 'en desertion', 'procédure en cours', 'procedure en cours'];
 const resolvePositionOption = (target) => (props.positionOptions || []).find(p => p.toLowerCase().trim() === target) || null;
 
 watch(() => form.statut, (newStatut) => {
     if (!newStatut) return;
+    const s = newStatut.toLowerCase().trim();
     const curPos = (form.position_actuelle || '').toLowerCase().trim();
-    if (curPos && !AUTO_SYNCED_POSITIONS.includes(curPos)) return;
-
     const targetMap = {
         'actif': 'en activité',
         'détaché': 'en détachement',
@@ -539,17 +539,33 @@ watch(() => form.statut, (newStatut) => {
         'stage': 'en stage',
         'en stage': 'en stage',
         'formation': 'en formation',
+        'déserteur': 'en désertion',
+        'deserteur': 'en désertion',
+        'procédure en cours': 'procédure en cours',
+        'procedure en cours': 'procédure en cours',
     };
-    const target = targetMap[newStatut.toLowerCase().trim()];
-    if (target) {
-        const opt = resolvePositionOption(target);
-        if (opt) form.position_actuelle = opt;
-    }
+    const target = targetMap[s];
+    if (!target) return;
+
+    const forceForSpecialStatus = ['déserteur', 'deserteur', 'procédure en cours', 'procedure en cours'].includes(s);
+    if (!forceForSpecialStatus && curPos && !AUTO_SYNCED_POSITIONS.includes(curPos)) return;
+
+    const opt = resolvePositionOption(target);
+    form.position_actuelle = opt || (s.startsWith('d') && s.includes('sert') ? 'En désertion' : (s.startsWith('proc') ? 'Procédure en cours' : form.position_actuelle));
 });
 
 watch(() => form.position_actuelle, (newPos) => {
     if (!newPos) return;
     const p = newPos.toLowerCase().trim();
+    if (p === 'en désertion' || p === 'en desertion') {
+        form.statut = 'déserteur';
+        return;
+    }
+    if (p === 'procédure en cours' || p === 'procedure en cours') {
+        form.statut = 'procédure en cours';
+        return;
+    }
+
     const fixedExitStatuts = ['retraité', 'retraite', 'décédé', 'decede', 'déserteur', 'deserteur', 'radiation', 'radié'];
     if (fixedExitStatuts.includes((form.statut || '').toLowerCase().trim())) return;
 
@@ -1051,15 +1067,23 @@ const cancel = () => {
                                             </small>
                                         </div>
 
-                                        <!-- Statut administratif -->
-                                        <div class="field sm:col-span-2 lg:col-span-3">
-                                            <label for="statut" class="block text-sm font-bold text-gray-700 mb-1">
-                                                Statut Administratif <span class="text-red-500">*</span>
-                                            </label>
-                                            <Select v-model="form.statut" :options="statutOptions" optionLabel="label" optionValue="value"
-                                                    placeholder="Sélectionner un statut" class="w-full max-w-md"
+                                        <!-- Statut administratif - Mis en valeur comme Gendarme -->
+                                        <div class="field sm:col-span-2 lg:col-span-3 min-w-0 bg-gradient-to-r from-sky-50 via-slate-50 to-blue-50/60 p-3 sm:p-4 rounded-xl border-2 border-sky-200 shadow-2xs">
+                                            <div class="flex flex-wrap items-center justify-between mb-2 gap-2">
+                                                <label for="statut" class="block text-sm font-bold text-sky-950 flex items-center gap-2 min-w-0">
+                                                    <i class="pi pi-id-card text-sky-700 text-base shrink-0"></i>
+                                                    <span class="truncate">Statut Administratif</span> <span class="text-red-500">*</span>
+                                                </label>
+                                                <span v-if="form.statut" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider shrink-0"
+                                                      :class="form.statut === 'actif' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300'">
+                                                    <span class="w-2 h-2 rounded-full" :class="form.statut === 'actif' ? 'bg-emerald-500' : 'bg-amber-500'"></span>
+                                                    {{ form.statut }}
+                                                </span>
+                                            </div>
+                                            <Select id="statut" v-model="form.statut" :options="statutOptions" optionLabel="label" optionValue="value"
+                                                    placeholder="Sélectionner le statut administratif (Actif, Déserteur, Retraité...)" class="w-full"
                                                     :class="{ 'p-invalid': errors.statut || stepErrors[0].statut }" />
-                                            <small v-if="errors.statut || stepErrors[0].statut" class="text-red-500 font-medium">
+                                            <small v-if="errors.statut || stepErrors[0].statut" class="text-red-500 font-medium block mt-1">
                                                 {{ errors.statut || stepErrors[0].statut }}
                                             </small>
 

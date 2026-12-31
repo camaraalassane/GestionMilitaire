@@ -55,4 +55,43 @@ class RegistreRestaurationTest extends TestCase
         $this->delete(route('prise-armes.registres.destroy', \App\Models\RegistreOperationnel::first()));
         $this->assertSame('En activité', $militaire->fresh()->position_actuelle);
     }
+
+    public function test_statut_deserteur_et_procedure_synchronisent_position_et_registre(): void
+    {
+        $militaire = \App\Models\Militaire::create([
+            'matricule' => 'DES-SYNC-1',
+            'nom' => 'Traore',
+            'prenom' => 'Issa',
+            'grade_actuel' => 'Sergent',
+            'statut' => 'actif',
+            'position_actuelle' => 'En activité',
+        ]);
+
+        $militaire->update(['statut' => 'déserteur']);
+        $militaire->refresh();
+
+        $this->assertSame('En désertion', $militaire->position_actuelle);
+        $this->assertFalse($militaire->estEnActivite());
+        $this->assertDatabaseHas('registres_operationnels', [
+            'militaire_id' => $militaire->id,
+            'type_registre_code' => \App\Models\RegistreOperationnel::TYPE_DESERTION,
+            'deleted_at' => null,
+        ]);
+
+        $militaire->update(['statut' => 'actif']);
+        $militaire->refresh();
+
+        $this->assertSame('En activité', $militaire->position_actuelle);
+        $this->assertTrue($militaire->estEnActivite());
+        $this->assertSoftDeleted('registres_operationnels', [
+            'militaire_id' => $militaire->id,
+            'type_registre_code' => \App\Models\RegistreOperationnel::TYPE_DESERTION,
+        ]);
+
+        $militaire->update(['statut' => 'procédure en cours']);
+        $militaire->refresh();
+
+        $this->assertSame('Procédure en cours', $militaire->position_actuelle);
+        $this->assertFalse($militaire->estEnActivite());
+    }
 }

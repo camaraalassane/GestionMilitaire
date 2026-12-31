@@ -1525,14 +1525,17 @@ class MilitaireController extends Controller
                 continue;
             }
             $anneeRetraite = $anneeNaissance + (int) $ageRetraite;
-            $estActif = in_array(mb_strtolower(trim((string) $m->statut)), Militaire::STATUTS_ACTIFS, true);
+            $statutNorm = mb_strtolower(trim((string) $m->statut));
+            $estActif = in_array($statutNorm, Militaire::STATUTS_ACTIFS, true);
+            // Comme Gendarme : les procédures en cours et déserteurs restent dans les retraitables (suivi du sort)
+            $estSuiviRetraite = $estActif || in_array($statutNorm, ['déserteur', 'deserteur', 'procédure en cours', 'procedure en cours'], true);
 
             foreach ($annees as $anneeCible) {
                 if ($anneeCible === $anneeCourante) {
-                    if ($anneeRetraite === $anneeCible || ($estActif && $anneeRetraite < $anneeCible)) {
+                    if ($anneeRetraite === $anneeCible || ($estSuiviRetraite && $anneeRetraite < $anneeCible)) {
                         $resultat[$anneeCible][] = (int) $m->id;
                     }
-                } elseif ($estActif && $anneeRetraite === $anneeCible) {
+                } elseif ($estSuiviRetraite && $anneeRetraite === $anneeCible) {
                     $resultat[$anneeCible][] = (int) $m->id;
                 }
             }

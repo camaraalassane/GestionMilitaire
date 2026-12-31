@@ -11,6 +11,7 @@ import Tag from 'primevue/tag';
 import Select from 'primevue/select';
 import { useToast } from 'primevue/usetoast';
 import { downloadExport } from '@/Utils/exportHelper';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     annee: { type: Number, required: true },
@@ -1371,7 +1372,9 @@ const tableauBLabels = {
                             <tr v-if="registresActifs.length === 0">
                                 <td colspan="9" class="px-4 py-10 text-center text-slate-400 font-bold">NÉANT</td>
                             </tr>
-                            <tr v-for="(item, idx) in registresActifs" :key="item.id" class="hover:bg-slate-50">
+                            <tr v-for="(item, idx) in registresActifs" :key="item.id"
+                                @click="handleTableRowClick({ originalEvent: $event, data: item }, (r) => r?.militaire_uuid ? route('militaires.show', r.militaire_uuid) : null)"
+                                :class="item.militaire_uuid ? 'cursor-pointer hover:bg-sky-50/70 transition-colors' : 'hover:bg-slate-50'">
                                 <td class="px-3 py-2 font-mono text-slate-500">{{ item.numero_ordre ?? (idx + 1) }}</td>
                                 <td class="px-3 py-2 font-mono font-bold">{{ item.matricule || '-' }}</td>
                                 <td class="px-3 py-2 font-bold">
@@ -1442,7 +1445,9 @@ const tableauBLabels = {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 bg-white">
-                            <tr v-for="m in detailsListFiltree" :key="m.id" class="hover:bg-slate-50">
+                            <tr v-for="m in detailsListFiltree" :key="m.id"
+                                @click="handleTableRowClick({ originalEvent: $event, data: m }, (r) => r?.uuid ? route('militaires.show', r.uuid) : null)"
+                                :class="m.uuid ? 'cursor-pointer hover:bg-sky-50/70 transition-colors' : 'hover:bg-slate-50'">
                                 <td class="px-3 py-2 font-mono font-bold">{{ m.matricule }}</td>
                                 <td class="px-3 py-2 font-bold text-slate-900">{{ m.nom_complet }}</td>
                                 <td class="px-3 py-2 text-center">

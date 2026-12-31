@@ -11,6 +11,7 @@ import Tag from 'primevue/tag';
 import Badge from 'primevue/badge';
 import Toast from 'primevue/toast';
 import { useToast } from 'primevue/usetoast';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     formationsListe: { type: Array, default: () => [] },
@@ -244,6 +245,9 @@ const exportAllData = () => {
     toast.add({ severity: 'success', summary: 'Export', detail: 'Export de toutes les données en cours...', life: 3000 });
 };
 
+const onEligibiliteRowClick = (event) => handleTableRowClick(event, (r) => (r?.militaire?.uuid ? route('militaires.show', r.militaire.uuid) : null));
+const eligibiliteRowClass = () => 'cursor-pointer hover:!bg-sky-50/60 transition-colors';
+
 const viewMilitaire = (uuid) => {
     router.visit(route('militaires.show', uuid));
 };
@@ -418,6 +422,7 @@ onMounted(() => {
                     class="bg-white rounded-lg shadow-sm overflow-hidden">
                     <DataTable :value="promotions" stripedRows responsiveLayout="scroll" class="p-datatable-sm"
                         paginator :rows="perPage" :totalRecords="totalItems" @page="onPageChange" v-model:first="first"
+                        :rowClass="eligibiliteRowClass" @row-click="onEligibiliteRowClick"
                         lazy>
                         <Column field="militaire.matricule" header="Matricule" sortable>
                             <template #body="slotProps">
@@ -460,6 +465,7 @@ onMounted(() => {
                     class="bg-white rounded-lg shadow-sm overflow-hidden">
                     <DataTable :value="formations" stripedRows responsiveLayout="scroll" class="p-datatable-sm"
                         paginator :rows="perPage" :totalRecords="totalItems" @page="onPageChange" v-model:first="first"
+                        :rowClass="eligibiliteRowClass" @row-click="onEligibiliteRowClick"
                         lazy>
                         <Column field="militaire.matricule" header="Matricule" sortable>
                             <template #body="slotProps">
@@ -502,6 +508,7 @@ onMounted(() => {
                 <div v-else-if="selectedType === 'retraites' && retraites.length > 0"
                     class="bg-white rounded-lg shadow-sm overflow-hidden">
                     <DataTable :value="retraites" stripedRows responsiveLayout="scroll" class="p-datatable-sm" paginator
+                        :rowClass="eligibiliteRowClass" @row-click="onEligibiliteRowClick"
                         :rows="perPage" :totalRecords="totalItems" @page="onPageChange" v-model:first="first" lazy>
                         <Column field="militaire.matricule" header="Matricule" sortable>
                             <template #body="slotProps">
@@ -539,6 +546,7 @@ onMounted(() => {
                 <div v-else-if="selectedType === 'contrats' && contrats.length > 0"
                     class="bg-white rounded-lg shadow-sm overflow-hidden">
                     <DataTable :value="contrats" stripedRows responsiveLayout="scroll" class="p-datatable-sm" paginator
+                        :rowClass="eligibiliteRowClass" @row-click="onEligibiliteRowClick"
                         :rows="perPage" :totalRecords="totalItems" @page="onPageChange" v-model:first="first" lazy>
                         <Column field="militaire.matricule" header="Matricule" sortable>
                             <template #body="slotProps">

@@ -15,6 +15,7 @@ import Checkbox from 'primevue/checkbox';
 import { useToast } from 'primevue/usetoast';
 import debounce from 'lodash/debounce';
 import { downloadExport } from '@/Utils/exportHelper';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 import AppIcon from '@/Components/AppIcon.vue';
 
 const toast = useToast();
@@ -201,6 +202,7 @@ const changePage = (page) => {
 };
 
 const viewMilitaire = (uuid) => router.visit(route('militaires.show', uuid));
+const onRowClick = (event) => handleTableRowClick(event, (row) => (row?.uuid ? route('militaires.show', row.uuid) : null));
 const editMilitaire = (uuid) => router.visit(route('militaires.edit', uuid));
 const createMilitaire = () => router.visit(route('militaires.create'));
 const importExcel = () => router.visit(route('militaires.import'));
@@ -426,7 +428,9 @@ const deleteMilitaire = () => {
                         </div>
                         <DataTable :value="militaires.data" stripedRows responsiveLayout="scroll" :loading="loading"
                             paginator lazy :rows="militaires.per_page" :totalRecords="militaires.total"
-                            @page="onPageChange" class="p-datatable-sm">
+                            @page="onPageChange" @row-click="onRowClick"
+                            :rowClass="() => 'cursor-pointer hover:!bg-sky-50/60 transition-colors'"
+                            class="p-datatable-sm">
 
                             <!-- Colonne Photo d'identité (3:4 ratio miniature) -->
                             <Column header="Photo" style="width: 60px;">
@@ -496,6 +500,11 @@ const deleteMilitaire = () => {
                                             <i class="pi pi-compass text-[10px]"></i>
                                             <span class="truncate max-w-[170px]">{{ slotProps.data.position_actuelle }}</span>
                                         </div>
+                                        <div v-if="['Retraité', 'Décédé', 'Radiation'].includes(getDisplayStatut(slotProps.data))">
+                                            <Tag :value="getDisplayStatut(slotProps.data)"
+                                                :style="getStatutStyle(getDisplayStatut(slotProps.data))"
+                                                class="!text-[10px] uppercase font-medium" />
+                                        </div>
                                     </div>
                                 </template>
                             </Column>
@@ -509,14 +518,6 @@ const deleteMilitaire = () => {
                                             Service : {{ slotProps.data.anciennete_service_label || formatAnciennete(slotProps.data.anciennete) }}
                                         </span>
                                     </div>
-                                </template>
-                            </Column>
-
-                            <!-- Colonne Statut -->
-                            <Column header="Statut" style="min-width: 110px;">
-                                <template #body="slotProps">
-                                    <Tag :value="getDisplayStatut(slotProps.data)" :style="getStatutStyle(getDisplayStatut(slotProps.data))"
-                                        class="text-xs uppercase font-medium" />
                                 </template>
                             </Column>
 

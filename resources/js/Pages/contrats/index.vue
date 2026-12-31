@@ -12,6 +12,7 @@ import Textarea from 'primevue/textarea';
 import Toast from 'primevue/toast';
 import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     militairesRenouveles: {
@@ -257,6 +258,8 @@ onMounted(() => {
                 <div class="bg-white overflow-hidden shadow-sm rounded-lg">
                     <div class="p-4">
                         <DataTable :value="militairesRenouveles" stripedRows responsiveLayout="scroll"
+                            :rowClass="(data) => data?.uuid ? 'cursor-pointer hover:!bg-sky-50/60 transition-colors' : ''"
+                            @row-click="(e) => handleTableRowClick(e, (r) => r?.uuid ? route('militaires.show', r.uuid) : null)"
                             class="p-datatable-sm" rowKey="id">
 
                             <Column field="matricule" header="Matricule">

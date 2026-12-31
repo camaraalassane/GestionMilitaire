@@ -12,6 +12,7 @@ import Toast from 'primevue/toast';
 import DashboardCharts from '@/Components/DashboardCharts.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { useToast } from 'primevue/usetoast';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     alertesNonVues: Array,
@@ -387,7 +388,9 @@ const marquerAlerteVue = (alerteId) => {
                                                paginator
                                                :rowsPerPageOptions="[10, 20, 50, 100]"
                                                :sortField="sortField"
-                                               :sortOrder="sortOrder">
+                                               :sortOrder="sortOrder"
+                                               :rowClass="(data) => data?.uuid ? 'cursor-pointer hover:!bg-sky-50/60 transition-colors' : ''"
+                                               @row-click="(e) => handleTableRowClick(e, (r) => r?.uuid ? route('militaires.show', r.uuid) : null)">
                                         <Column v-for="col in columns" :key="col.field" :field="col.field" :sortField="col.sortField || col.field" :header="col.header" :sortable="col.sortable">
                                             <template #body="slotProps">
                                                 <span v-if="col.field === 'matricule'">

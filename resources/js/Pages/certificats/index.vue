@@ -12,6 +12,7 @@ import Badge from 'primevue/badge';
 import Toast from 'primevue/toast';
 import { useToast } from 'primevue/usetoast';
 import debounce from 'lodash/debounce';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     certificats: {
@@ -214,6 +215,8 @@ const createCertificat = () => {
                                        :rows="certificats.per_page"
                                        :totalRecords="certificats.total"
                                        @page="onPageChange"
+                                       @row-click="(e) => handleTableRowClick(e, (r) => r?.id ? route('certificats.show', r.id) : null)"
+                                       :rowClass="() => 'cursor-pointer hover:!bg-sky-50/60 transition-colors'"
                                        class="p-datatable-sm">
                                 
                                 <!-- Colonne Niveau avec badge sky blue -->

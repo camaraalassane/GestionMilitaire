@@ -15,6 +15,7 @@ import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import { useToast } from 'primevue/usetoast';
 import debounce from 'lodash/debounce';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     alertes: { type: Object, required: true },
@@ -104,7 +105,10 @@ const isEcheanceProche = (date) => {
     return diffDays <= 30 && diffDays >= 0;
 };
 
-const rowClass = (data) => data.est_vue ? '' : 'bg-amber-50';
+const rowClass = (data) => [
+    data.est_vue ? '' : 'bg-amber-50',
+    data?.militaire?.uuid ? 'cursor-pointer hover:!bg-sky-50/60 transition-colors' : ''
+].filter(Boolean).join(' ');
 
 const loadAlertes = (page = 1) => {
     loading.value = true;
@@ -391,7 +395,9 @@ const viewMilitaire = (uuid) => {
                         <div class="overflow-x-auto">
                             <DataTable :value="alertes.data" stripedRows responsiveLayout="scroll" :loading="loading"
                                 paginator lazy :rows="alertes.per_page" :totalRecords="alertes.total"
-                                @page="onPageChange" class="p-datatable-sm" :rowClass="rowClass">
+                                @page="onPageChange"
+                                @row-click="(e) => handleTableRowClick(e, (r) => r?.militaire?.uuid ? route('militaires.show', r.militaire.uuid) : null)"
+                                class="p-datatable-sm" :rowClass="rowClass">
 
                                 <Column field="militaire.nom" header="Militaire">
                                     <template #body="slotProps">

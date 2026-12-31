@@ -200,7 +200,7 @@ class DashboardController extends Controller
                 })
                 ->whereNotNull('date_naissance')
                 ->whereNotNull('grade_actuel')
-                ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'grade_id', 'statut', 'date_naissance')
+                ->select('id', 'uuid', 'nom', 'prenom', 'matricule', 'grade_actuel', 'grade_id', 'statut', 'date_naissance')
                 ->get();
 
             $retN = [];
@@ -224,6 +224,7 @@ class DashboardController extends Controller
                 if ($anneeRetraite === $anneeCourante || ($estActif && $anneeRetraite < $anneeCourante)) {
                     $retN[] = [
                         'id' => $militaire->id,
+                        'uuid' => $militaire->uuid,
                         'matricule' => $militaire->matricule,
                         'nom' => $militaire->nom,
                         'prenom' => $militaire->prenom,
@@ -237,6 +238,7 @@ class DashboardController extends Controller
                 } elseif ($estActif && $anneeRetraite === $anneeN1) {
                     $retN1[] = [
                         'id' => $militaire->id,
+                        'uuid' => $militaire->uuid,
                         'matricule' => $militaire->matricule,
                         'nom' => $militaire->nom,
                         'prenom' => $militaire->prenom,
@@ -299,7 +301,7 @@ class DashboardController extends Controller
             $gradeMeta = $this->getGradeMetadata();
 
             $militairesActifs = Militaire::enActivite()
-                ->select('id', 'nom', 'prenom', 'matricule', 'grade_actuel', 'grade_id', 'date_naissance', 'date_entree_service', 'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire')
+                ->select('id', 'uuid', 'nom', 'prenom', 'matricule', 'grade_actuel', 'grade_id', 'date_naissance', 'date_entree_service', 'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire')
                 ->with(['certificats' => fn($q) => $q->select('certificats.id', 'certificats.nom_certificat', 'certificats.niveau_certificat')])
                 ->get();
 
@@ -317,6 +319,7 @@ class DashboardController extends Controller
 
                 $propN[] = [
                     'id' => $m->id,
+                    'uuid' => $m->uuid,
                     'matricule' => $m->matricule,
                     'nom' => $m->nom,
                     'prenom' => $m->prenom,
@@ -345,6 +348,7 @@ class DashboardController extends Controller
 
                 $propN1[] = [
                     'id' => $m->id,
+                    'uuid' => $m->uuid,
                     'matricule' => $m->matricule,
                     'nom' => $m->nom,
                     'prenom' => $m->prenom,

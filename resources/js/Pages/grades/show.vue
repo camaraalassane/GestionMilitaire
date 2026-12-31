@@ -11,6 +11,7 @@ import Column from 'primevue/column';
 import Toast from 'primevue/toast';
 import { useToast } from 'primevue/usetoast';
 import Tooltip from 'primevue/tooltip';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     grade: {
@@ -217,6 +218,8 @@ const goBack = () => {
                                            :totalRecords="militaires.total"
                                            :first="(militaires.current_page - 1) * militaires.per_page"
                                            @page="onPageChange"
+                                           @row-click="(e) => handleTableRowClick(e, (r) => r?.uuid ? route('militaires.show', r.uuid) : null)"
+                                           :rowClass="() => 'cursor-pointer hover:!bg-sky-50/60 transition-colors'"
                                            class="p-datatable-sm">
                                     
                                     <!-- Matricule -->

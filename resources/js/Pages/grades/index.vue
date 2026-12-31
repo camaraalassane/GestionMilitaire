@@ -16,6 +16,7 @@ import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import { useToast } from 'primevue/usetoast';
 import debounce from 'lodash/debounce';
+import { handleTableRowClick } from '@/Utils/tableRowClick';
 
 const props = defineProps({
     grades: {
@@ -311,6 +312,8 @@ const submitEdit = () => {
                                    :rows="grades.per_page"
                                    :totalRecords="grades.total"
                                    @page="onPageChange"
+                                   @row-click="(e) => handleTableRowClick(e, (r) => r?.id ? route('grades.show', r.id) : null)"
+                                   :rowClass="() => 'cursor-pointer hover:!bg-sky-50/60 transition-colors'"
                                    class="p-datatable-sm">
                             
                             <Column field="code_grade" header="Code" style="width: 100px">

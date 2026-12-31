@@ -234,7 +234,10 @@ class MilitaireController extends Controller
             }
 
             $detacheUnites = Militaire::query()
-                ->whereRaw("TRIM(LOWER(COALESCE(statut, ''))) IN ('détaché', 'detache')")
+                ->where(function ($q) {
+                    $q->whereRaw("TRIM(LOWER(COALESCE(statut, ''))) IN ('détaché', 'detache')")
+                      ->orWhereRaw("TRIM(LOWER(COALESCE(position_actuelle, ''))) IN ('en détachement', 'en detachement', 'détaché', 'detache')");
+                })
                 ->whereNotNull('unite')
                 ->where('unite', '!=', '')
                 ->distinct()
@@ -243,7 +246,7 @@ class MilitaireController extends Controller
                 ->all();
 
             $actifRows = Militaire::query()
-                ->whereRaw("TRIM(LOWER(COALESCE(statut, ''))) = 'actif'")
+                ->filterStatut('propres_dttia')
                 ->whereNotNull('unite')
                 ->where('unite', '!=', '')
                 ->selectRaw('unite, region, COUNT(*) as total')
@@ -267,7 +270,7 @@ class MilitaireController extends Controller
                 'dttiaUniteToRegionMap' => $dttiaRegionData['uniteToRegion'],
                 'stageUniteOptions' => SpaReferentiel::unitesStageGroupedOptions(),
                 'formationUniteOptions' => SpaReferentiel::unitesFormationGroupedOptions(),
-                'positionOptions' => ['En activité', 'En détachement', 'En stage', 'En formation', 'Otage', 'Porté disparu'],
+                'positionOptions' => ['En activité', 'En détachement', 'En stage', 'En formation', 'En mission', 'Otage', 'Porté disparu', 'En désertion', 'Procédure en cours'],
             ];
         });
     }

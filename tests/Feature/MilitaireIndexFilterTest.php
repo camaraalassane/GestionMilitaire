@@ -233,13 +233,13 @@ class MilitaireIndexFilterTest extends TestCase
 
     public function test_stat_cards_update_dynamically_by_grade_and_search(): void
     {
-        // Sans filtre : global (6 total, 3 actifs, 1 retraite N, 1 retraite N+1)
+        // Sans filtre : global (6 total, 4 actifs dont le déserteur, 1 retraite N, 1 retraite N+1)
         $this->actingAs($this->admin)
             ->get(route('militaires.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('statistiques.total', 6)
-                ->where('statistiques.actifs', 3)
+                ->where('statistiques.actifs', 4)
                 ->where('statistiques.retraites_n', 1)
                 ->where('statistiques.retraites_n1', 1)
             );
@@ -255,13 +255,13 @@ class MilitaireIndexFilterTest extends TestCase
                 ->where('statistiques.retraites_n1', 1)
             );
 
-        // Filtre par grade Capitaine : 3 total, 1 actif, 0 retraite N, 0 retraite N+1
+        // Filtre par grade Capitaine : 3 total, 2 actifs (MAT-004 actif + MAT-005 déserteur), 0 retraite N, 0 retraite N+1
         $this->actingAs($this->admin)
             ->get(route('militaires.index', ['grade' => $this->gradeCapitaine->id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('statistiques.total', 3)
-                ->where('statistiques.actifs', 1)
+                ->where('statistiques.actifs', 2)
                 ->where('statistiques.retraites_n', 0)
                 ->where('statistiques.retraites_n1', 0)
             );

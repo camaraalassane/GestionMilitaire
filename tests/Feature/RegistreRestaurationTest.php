@@ -71,7 +71,7 @@ class RegistreRestaurationTest extends TestCase
         $militaire->refresh();
 
         $this->assertSame('En désertion', $militaire->position_actuelle);
-        $this->assertFalse($militaire->estEnActivite());
+        $this->assertTrue($militaire->estEnActivite());
         $this->assertDatabaseHas('registres_operationnels', [
             'militaire_id' => $militaire->id,
             'type_registre_code' => \App\Models\RegistreOperationnel::TYPE_DESERTION,
@@ -88,10 +88,27 @@ class RegistreRestaurationTest extends TestCase
             'type_registre_code' => \App\Models\RegistreOperationnel::TYPE_DESERTION,
         ]);
 
+        // Un militaire au statut 'actif' peut avoir comme position 'En désertion'
+        $militaire->update(['position_actuelle' => 'En désertion']);
+        $militaire->refresh();
+
+        $this->assertSame('actif', $militaire->statut);
+        $this->assertSame('En désertion', $militaire->position_actuelle);
+        $this->assertTrue($militaire->estEnActivite());
+        $this->assertSame(1, \App\Models\RegistreOperationnel::where('militaire_id', $militaire->id)
+            ->where('type_registre_code', \App\Models\RegistreOperationnel::TYPE_DESERTION)
+            ->count());
+
+        $militaire->update(['position_actuelle' => 'En activité']);
+        $militaire->refresh();
+        $this->assertSame(0, \App\Models\RegistreOperationnel::where('militaire_id', $militaire->id)
+            ->where('type_registre_code', \App\Models\RegistreOperationnel::TYPE_DESERTION)
+            ->count());
+
         $militaire->update(['statut' => 'procédure en cours']);
         $militaire->refresh();
 
         $this->assertSame('Procédure en cours', $militaire->position_actuelle);
-        $this->assertFalse($militaire->estEnActivite());
+        $this->assertTrue($militaire->estEnActivite());
     }
 }

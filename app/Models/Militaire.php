@@ -85,6 +85,7 @@ class Militaire extends Model
     {
         static::saving(function (Militaire $militaire) {
             $militaire->previousStatutBeforeSave = $militaire->exists ? (string) $militaire->getOriginal('statut') : null;
+            $militaire->previousPosBeforeSave = $militaire->exists ? (string) $militaire->getOriginal('position_actuelle') : null;
             // Gestion dédiée du personnel civil
             if (mb_strtolower((string) ($militaire->type_personnel ?? 'militaire')) === 'civil') {
                 $militaire->type_personnel = 'civil';
@@ -92,6 +93,29 @@ class Militaire extends Model
                 $militaire->categorie = 'Personnel Civil';
             } else {
                 $militaire->type_personnel = 'militaire';
+            }
+
+            // Normalisation : Détaché / Stage / Formation relèvent de la Position actuelle (Statut = actif, comme Gendarme)
+            $statutLowerInit = mb_strtolower(trim((string) $militaire->statut));
+            $posLowerInit = mb_strtolower(trim((string) $militaire->position_actuelle));
+            $uniteLowerInit = mb_strtolower(trim((string) $militaire->unite));
+            $posEstGenerique = $posLowerInit === '' || $posLowerInit === $uniteLowerInit || $posLowerInit === 'en activité';
+
+            if (in_array($statutLowerInit, ['détaché', 'detache'], true)) {
+                $militaire->statut = 'actif';
+                if ($posEstGenerique) {
+                    $militaire->position_actuelle = 'En détachement';
+                }
+            } elseif (in_array($statutLowerInit, ['stage', 'en stage'], true)) {
+                $militaire->statut = 'actif';
+                if ($posEstGenerique) {
+                    $militaire->position_actuelle = 'En stage';
+                }
+            } elseif ($statutLowerInit === 'formation') {
+                $militaire->statut = 'actif';
+                if ($posEstGenerique) {
+                    $militaire->position_actuelle = 'En formation';
+                }
             }
 
             // Un otage / porté disparu reste maintenu actif au fichier (jamais basculé automatiquement en retraité)
@@ -107,32 +131,30 @@ class Militaire extends Model
                 $militaire->statut = 'retraité';
             }
 
-            // Synchronisation bidirectionnelle Statut <-> Position (déserteurs & procédures en cours)
+            // Un militaire peut rester au statut 'actif' tout en ayant comme position 'En désertion', 'Procédure en cours',
+            // 'Porté disparu', 'En détachement', etc. On ne force jamais le changement de statut depuis position_actuelle.
             $statutLower = mb_strtolower(trim((string) $militaire->statut));
             $posLower = mb_strtolower(trim((string) $militaire->position_actuelle));
-            $uniteLower = mb_strtolower(trim((string) $militaire->unite));
-            $posRemplacable = $posLower === '' || $posLower === $uniteLower || $posLower === 'en activité';
+            $posRemplacable = $posLower === '' || $posLower === $uniteLowerInit || $posLower === 'en activité';
 
             if (in_array($statutLower, ['déserteur', 'deserteur'], true)) {
                 $militaire->statut = 'déserteur';
-                if ($militaire->isDirty('statut') || $posRemplacable) {
+                if ($militaire->isDirty('statut') && $posRemplacable) {
                     $militaire->position_actuelle = 'En désertion';
                 }
-            } elseif ($militaire->isDirty('position_actuelle') && (str_contains($posLower, 'désert') || str_contains($posLower, 'desert')) && !preg_match('/r[eéè]int[eéè]gr/iu', $posLower)) {
-                $militaire->statut = 'déserteur';
             } elseif (in_array($statutLower, ['procédure en cours', 'procedure en cours'], true)) {
                 $militaire->statut = 'procédure en cours';
-                if ($militaire->isDirty('statut') || $posRemplacable) {
+                if ($militaire->isDirty('statut') && $posRemplacable) {
                     $militaire->position_actuelle = 'Procédure en cours';
                 }
-            } elseif ($militaire->isDirty('position_actuelle') && str_contains($posLower, 'procédure')) {
-                $militaire->statut = 'procédure en cours';
             } else {
                 $origStatutLower = mb_strtolower(trim((string) $militaire->getOriginal('statut')));
-                if (in_array($origStatutLower, ['déserteur', 'deserteur', 'procédure en cours', 'procedure en cours'], true) && $militaire->estEnActivite()) {
-                    if (in_array($posLower, ['en désertion', 'en desertion', 'procédure en cours', 'procedure en cours'], true)) {
-                        $militaire->position_actuelle = 'En activité';
-                    }
+                if (in_array($origStatutLower, ['déserteur', 'deserteur', 'procédure en cours', 'procedure en cours'], true)
+                    && $militaire->estEnActivite()
+                    && !$militaire->isDirty('position_actuelle')
+                    && in_array($posLower, ['en désertion', 'en desertion', 'procédure en cours', 'procedure en cours'], true)
+                ) {
+                    $militaire->position_actuelle = 'En activité';
                 }
             }
 
@@ -178,6 +200,7 @@ class Militaire extends Model
 
     private static bool $pauseRegistreSync = false;
     private ?string $previousStatutBeforeSave = null;
+    private ?string $previousPosBeforeSave = null;
 
     public static function withoutRegistreSync(callable $callback): mixed
     {
@@ -203,6 +226,7 @@ class Militaire extends Model
         $statutLower = mb_strtolower(trim((string) $this->statut));
         $posLower = mb_strtolower(trim((string) $this->position_actuelle));
         $origStatutLower = mb_strtolower(trim((string) $this->previousStatutBeforeSave));
+        $origPosLower = mb_strtolower(trim((string) $this->previousPosBeforeSave));
 
         $payloadBase = [
             'militaire_id' => $this->id,
@@ -236,11 +260,16 @@ class Militaire extends Model
             ]));
         };
 
-        if (in_array($statutLower, ['déserteur', 'deserteur'], true)) {
+        $estDeserteur = in_array($statutLower, ['déserteur', 'deserteur'], true)
+            || ((str_contains($posLower, 'désert') || str_contains($posLower, 'desert')) && !preg_match('/r[eéè]int[eéè]gr/iu', $posLower));
+        $wasDeserteur = in_array($origStatutLower, ['déserteur', 'deserteur'], true)
+            || ((str_contains($origPosLower, 'désert') || str_contains($origPosLower, 'desert')) && !preg_match('/r[eéè]int[eéè]gr/iu', $origPosLower));
+
+        if ($estDeserteur) {
             $upsertType(RegistreOperationnel::TYPE_DESERTION, [
                 'circonstances' => $this->motif_radiation ?: ($this->observations ?: 'Déserteur'),
             ]);
-        } elseif ($this->wasChanged('statut') && in_array($origStatutLower, ['déserteur', 'deserteur'], true)) {
+        } elseif (($this->wasChanged('statut') || $this->wasChanged('position_actuelle')) && $wasDeserteur) {
             RegistreOperationnel::where('militaire_id', $this->id)
                 ->where('type_registre_code', RegistreOperationnel::TYPE_DESERTION)
                 ->delete();
@@ -569,7 +598,7 @@ class Militaire extends Model
     }
 
     /**
-     * Statuts considérés comme en activité (propres DTTIA + détachés + stage + formation + mission).
+     * Statuts considérés comme en activité (y compris déserteurs et procédures en cours, hors retraités/radiés/décédés).
      */
     public const STATUTS_ACTIFS = [
         'actif',
@@ -579,6 +608,10 @@ class Militaire extends Model
         'detache',
         'en stage',
         'en mission',
+        'déserteur',
+        'deserteur',
+        'procédure en cours',
+        'procedure en cours',
     ];
 
     /**
@@ -712,19 +745,45 @@ class Militaire extends Model
         }
 
         if ($lower === 'propres_dttia' || $lower === 'actif_strict') {
-            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) = ?", ['actif']);
+            return $query->enActivite()
+                ->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) NOT IN ('détaché', 'detache', 'stage', 'en stage', 'formation', 'déserteur', 'deserteur', 'procédure en cours', 'procedure en cours')")
+                ->whereRaw("TRIM(LOWER(COALESCE(militaires.position_actuelle, ''))) NOT IN ('en détachement', 'en detachement', 'détaché', 'detache', 'en stage', 'stage', 'en formation', 'formation', 'en désertion', 'en desertion', 'procédure en cours', 'procedure en cours')");
         }
 
         if ($lower === 'détaché' || $lower === 'detache') {
-            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('détaché', 'detache')");
+            return $query->enActivite()->where(function ($q) {
+                $q->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('détaché', 'detache')")
+                  ->orWhereRaw("TRIM(LOWER(COALESCE(militaires.position_actuelle, ''))) IN ('en détachement', 'en detachement', 'détaché', 'detache')");
+            });
         }
 
         if ($lower === 'stage') {
-            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('stage', 'en stage')");
+            return $query->enActivite()->where(function ($q) {
+                $q->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('stage', 'en stage')")
+                  ->orWhereRaw("TRIM(LOWER(COALESCE(militaires.position_actuelle, ''))) IN ('stage', 'en stage')");
+            });
         }
 
         if ($lower === 'formation') {
-            return $query->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) = ?", ['formation']);
+            return $query->enActivite()->where(function ($q) {
+                $q->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) = ?", ['formation'])
+                  ->orWhereRaw("TRIM(LOWER(COALESCE(militaires.position_actuelle, ''))) IN ('formation', 'en formation')");
+            });
+        }
+
+        if (in_array($lower, ['déserteur', 'deserteur'], true)) {
+            return $query->where(function ($q) {
+                $q->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('déserteur', 'deserteur')")
+                  ->orWhereRaw("TRIM(LOWER(COALESCE(militaires.position_actuelle, ''))) LIKE '%désert%'")
+                  ->orWhereRaw("TRIM(LOWER(COALESCE(militaires.position_actuelle, ''))) LIKE '%desert%'");
+            });
+        }
+
+        if (in_array($lower, ['procédure en cours', 'procedure en cours'], true)) {
+            return $query->where(function ($q) {
+                $q->whereRaw("TRIM(LOWER(COALESCE(militaires.statut, ''))) IN ('procédure en cours', 'procedure en cours')")
+                  ->orWhereRaw("TRIM(LOWER(COALESCE(militaires.position_actuelle, ''))) IN ('procédure en cours', 'procedure en cours')");
+            });
         }
 
         if (str_starts_with($lower, 'retrait')) {

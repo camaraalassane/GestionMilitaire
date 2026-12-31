@@ -176,10 +176,7 @@ const goToStep = (targetIndex) => {
 // OPTIONS & VALEURS DU FORMULAIRE
 // =========================================================================================
 const statutOptions = [
-    { label: 'Actif (Propre DTTIA)', value: 'actif' },
-    { label: 'Détaché', value: 'détaché' },
-    { label: 'Stage', value: 'stage' },
-    { label: 'Formation', value: 'formation' },
+    { label: 'Actif (En service régulier)', value: 'actif' },
     { label: 'Procédure en cours', value: 'procédure en cours' },
     { label: 'Déserteur', value: 'déserteur' },
     { label: 'Retraité', value: 'retraité' },
@@ -204,10 +201,11 @@ const getPositionOptions = (currentVal) => {
 };
 
 const statutClean = computed(() => (form.statut || '').toLowerCase().trim());
-const isDetache = computed(() => ['détaché', 'detache'].includes(statutClean.value));
-const isStage = computed(() => ['stage', 'en stage'].includes(statutClean.value));
-const isFormation = computed(() => statutClean.value === 'formation');
-const isPropreDttia = computed(() => statutClean.value === 'actif' || statutClean.value === '');
+const posClean = computed(() => (form.position_actuelle || '').toLowerCase().trim());
+const isDetache = computed(() => posClean.value.includes('détach') || posClean.value.includes('detach') || ['détaché', 'detache'].includes(statutClean.value));
+const isStage = computed(() => posClean.value.includes('stage') || ['stage', 'en stage'].includes(statutClean.value));
+const isFormation = computed(() => posClean.value.includes('formation') || statutClean.value === 'formation');
+const isPropreDttia = computed(() => !isDetache.value && !isStage.value && !isFormation.value);
 
 const activeUniteGroups = computed(() => {
     if (isDetache.value) return props.detachementUniteOptions || [];
@@ -398,6 +396,16 @@ const parsePropDate = (val) => {
     return new Date(val);
 };
 
+const rawInitStatut = (props.militaire.statut || 'actif').trim();
+const rawInitStatutLower = rawInitStatut.toLowerCase();
+const rawInitPos = (props.militaire.position_actuelle || '').trim();
+const initStatut = ['détaché', 'detache', 'stage', 'en stage', 'formation'].includes(rawInitStatutLower) ? 'actif' : rawInitStatut;
+const initPos = rawInitPos || (
+    ['détaché', 'detache'].includes(rawInitStatutLower) ? 'En détachement'
+    : (['stage', 'en stage'].includes(rawInitStatutLower) ? 'En stage'
+    : (rawInitStatutLower === 'formation' ? 'En formation' : ''))
+);
+
 const form = reactive({
     id: props.militaire.id,
     type_personnel: props.militaire.type_personnel || 'militaire',
@@ -413,7 +421,7 @@ const form = reactive({
     date_derniere_promotion: parsePropDate(props.militaire.date_derniere_promotion),
     specialite: props.militaire.specialite || '',
     origine_formation: props.militaire.origine_formation || '',
-    position_actuelle: props.militaire.position_actuelle || '',
+    position_actuelle: initPos,
     unite: props.militaire.unite || '',
     region: props.militaire.region || '',
     date_mutation: parsePropDate(props.militaire.date_mutation),
@@ -433,7 +441,7 @@ const form = reactive({
     fonction_passee: props.militaire.fonction_passee || '',
     fonction_actuelle: props.militaire.fonction_actuelle || '',
     telephone: props.militaire.telephone || '',
-    statut: props.militaire.statut || 'actif',
+    statut: initStatut,
     sexe: props.militaire.sexe || null,
     groupe_sanguin: props.militaire.groupe_sanguin || null,
     taille: props.militaire.taille || '',
@@ -489,12 +497,13 @@ const isRetraiteDepassee = computed(() => {
 });
 
 watch(isRetraiteDepassee, (isPast) => {
-    if (isPast && ['actif', 'détaché', 'stage', 'formation'].includes(form.statut)) {
+    const estOtageOuDisparu = posClean.value.includes('disparu') || (posClean.value.includes('otage') && !posClean.value.includes('ex-otage'));
+    if (isPast && !estOtageOuDisparu && ['actif', 'procédure en cours', 'déserteur', 'détaché', 'stage', 'formation'].includes(form.statut)) {
         form.statut = 'retraité';
     }
 });
 
-watch(() => form.statut, () => {
+watch([() => form.statut, () => form.position_actuelle], () => {
     const groups = activeUniteGroups.value;
     if (Array.isArray(form.affectations)) {
         form.affectations.forEach((aff) => {
@@ -558,57 +567,23 @@ watch(() => form.grade_actuel, (newGrade, oldGrade) => {
     }
 });
 
-// Synchronisation bidirectionnelle Statut <-> Position administrative
-const AUTO_SYNCED_POSITIONS = ['en activité', 'en détachement', 'en stage', 'en formation', 'en désertion', 'en desertion', 'procédure en cours', 'procedure en cours'];
+// Synchronisation légère Statut -> Position administrative (sans jamais forcer le statut depuis la position :
+// un militaire au statut Actif peut être en position En désertion, Porté disparu, En détachement, etc.)
 const resolvePositionOption = (target) => (props.positionOptions || []).find(p => p.toLowerCase().trim() === target) || null;
 
-watch(() => form.statut, (newStatut) => {
+watch(() => form.statut, (newStatut, oldStatut) => {
     if (!newStatut) return;
     const s = newStatut.toLowerCase().trim();
+    const oldS = (oldStatut || '').toLowerCase().trim();
     const curPos = (form.position_actuelle || '').toLowerCase().trim();
-    const targetMap = {
-        'actif': 'en activité',
-        'détaché': 'en détachement',
-        'detache': 'en détachement',
-        'stage': 'en stage',
-        'en stage': 'en stage',
-        'formation': 'en formation',
-        'déserteur': 'en désertion',
-        'deserteur': 'en désertion',
-        'procédure en cours': 'procédure en cours',
-        'procedure en cours': 'procédure en cours',
-    };
-    const target = targetMap[s];
-    if (!target) return;
 
-    const forceForSpecialStatus = ['déserteur', 'deserteur', 'procédure en cours', 'procedure en cours'].includes(s);
-    if (!forceForSpecialStatus && curPos && !AUTO_SYNCED_POSITIONS.includes(curPos)) return;
-
-    const opt = resolvePositionOption(target);
-    form.position_actuelle = opt || (s.startsWith('d') && s.includes('sert') ? 'En désertion' : (s.startsWith('proc') ? 'Procédure en cours' : form.position_actuelle));
-});
-
-watch(() => form.position_actuelle, (newPos) => {
-    if (!newPos) return;
-    const p = newPos.toLowerCase().trim();
-    if (p === 'en désertion' || p === 'en desertion') {
-        form.statut = 'déserteur';
-        return;
-    }
-    if (p === 'procédure en cours' || p === 'procedure en cours') {
-        form.statut = 'procédure en cours';
-        return;
-    }
-
-    const fixedExitStatuts = ['retraité', 'retraite', 'décédé', 'decede', 'déserteur', 'deserteur', 'radiation', 'radié'];
-    if (fixedExitStatuts.includes((form.statut || '').toLowerCase().trim())) return;
-
-    if (p === 'en détachement' || p === 'en detachement') {
-        form.statut = 'détaché';
-    } else if (p === 'en stage') {
-        form.statut = 'stage';
-    } else if (p === 'en formation') {
-        form.statut = 'formation';
+    if ((s === 'déserteur' || s === 'deserteur') && (!curPos || curPos === 'en activité')) {
+        form.position_actuelle = resolvePositionOption('en désertion') || 'En désertion';
+    } else if ((s === 'procédure en cours' || s === 'procedure en cours') && (!curPos || curPos === 'en activité')) {
+        form.position_actuelle = resolvePositionOption('procédure en cours') || 'Procédure en cours';
+    } else if (s === 'actif' && ['déserteur', 'deserteur', 'procédure en cours', 'procedure en cours'].includes(oldS)
+        && ['en désertion', 'en desertion', 'procédure en cours', 'procedure en cours'].includes(curPos)) {
+        form.position_actuelle = resolvePositionOption('en activité') || 'En activité';
     }
 });
 
@@ -1272,6 +1247,45 @@ const cancel = () => {
                         <!-- ÉTAPE 1 : AFFECTATION & CARRIÈRE                                                 -->
                         <!-- ================================================================================= -->
                         <div v-show="currentStep === 1" class="space-y-6">
+                            <!-- Position actuelle & Observations (comme Gendarme) -->
+                            <div class="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-4">
+                                    <div class="flex items-center gap-2 text-sky-900 text-sm font-extrabold uppercase tracking-wide">
+                                        <i class="pi pi-compass text-sky-800 text-base"></i>
+                                        <span>Position Actuelle & Situation de Service</span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-500">
+                                        Un militaire au statut <strong>Actif</strong> peut être en position <em>En activité, En détachement, En stage, En formation, En désertion, Porté disparu</em>...
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div class="field min-w-0">
+                                        <label for="position_actuelle" class="block text-xs font-semibold text-gray-700 mb-1 truncate">
+                                            Position actuelle
+                                        </label>
+                                        <Select id="position_actuelle"
+                                                v-model="form.position_actuelle"
+                                                :options="getPositionOptions(form.position_actuelle)"
+                                                :editable="true"
+                                                :filter="true"
+                                                filterPlaceholder="Rechercher une position..."
+                                                placeholder="Sélectionner une position (En activité, En détachement, En désertion...)"
+                                                class="w-full min-w-0"
+                                                showClear />
+                                    </div>
+                                    <div class="field min-w-0">
+                                        <label for="observations" class="block text-xs font-semibold text-gray-700 mb-1 flex flex-wrap items-center justify-between gap-1">
+                                            <span class="truncate">Observations particulières / Mention officielle</span>
+                                            <span class="text-[11px] text-slate-400 font-normal italic">Remarques, otage, situation...</span>
+                                        </label>
+                                        <InputText id="observations"
+                                                   v-model="form.observations"
+                                                   class="w-full min-w-0"
+                                                   placeholder="Ex: Otage devant partir à la Retraite depuis 2020 à maintenir dans le Fichier..." />
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Affectations territoriales -->
                             <div>
                                 <div class="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
@@ -1418,34 +1432,6 @@ const cancel = () => {
                                             Spécialité
                                         </label>
                                         <InputText id="specialite" v-model="form.specialite" class="w-full" placeholder="Ex: Motocycliste, OPJ, Télécom..." />
-                                    </div>
-
-                                    <!-- Position administrative -->
-                                    <div class="field sm:col-span-1 lg:col-span-1 min-w-0">
-                                        <label for="position_actuelle" class="block text-sm font-semibold text-gray-700 mb-1 truncate">
-                                            Position administrative
-                                        </label>
-                                        <Select id="position_actuelle"
-                                                v-model="form.position_actuelle"
-                                                :options="getPositionOptions(form.position_actuelle)"
-                                                :editable="true"
-                                                :filter="true"
-                                                filterPlaceholder="Rechercher une position..."
-                                                placeholder="Sélectionner ou saisir..."
-                                                class="w-full min-w-0"
-                                                showClear />
-                                    </div>
-
-                                    <!-- Observations particulières / Mention officielle (à côté de la position) -->
-                                    <div class="field sm:col-span-1 lg:col-span-2 min-w-0">
-                                        <label for="observations" class="block text-sm font-semibold text-gray-700 mb-1 flex flex-wrap items-center justify-between gap-1">
-                                            <span class="truncate">Observations particulières / Mention officielle</span>
-                                            <span class="text-[11px] text-slate-400 font-normal italic">Remarques, otage, situation...</span>
-                                        </label>
-                                        <InputText id="observations"
-                                                   v-model="form.observations"
-                                                   class="w-full min-w-0"
-                                                   placeholder="Ex: Otage devant partir à la Retraité depuis 2020 à maintenir dans le Fichier..." />
                                     </div>
                                 </div>
                             </div>

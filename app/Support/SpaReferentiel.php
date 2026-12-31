@@ -170,6 +170,10 @@ class SpaReferentiel
         'detache',
         'en stage',
         'en mission',
+        'déserteur',
+        'deserteur',
+        'procédure en cours',
+        'procedure en cours',
     ];
 
     /**

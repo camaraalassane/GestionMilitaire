@@ -236,7 +236,8 @@ class PriseArmeController extends Controller
 
         return match ($type) {
             RegistreOperationnel::TYPE_DECEDE => SituationPriseArmeService::estDecede($statut),
-            RegistreOperationnel::TYPE_DESERTION => in_array(mb_strtolower(trim((string) $statut)), ['déserteur', 'deserteur'], true),
+            RegistreOperationnel::TYPE_DESERTION => in_array(mb_strtolower(trim((string) $statut)), ['déserteur', 'deserteur'], true)
+                || ((str_contains($position, 'désert') || str_contains($position, 'desert')) && !preg_match('/r[eéè]int[eéè]gr/iu', $position)),
             RegistreOperationnel::TYPE_DISPARU => in_array($position, ['porté disparu', 'porte disparu'], true),
             RegistreOperationnel::TYPE_CAPTIVITE => str_contains($position, 'otage'),
             default => false,

@@ -664,7 +664,10 @@ class SituationPriseArmeService
                 $counts['decedes']++;
             }
             $st = mb_strtolower(trim((string) $m->statut));
-            if (($st === 'déserteur' || $st === 'deserteur') && !isset($deserteursMilitaireIdsDansRegistre[$m->id])) {
+            $pos = mb_strtolower(trim((string) $m->position_actuelle));
+            $estDeserteur = ($st === 'déserteur' || $st === 'deserteur')
+                || ((str_contains($pos, 'désert') || str_contains($pos, 'desert')) && !preg_match('/r[eéè]int[eéè]gr/iu', $pos));
+            if ($estDeserteur && !isset($deserteursMilitaireIdsDansRegistre[$m->id])) {
                 $counts['deserteurs']++;
             }
         }
@@ -724,12 +727,23 @@ class SituationPriseArmeService
             }
         }
 
-        // Fusion automatique des militaires au statut 'décédé' (Type 3) et 'déserteur' (Type 4)
-        $statuts = Militaire::query()->toBase()->distinct()->pluck('statut')
-            ->filter(fn ($s) => self::estDecede($s) || in_array(mb_strtolower(trim((string) $s)), ['déserteur', 'deserteur'], true))
-            ->values()
-            ->all();
-        $militaires = $statuts ? $this->chargerMilitairesBase($statuts) : collect();
+        // Fusion automatique des militaires au statut 'décédé' (Type 3) et 'déserteur' / position 'En désertion' (Type 4)
+        $militaires = Militaire::query()
+            ->select([
+                'id', 'uuid', 'matricule', 'nom', 'prenom',
+                'grade_id', 'grade_actuel', 'sexe', 'statut',
+                'region', 'unite', 'date_naissance', 'date_entree_service',
+                'date_deces', 'circonstances_deces', 'motif_radiation',
+                'position_actuelle', 'created_at', 'updated_at',
+            ])
+            ->where(function ($q) {
+                $q->whereRaw("LOWER(TRIM(COALESCE(statut, ''))) IN ('décédé', 'decede', 'déserteur', 'deserteur')")
+                  ->orWhereRaw("LOWER(TRIM(COALESCE(statut, ''))) LIKE 'd%c%d%'")
+                  ->orWhereRaw("LOWER(TRIM(COALESCE(statut, ''))) LIKE 'mort%'")
+                  ->orWhereRaw("LOWER(TRIM(COALESCE(position_actuelle, ''))) LIKE '%désert%'")
+                  ->orWhereRaw("LOWER(TRIM(COALESCE(position_actuelle, ''))) LIKE '%desert%'");
+            })
+            ->get();
         foreach ($militaires as $m) {
             if (($typeCode === null || $typeCode === RegistreOperationnel::TYPE_DECEDE)
                 && self::estDecede($m->statut)
@@ -764,8 +778,11 @@ class SituationPriseArmeService
             }
 
             $st = mb_strtolower(trim((string) $m->statut));
+            $pos = mb_strtolower(trim((string) $m->position_actuelle));
+            $estDeserteur = ($st === 'déserteur' || $st === 'deserteur')
+                || ((str_contains($pos, 'désert') || str_contains($pos, 'desert')) && !preg_match('/r[eéè]int[eéè]gr/iu', $pos));
             if (($typeCode === null || $typeCode === RegistreOperationnel::TYPE_DESERTION)
-                && ($st === 'déserteur' || $st === 'deserteur')
+                && $estDeserteur
                 && empty($linkedMilitaireIdsByType[RegistreOperationnel::TYPE_DESERTION][$m->id])
             ) {
                 $items[] = [

@@ -95,7 +95,8 @@ class MilitaireTest extends TestCase
             'id' => $militaire->id,
             'prenom' => 'Paul Henri',
             'grade_actuel' => 'Sergent',
-            'statut' => 'formation',
+            'statut' => 'actif',
+            'position_actuelle' => 'En formation',
             'specialite' => 'Transmission',
         ]);
     }

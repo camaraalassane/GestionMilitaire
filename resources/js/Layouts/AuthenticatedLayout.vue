@@ -223,7 +223,7 @@ onUnmounted(() => {
 
             <header class="bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 shadow-md z-10 border-b border-sky-600/30 print:hidden">
                 <div class="flex justify-between items-center px-4 py-3">
-                    <button @click="toggleSidebarMobile" class="lg:hidden text-white">
+                    <button @click="toggleSidebarMobile" :aria-label="sidebarOpen ? 'Fermer le menu' : 'Ouvrir le menu'" class="lg:hidden text-white">
                         <AppIcon name="menu" :size="22" />
                     </button>
 
@@ -242,10 +242,10 @@ onUnmounted(() => {
                     <div class="lg:hidden w-8"></div>
 
                     <div class="flex items-center gap-4">
-                        <span class="hidden md:inline text-xs font-medium text-sky-100/90 capitalize">{{ todayLabel }}</span>
+                        <span class="hidden md:inline text-xs font-medium text-sky-100 capitalize">{{ todayLabel }}</span>
 
                         <button v-if="$page.props.auth.user.role !== 1" @click="showNotifications" class="relative text-white hover:text-sky-200"
-                            title="Alertes">
+                            title="Alertes" aria-label="Alertes">
                             <AppIcon name="bell" :size="20" />
                             <span v-if="alertesCount > 0"
                                 class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
@@ -254,7 +254,7 @@ onUnmounted(() => {
                         </button>
 
                         <div class="relative" ref="userMenuRef">
-                            <button @click="toggleUserMenu"
+                            <button @click="toggleUserMenu" :aria-label="'Menu utilisateur : ' + userName"
                                 class="flex items-center gap-2 text-white hover:text-sky-200">
                                 <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
                                     <i class="pi pi-user"></i>

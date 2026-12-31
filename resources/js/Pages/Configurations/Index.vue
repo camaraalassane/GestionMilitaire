@@ -491,10 +491,10 @@ const savePosition = () => {
                 <div v-if="activeTab === 'unites'" class="p-5 space-y-4">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <div class="flex flex-wrap items-center gap-3 flex-1">
-                            <div class="relative w-full sm:w-64">
-                                <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                                <InputText v-model="searchUnite" placeholder="Rechercher une unité, détachement..." class="w-full pl-8 text-xs" />
-                            </div>
+                        <div class="relative w-full sm:w-64">
+                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                            <InputText v-model="searchUnite" placeholder="Rechercher une unité, détachement..." aria-label="Rechercher une unité ou structure" class="w-full pl-8 text-xs" />
+                        </div>
                             <Select v-model="filterRegion" :options="regionOptionsWithAll" optionLabel="label" optionValue="value"
                                 placeholder="Filtrer par DRTTIA" class="w-full sm:w-56 text-xs" showClear />
                             <Select v-model="filterCategorie" :options="categorieOptions" optionLabel="label" optionValue="value"
@@ -539,7 +539,7 @@ const savePosition = () => {
                                         <span v-if="u.region" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">
                                             {{ u.region.code }}
                                         </span>
-                                        <span v-else class="text-slate-400 italic">Toutes DRTTIA (externe)</span>
+                                        <span v-else class="text-slate-600 italic">Toutes DRTTIA (externe)</span>
                                     </td>
                                     <td class="py-2.5 px-3 text-slate-600">{{ u.type || '-' }}</td>
                                     <td class="py-2.5 px-3 text-center">
@@ -548,18 +548,18 @@ const savePosition = () => {
                                         </span>
                                     </td>
                                     <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                                        <button type="button" @click="editUnite(u)" title="Modifier"
+                                        <button type="button" @click="editUnite(u)" title="Modifier" :aria-label="'Modifier ' + u.nom"
                                             class="inline-flex items-center justify-center w-7 h-7 rounded-md text-sky-700 hover:bg-sky-50 cursor-pointer">
                                             <i class="pi pi-pencil text-xs"></i>
                                         </button>
-                                        <button type="button" @click="triggerDelete('unite', u)" title="Supprimer"
-                                            class="inline-flex items-center justify-center w-7 h-7 rounded-md text-red-600 hover:bg-red-50 cursor-pointer">
+                                        <button type="button" @click="triggerDelete('unite', u)" title="Supprimer" :aria-label="'Supprimer ' + u.nom"
+                                            class="inline-flex items-center justify-center w-7 h-7 rounded-md text-red-700 hover:bg-red-50 cursor-pointer">
                                             <i class="pi pi-trash text-xs"></i>
                                         </button>
                                     </td>
                                 </tr>
                                 <tr v-if="filteredUnites.length === 0">
-                                    <td colspan="6" class="py-8 text-center text-slate-400 italic">
+                                    <td colspan="6" class="py-8 text-center text-slate-600 italic">
                                         Aucune unité ou structure trouvée.
                                     </td>
                                 </tr>
@@ -572,9 +572,9 @@ const savePosition = () => {
                             Affichage de {{ filteredUnites.length ? unitesStartIndex + 1 : 0 }} à {{ Math.min(unitesEndIndex, filteredUnites.length) }} sur {{ filteredUnites.length }} éléments
                         </div>
                         <div class="flex items-center gap-1">
-                            <Button icon="pi pi-chevron-left" text :disabled="unitesCurrentPage === 1" class="!w-8 !h-8" @click="unitesCurrentPage--" />
-                            <span class="px-2 font-medium">Page {{ unitesCurrentPage }} / {{ unitesTotalPages }}</span>
-                            <Button icon="pi pi-chevron-right" text :disabled="unitesCurrentPage >= unitesTotalPages" class="!w-8 !h-8" @click="unitesCurrentPage++" />
+                            <Button icon="pi pi-chevron-left" text aria-label="Page précédente" :disabled="unitesCurrentPage === 1" class="!w-8 !h-8" @click="unitesCurrentPage--" />
+                            <span class="px-2 font-medium text-slate-700">Page {{ unitesCurrentPage }} / {{ unitesTotalPages }}</span>
+                            <Button icon="pi pi-chevron-right" text aria-label="Page suivante" :disabled="unitesCurrentPage >= unitesTotalPages" class="!w-8 !h-8" @click="unitesCurrentPage++" />
                         </div>
                     </div>
                 </div>
@@ -583,8 +583,8 @@ const savePosition = () => {
                 <div v-if="activeTab === 'regions'" class="p-5 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <div class="relative w-full sm:w-72">
-                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <InputText v-model="searchRegion" placeholder="Rechercher par code ou nom..." class="w-full pl-8 text-xs" />
+                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                            <InputText v-model="searchRegion" placeholder="Rechercher par code ou nom..." aria-label="Rechercher une région par code ou nom" class="w-full pl-8 text-xs" />
                         </div>
                         <Button label="Nouvelle Région" icon="pi pi-plus"
                             class="!bg-sky-700 hover:!bg-sky-800 text-white text-xs px-3 py-2 shrink-0 border-0 cursor-pointer"
@@ -617,18 +617,18 @@ const savePosition = () => {
                                         <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-bold">{{ r.militaires_count ?? 0 }}</span>
                                     </td>
                                     <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                                        <button type="button" @click="editRegion(r)" title="Modifier"
+                                        <button type="button" @click="editRegion(r)" title="Modifier" :aria-label="'Modifier ' + r.code"
                                             class="inline-flex items-center justify-center w-7 h-7 rounded-md text-sky-700 hover:bg-sky-50 cursor-pointer">
                                             <i class="pi pi-pencil text-xs"></i>
                                         </button>
-                                        <button type="button" @click="triggerDelete('region', r)" title="Supprimer"
-                                            class="inline-flex items-center justify-center w-7 h-7 rounded-md text-red-600 hover:bg-red-50 cursor-pointer">
+                                        <button type="button" @click="triggerDelete('region', r)" title="Supprimer" :aria-label="'Supprimer ' + r.code"
+                                            class="inline-flex items-center justify-center w-7 h-7 rounded-md text-red-700 hover:bg-red-50 cursor-pointer">
                                             <i class="pi pi-trash text-xs"></i>
                                         </button>
                                     </td>
                                 </tr>
                                 <tr v-if="filteredRegions.length === 0">
-                                    <td colspan="6" class="py-8 text-center text-slate-400 italic">Aucune région trouvée.</td>
+                                    <td colspan="6" class="py-8 text-center text-slate-600 italic">Aucune région trouvée.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -639,8 +639,8 @@ const savePosition = () => {
                 <div v-if="activeTab === 'positions'" class="p-5 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <div class="relative w-full sm:w-72">
-                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <InputText v-model="searchPosition" placeholder="Rechercher une position..." class="w-full pl-8 text-xs" />
+                            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                            <InputText v-model="searchPosition" placeholder="Rechercher une position..." aria-label="Rechercher une position" class="w-full pl-8 text-xs" />
                         </div>
                         <Button label="Nouvelle Position" icon="pi pi-plus"
                             class="!bg-sky-700 hover:!bg-sky-800 text-white text-xs px-3 py-2 shrink-0 border-0 cursor-pointer"
@@ -678,18 +678,18 @@ const savePosition = () => {
                                         </span>
                                     </td>
                                     <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                                        <button type="button" @click="editPosition(p)" title="Modifier"
+                                        <button type="button" @click="editPosition(p)" title="Modifier" :aria-label="'Modifier ' + p.nom"
                                             class="inline-flex items-center justify-center w-7 h-7 rounded-md text-sky-700 hover:bg-sky-50 cursor-pointer">
                                             <i class="pi pi-pencil text-xs"></i>
                                         </button>
-                                        <button type="button" @click="triggerDelete('position', p)" title="Supprimer"
-                                            class="inline-flex items-center justify-center w-7 h-7 rounded-md text-red-600 hover:bg-red-50 cursor-pointer">
+                                        <button type="button" @click="triggerDelete('position', p)" title="Supprimer" :aria-label="'Supprimer ' + p.nom"
+                                            class="inline-flex items-center justify-center w-7 h-7 rounded-md text-red-700 hover:bg-red-50 cursor-pointer">
                                             <i class="pi pi-trash text-xs"></i>
                                         </button>
                                     </td>
                                 </tr>
                                 <tr v-if="filteredPositions.length === 0">
-                                    <td colspan="6" class="py-8 text-center text-slate-400 italic">Aucune position trouvée.</td>
+                                    <td colspan="6" class="py-8 text-center text-slate-600 italic">Aucune position trouvée.</td>
                                 </tr>
                             </tbody>
                         </table>

@@ -87,13 +87,13 @@ const getTypeLabel = (type) => {
 
 const getTypeStyle = (type) => {
     const styles = {
-        'promotion': { background: '#0284c7', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'formation': { background: '#f97316', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'retraite': { background: '#dc2626', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'certificat': { background: '#8b5cf6', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'contrat': { background: '#059669', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' }
+        'promotion': { background: '#0369a1', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
+        'formation': { background: '#c2410c', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
+        'retraite': { background: '#b91c1c', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
+        'certificat': { background: '#6d28d9', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
+        'contrat': { background: '#047857', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' }
     };
-    return styles[type] || { background: '#6b7280', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' };
+    return styles[type] || { background: '#4b5563', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' };
 };
 
 const isEcheanceProche = (date) => {
@@ -354,11 +354,13 @@ const viewMilitaire = (uuid) => {
                             <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-sm z-10"></i>
                             <InputText v-model="filters.search" 
                                 placeholder="Rechercher par militaire (nom, prénom, matricule), type, message, échéance ou date..." 
+                                aria-label="Rechercher dans les alertes"
                                 class="w-full text-sm !pl-9 !pr-9 py-2 rounded-lg border-slate-200 focus:border-sky-500" 
                                 @input="onSearchInput" />
                             <button v-if="filters.search" @click="filters.search = ''; onSearchInput()" 
                                 type="button"
-                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer z-10">
+                                aria-label="Effacer la recherche"
+                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1 cursor-pointer z-10">
                                 <i class="pi pi-times-circle text-sm"></i>
                             </button>
                         </div>
@@ -396,12 +398,12 @@ const viewMilitaire = (uuid) => {
                                         <div v-if="slotProps.data.militaire">
                                             <Button
                                                 :label="slotProps.data.militaire.nom + ' ' + slotProps.data.militaire.prenom"
-                                                class="p-button-link p-0 text-sky-600 hover:text-sky-800 text-sm"
+                                                class="p-button-link p-0 text-sky-700 hover:text-sky-900 text-sm"
                                                 @click="viewMilitaire(slotProps.data.militaire.uuid)" />
-                                            <div class="text-xs text-gray-500">{{ slotProps.data.militaire.matricule }}
+                                            <div class="text-xs text-gray-600">{{ slotProps.data.militaire.matricule }}
                                             </div>
                                         </div>
-                                        <span v-else class="text-gray-400 text-sm">Militaire supprimé</span>
+                                        <span v-else class="text-gray-600 text-sm">Militaire supprimé</span>
                                     </template>
                                 </Column>
 
@@ -436,9 +438,9 @@ const viewMilitaire = (uuid) => {
                                 <Column header="Statut">
                                     <template #body="slotProps">
                                         <Tag v-if="slotProps.data.est_vue" value="Vue"
-                                            style="background: #10b981; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem;" />
+                                            style="background: #047857; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem;" />
                                         <Tag v-else value="Non vue"
-                                            style="background: #f97316; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem;" />
+                                            style="background: #c2410c; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem;" />
                                     </template>
                                 </Column>
 

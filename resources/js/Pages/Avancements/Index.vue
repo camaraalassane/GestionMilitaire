@@ -595,8 +595,8 @@ const printTable = () => {
                     <div class="flex flex-wrap items-center gap-2.5">
                         <!-- Filtre par Grade -->
                         <div class="flex items-center gap-1.5">
-                            <label class="text-xs font-bold text-slate-600 uppercase">Grade :</label>
-                            <select v-model="currentGrade" @change="currentPage = 1"
+                            <label for="avancement-grade-filter" class="text-xs font-bold text-slate-600 uppercase">Grade :</label>
+                            <select id="avancement-grade-filter" v-model="currentGrade" @change="currentPage = 1"
                                 class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:ring-2 focus:ring-sky-500">
                                 <option value="all">Tous les grades ({{ activeAvailableGrades.length }})</option>
                                 <option v-for="g in activeAvailableGrades" :key="g" :value="g">
@@ -607,15 +607,15 @@ const printTable = () => {
 
                         <!-- Recherche -->
                         <div class="relative flex-1 min-w-[170px]">
-                            <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input type="text" v-model="searchQuery" @input="currentPage = 1" placeholder="Rechercher nom, matricule..."
+                            <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                            <input type="text" v-model="searchQuery" @input="currentPage = 1" placeholder="Rechercher nom, matricule..." aria-label="Rechercher par nom ou matricule"
                                 class="w-full pl-7 pr-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
                         </div>
 
                         <!-- Éléments par page -->
                         <div class="flex items-center gap-1.5 text-xs text-slate-600">
-                            <label class="font-bold">Afficher :</label>
-                            <select v-model.number="perPage" @change="currentPage = 1"
+                            <label for="avancement-per-page" class="font-bold">Afficher :</label>
+                            <select id="avancement-per-page" v-model.number="perPage" @change="currentPage = 1"
                                 class="px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-sky-500">
                                 <option :value="15">15 / page</option>
                                 <option :value="25">25 / page</option>
@@ -859,6 +859,7 @@ const printTable = () => {
                                             @input="handleInputChange(item)"
                                             @keydown="onCellKeydown($event, 'col-fonction')"
                                             data-col="col-fonction"
+                                            :aria-label="'Fonction actuelle pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
@@ -869,6 +870,7 @@ const printTable = () => {
                                             @input="handleInputChange(item)"
                                             @keydown="onCellKeydown($event, 'col-rendement')"
                                             data-col="col-rendement"
+                                            :aria-label="'Note de rendement pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
@@ -879,6 +881,7 @@ const printTable = () => {
                                             @input="handleInputChange(item)"
                                             @keydown="onCellKeydown($event, 'col-bonus')"
                                             data-col="col-bonus"
+                                            :aria-label="'Bonus emploi pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
@@ -889,6 +892,7 @@ const printTable = () => {
                                             @input="handleInputChange(item)"
                                             @keydown="onCellKeydown($event, 'col-diplomes')"
                                             data-col="col-diplomes"
+                                            :aria-label="'Points diplômes pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
@@ -899,6 +903,7 @@ const printTable = () => {
                                             @input="handleInputChange(item)"
                                             @keydown="onCellKeydown($event, 'col-decorations')"
                                             data-col="col-decorations"
+                                            :aria-label="'Points décorations pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
@@ -909,8 +914,9 @@ const printTable = () => {
                                             @input="handleInputChange(item)"
                                             @keydown="onCellKeydown($event, 'col-anc-grade')"
                                             data-col="col-anc-grade"
+                                            :aria-label="'Ancienneté grade pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
-                                        <div class="text-[9px] text-slate-500 mt-0.5 print:hidden">
+                                        <div class="text-[9px] text-slate-600 mt-0.5 print:hidden">
                                             {{ item.anciennete_grade_annees }} a
                                         </div>
                                     </td>
@@ -923,16 +929,17 @@ const printTable = () => {
                                                 @input="handleInputChange(item)"
                                                 @keydown="onCellKeydown($event, 'col-punition')"
                                                 data-col="col-punition"
+                                                :aria-label="'Jours de punition pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                                 placeholder="0 j"
                                                 class="w-11 px-1 py-0.5 text-center font-bold text-red-700 bg-white border border-red-300 rounded focus:ring-1 focus:ring-red-500 text-xs" />
-                                            <span class="text-[9px] text-slate-400 font-semibold print:hidden">j</span>
+                                            <span class="text-[9px] text-slate-600 font-semibold print:hidden">j</span>
                                         </div>
                                         <div class="mt-0.5">
                                             <span v-if="item.jours_punition > 0"
                                                 class="inline-block px-1 py-0.2 rounded text-[9px] font-extrabold bg-red-100 text-red-800 border border-red-200">
                                                 -{{ item.malus_punition }}
                                             </span>
-                                            <span v-else class="text-[9px] text-slate-400 font-bold">
+                                            <span v-else class="text-[9px] text-slate-600 font-bold">
                                                 0
                                             </span>
                                         </div>
@@ -1145,7 +1152,7 @@ const printTable = () => {
                                         <div v-else-if="item.diplomes_texte" class="text-[10px] text-slate-500 truncate max-w-full" :title="item.diplomes_texte">
                                             🎓 {{ item.diplomes_texte }}
                                         </div>
-                                        <span v-else class="text-slate-400 text-xs">-</span>
+                                        <span v-else class="text-slate-600 text-xs">-</span>
                                     </td>
 
                                     <!-- Statut Éligibilité -->
@@ -1204,7 +1211,7 @@ const printTable = () => {
                         </div>
                         <h3 class="font-bold text-sm tracking-wide">Confirmation d'importation</h3>
                     </div>
-                    <button @click="cancelImport" class="text-white/80 hover:text-white transition-colors cursor-pointer">
+                    <button @click="cancelImport" aria-label="Fermer la fenêtre d'importation" class="text-white hover:text-sky-100 transition-colors cursor-pointer">
                         <i class="pi pi-times text-sm"></i>
                     </button>
                 </div>
@@ -1223,7 +1230,7 @@ const printTable = () => {
                             <div class="text-xs font-bold text-slate-800 truncate" :title="pendingImportFile.name">
                                 {{ pendingImportFile.name }}
                             </div>
-                            <div class="text-[11px] text-slate-400">
+                            <div class="text-[11px] text-slate-600">
                                 {{ (pendingImportFile.size / 1024).toFixed(1) }} Ko
                             </div>
                         </div>

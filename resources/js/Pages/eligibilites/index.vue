@@ -436,7 +436,7 @@ onMounted(() => {
                         <Column field="militaire.nom" header="Nom" sortable>
                             <template #body="slotProps">
                                 <Button :label="slotProps.data.militaire.nom + ' ' + slotProps.data.militaire.prenom"
-                                    class="p-button-link p-0 text-sky-600 hover:text-sky-800"
+                                    class="p-button-link p-0 text-sky-700 hover:text-sky-900"
                                     @click="viewMilitaire(slotProps.data.militaire.uuid)" />
                             </template>
                         </Column>
@@ -478,7 +478,7 @@ onMounted(() => {
                         <Column field="militaire.nom" header="Nom" sortable>
                             <template #body="slotProps">
                                 <Button :label="slotProps.data.militaire.nom + ' ' + slotProps.data.militaire.prenom"
-                                    class="p-button-link p-0 text-sky-600 hover:text-sky-800"
+                                    class="p-button-link p-0 text-sky-700 hover:text-sky-900"
                                     @click="viewMilitaire(slotProps.data.militaire.uuid)" />
                             </template>
                         </Column>
@@ -520,7 +520,7 @@ onMounted(() => {
                         <Column field="militaire.nom" header="Nom" sortable>
                             <template #body="slotProps">
                                 <Button :label="slotProps.data.militaire.nom + ' ' + slotProps.data.militaire.prenom"
-                                    class="p-button-link p-0 text-sky-600 hover:text-sky-800"
+                                    class="p-button-link p-0 text-sky-700 hover:text-sky-900"
                                     @click="viewMilitaire(slotProps.data.militaire.uuid)" />
                             </template>
                         </Column>
@@ -557,7 +557,7 @@ onMounted(() => {
                         <Column field="militaire.nom" header="Nom" sortable>
                             <template #body="slotProps">
                                 <Button :label="slotProps.data.militaire.nom + ' ' + slotProps.data.militaire.prenom"
-                                    class="p-button-link p-0 text-sky-600 hover:text-sky-800"
+                                    class="p-button-link p-0 text-sky-700 hover:text-sky-900"
                                     @click="viewMilitaire(slotProps.data.militaire.uuid)" />
                             </template>
                         </Column>
@@ -576,8 +576,8 @@ onMounted(() => {
                         <Column field="statut_contrat" header="Statut" sortable>
                             <template #body="slotProps">
                                 <Tag :value="slotProps.data.statut_contrat" :style="slotProps.data.statut_contrat === 'actif'
-                                    ? { background: '#10b981', color: 'white' }
-                                    : { background: '#f59e0b', color: 'white' }" />
+                                    ? { background: '#047857', color: 'white' }
+                                    : { background: '#b45309', color: 'white' }" />
                             </template>
                         </Column>
                         <Column field="date_echeance" header="Échéance" sortable>

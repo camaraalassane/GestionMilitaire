@@ -355,24 +355,24 @@ const deleteMilitaire = () => {
                     <div class="p-4">
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Recherche</label>
+                                <label for="militaire-search-input" class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Recherche</label>
                                 <div class="relative w-full">
-                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none z-10">
                                         <AppIcon name="search" :size="15" />
                                     </span>
-                                    <InputText v-model="filters.search" placeholder="Nom, prénom, matricule, NINA..." class="w-full text-sm !pl-9"
+                                    <InputText id="militaire-search-input" v-model="filters.search" placeholder="Nom, prénom, matricule, NINA..." class="w-full text-sm !pl-9"
                                         @keyup.enter="triggerImmediateSearch" />
                                 </div>
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Grade</label>
                                 <Select v-model="filters.grade" :options="gradeOptions" optionLabel="label"
-                                    optionValue="value" placeholder="Tous les grades" class="w-full text-sm" showClear />
+                                    optionValue="value" placeholder="Tous les grades" aria-label="Filtrer par grade" class="w-full text-sm" showClear />
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Statut</label>
                                 <Select v-model="filters.statut" :options="statutOptions" optionLabel="label"
-                                    optionValue="value" placeholder="Tous les statuts" class="w-full text-sm" showClear />
+                                    optionValue="value" placeholder="Tous les statuts" aria-label="Filtrer par statut" class="w-full text-sm" showClear />
                             </div>
                             <div>
                                 <Button label="Réinitialiser" icon="pi pi-times"
@@ -470,7 +470,7 @@ const deleteMilitaire = () => {
                                 <template #body="slotProps">
                                     <div class="text-xs">
                                         <span class="font-medium text-slate-800">{{ slotProps.data.age ? slotProps.data.age + ' ans' : '-' }}</span>
-                                        <span class="text-slate-400 block text-[11px]">{{ formatAnciennete(slotProps.data.anciennete) }}</span>
+                                        <span class="text-slate-600 block text-[11px]">{{ formatAnciennete(slotProps.data.anciennete) }}</span>
                                     </div>
                                 </template>
                             </Column>
@@ -512,13 +512,16 @@ const deleteMilitaire = () => {
                                 <template #body="slotProps">
                                     <div class="flex gap-1">
                                         <Button icon="pi pi-eye"
-                                            class="p-button-rounded p-button-text p-button-sm text-sky-500 hover:text-sky-600"
+                                            :aria-label="'Voir la fiche de ' + slotProps.data.nom"
+                                            class="p-button-rounded p-button-text p-button-sm text-sky-700 hover:text-sky-800"
                                             @click="viewMilitaire(slotProps.data.uuid)" v-tooltip.top="'Voir'" />
                                         <Button icon="pi pi-pencil"
-                                            class="p-button-rounded p-button-text p-button-sm text-amber-500 hover:text-amber-600"
+                                            :aria-label="'Modifier ' + slotProps.data.nom"
+                                            class="p-button-rounded p-button-text p-button-sm text-amber-700 hover:text-amber-800"
                                             @click="editMilitaire(slotProps.data.uuid)" v-tooltip.top="'Modifier'" />
                                         <Button icon="pi pi-trash"
-                                            class="p-button-rounded p-button-text p-button-sm text-red-500 hover:text-red-600"
+                                            :aria-label="'Supprimer ' + slotProps.data.nom"
+                                            class="p-button-rounded p-button-text p-button-sm text-red-700 hover:text-red-800"
                                             @click="confirmDelete(slotProps.data)" v-tooltip.top="'Supprimer'" />
                                     </div>
                                 </template>

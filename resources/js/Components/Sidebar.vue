@@ -119,12 +119,14 @@ const logout = () => {
 
                 <!-- Bouton toggle (caché sur mobile) -->
                 <button v-if="!isMobile" @click="toggleSidebar"
+                    :aria-label="isOpen ? 'Réduire le menu' : 'Développer le menu'"
                     class="bg-white/15 rounded-full p-1 text-white hover:bg-white/25 transition-colors shrink-0 ml-2">
                     <i :class="isOpen ? 'pi pi-chevron-left' : 'pi pi-chevron-right'" class="text-xs"></i>
                 </button>
 
                 <!-- Bouton fermeture mobile -->
                 <button v-if="isMobile" @click="closeMobileMenu"
+                    aria-label="Fermer le menu"
                     class="bg-white/15 rounded-full p-1 text-white hover:bg-white/25 transition-colors shrink-0 ml-2">
                     <i class="pi pi-times text-xs"></i>
                 </button>
@@ -133,7 +135,7 @@ const logout = () => {
             <!-- Navigation -->
             <nav class="flex-1 overflow-y-auto py-3 px-2 no-scrollbar" style="scrollbar-width: none; -ms-overflow-style: none;">
                 <div v-for="(group, gIdx) in menuGroups" :key="group.label" :class="gIdx > 0 ? 'mt-4 pt-3 border-t border-white/10' : ''">
-                    <p v-if="isMobile || isOpen" class="mb-1.5 px-3 text-[11px] font-bold tracking-[0.12em] text-sky-200/80 uppercase">
+                    <p v-if="isMobile || isOpen" class="mb-1.5 px-3 text-[11px] font-bold tracking-[0.12em] text-sky-100 uppercase">
                         {{ group.label }}
                     </p>
                     <ul class="space-y-0.5">
@@ -182,7 +184,7 @@ const logout = () => {
                     </span>
                     <div class="min-w-0">
                         <p class="text-xs font-bold text-white truncate">{{ page.props.auth.user?.name || 'Utilisateur' }}</p>
-                        <p class="text-[11px] text-sky-200 truncate">{{ page.props.auth.user?.role === 1 ? 'Administration' : 'Gestion RH DTTIA' }}</p>
+                        <p class="text-[11px] text-sky-100 truncate">{{ page.props.auth.user?.role === 1 ? 'Administration' : 'Gestion RH DTTIA' }}</p>
                     </div>
                 </div>
                 <button @click="logout"

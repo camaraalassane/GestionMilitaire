@@ -69,7 +69,7 @@ const logout = () => {
 };
 
 const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
-const KEEP_ALIVE_ACTIVE_INTERVAL_MS = 2 * 60 * 1000;
+const KEEP_ALIVE_ACTIVE_INTERVAL_MS = 30 * 1000;
 const ACTIVITY_STORAGE_THROTTLE_MS = 1000;
 const LAST_ACTIVITY_STORAGE_KEY = 'gm_last_activity_at';
 const LOGOUT_STORAGE_KEY = 'gm_logged_out_at';
@@ -106,6 +106,10 @@ const markUserActivity = () => {
         } catch {
             // Ignorer si localStorage est indisponible
         }
+    }
+
+    if (now - lastKeepAliveAt >= KEEP_ALIVE_ACTIVE_INTERVAL_MS) {
+        pingKeepAlive();
     }
 };
 

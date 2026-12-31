@@ -87,13 +87,13 @@ const getTypeLabel = (type) => {
 
 const getTypeStyle = (type) => {
     const styles = {
-        'promotion': { background: '#0369a1', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'formation': { background: '#c2410c', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'retraite': { background: '#b91c1c', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'certificat': { background: '#6d28d9', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' },
-        'contrat': { background: '#047857', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' }
+        'promotion': { background: '#e0f2fe', color: '#075985', fontSize: '0.7rem', padding: '0.2rem 0.55rem', whiteSpace: 'nowrap' },
+        'formation': { background: '#fef3c7', color: '#92400e', fontSize: '0.7rem', padding: '0.2rem 0.55rem', whiteSpace: 'nowrap' },
+        'retraite': { background: '#fee2e2', color: '#991b1b', fontSize: '0.7rem', padding: '0.2rem 0.55rem', whiteSpace: 'nowrap' },
+        'certificat': { background: '#f1f5f9', color: '#334155', fontSize: '0.7rem', padding: '0.2rem 0.55rem', whiteSpace: 'nowrap' },
+        'contrat': { background: '#dbeafe', color: '#1e40af', fontSize: '0.7rem', padding: '0.2rem 0.55rem', whiteSpace: 'nowrap' }
     };
-    return styles[type] || { background: '#4b5563', color: 'white', fontSize: '0.7rem', padding: '0.2rem 0.5rem' };
+    return styles[type] || { background: '#f1f5f9', color: '#334155', fontSize: '0.7rem', padding: '0.2rem 0.55rem', whiteSpace: 'nowrap' };
 };
 
 const isEcheanceProche = (date) => {
@@ -370,20 +370,20 @@ const viewMilitaire = (uuid) => {
                 <!-- Tableau des alertes -->
                 <div class="bg-white overflow-hidden shadow-sm rounded-lg">
                     <div class="p-4">
-                        <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div class="mb-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
                             <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
                                 <i class="pi pi-list text-sky-800"></i>
                                 <span>{{ getTabTitle() }}</span>
                             </h3>
                             <div class="flex items-center gap-2 shrink-0 flex-wrap">
                                 <Button v-if="statistiques.non_vues > 0" label="Tout marquer comme vu" icon="pi pi-check-circle"
-                                    size="small" severity="success" outlined
-                                    class="text-xs font-semibold"
+                                    size="small" outlined
+                                    class="!border-sky-700 !text-sky-800 hover:!bg-sky-50 text-xs font-semibold whitespace-nowrap"
                                     @click="markAllAsRead" />
                                 <Button label="Générer toutes les alertes" icon="pi pi-sync"
-                                    size="small" severity="primary"
+                                    size="small"
                                     :loading="generatingAll"
-                                    class="text-xs font-semibold shadow-sm"
+                                    class="!bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white text-xs font-semibold shadow-sm whitespace-nowrap"
                                     @click="generateAllAlerts" />
                             </div>
                         </div>
@@ -435,12 +435,12 @@ const viewMilitaire = (uuid) => {
                                     </template>
                                 </Column>
 
-                                <Column header="Statut">
+                                <Column header="Statut" style="min-width: 5.5rem;">
                                     <template #body="slotProps">
-                                        <Tag v-if="slotProps.data.est_vue" value="Vue"
-                                            style="background: #047857; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem;" />
-                                        <Tag v-else value="Non vue"
-                                            style="background: #c2410c; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem;" />
+                                        <Tag v-if="slotProps.data.est_vue" value="Vue" class="whitespace-nowrap"
+                                            style="background: #e0f2fe; color: #075985; font-size: 0.7rem; padding: 0.2rem 0.55rem;" />
+                                        <Tag v-else value="Non vue" class="whitespace-nowrap"
+                                            style="background: #fef3c7; color: #92400e; font-size: 0.7rem; padding: 0.2rem 0.55rem;" />
                                     </template>
                                 </Column>
 
@@ -449,13 +449,13 @@ const viewMilitaire = (uuid) => {
                                         <div class="flex flex-col gap-1.5 items-stretch">
                                             <Button v-if="!slotProps.data.est_vue" label="Marquer vue"
                                                 icon="pi pi-check"
-                                                class="p-button-sm bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white text-xs justify-center"
+                                                class="p-button-sm !bg-sky-700 hover:!bg-sky-800 !border-sky-700 !text-white text-xs justify-center whitespace-nowrap"
                                                 :loading="loadingStates[slotProps.data.id]"
                                                 @click="markAsRead(slotProps.data.id)" />
                                             <Button
                                                 v-if="slotProps.data.type_alerte === 'contrat' && slotProps.data.militaire"
-                                                label="Renouveler" icon="pi pi-refresh"
-                                                class="p-button-sm bg-amber-600 hover:bg-amber-700 border-amber-600 text-white text-xs justify-center"
+                                                label="Renouveler" icon="pi pi-refresh" outlined
+                                                class="p-button-sm !border-sky-700 !text-sky-800 hover:!bg-sky-50 text-xs justify-center whitespace-nowrap"
                                                 @click="openRenewModal(slotProps.data.militaire)" />
                                         </div>
                                     </template>
@@ -533,7 +533,7 @@ const viewMilitaire = (uuid) => {
             <template #footer>
                 <Button label="Annuler" icon="pi pi-times" @click="closeModal" class="p-button-text" />
                 <Button label="Renouveler le contrat" icon="pi pi-check" @click="renewContract" :loading="submitting"
-                    class="bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white" />
+                    class="!bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white whitespace-nowrap" />
             </template>
         </Dialog>
 
@@ -581,33 +581,5 @@ const viewMilitaire = (uuid) => {
 
 :deep(.p-dialog .p-dialog-content) {
     padding: 1.5rem;
-}
-
-.bg-sky-600 {
-    background-color: #0284c7;
-}
-
-.hover\:bg-sky-700:hover {
-    background-color: #0369a1;
-}
-
-.text-sky-600 {
-    color: #0284c7;
-}
-
-.bg-emerald-600 {
-    background-color: #059669;
-}
-
-.hover\:bg-emerald-700:hover {
-    background-color: #047857;
-}
-
-.bg-amber-600 {
-    background-color: #d97706;
-}
-
-.hover\:bg-amber-700:hover {
-    background-color: #b45309;
 }
 </style>

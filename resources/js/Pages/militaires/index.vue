@@ -329,23 +329,23 @@ const deleteMilitaire = () => {
                         <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-0.5 truncate">{{ activeFilterSummary }}</div>
                     </div>
                     <div @click="setStatutFilter('retraites_n')" 
-                         :class="filters.statut === 'retraites_n' ? 'ring-2 ring-purple-500 shadow-md bg-purple-50/50' : 'bg-white shadow-sm hover:shadow-md'"
-                         class="rounded-lg p-4 border-l-4 border-purple-500 cursor-pointer transition-all">
+                         :class="filters.statut === 'retraites_n' ? 'ring-2 ring-sky-700 shadow-md bg-sky-50/50' : 'bg-white shadow-sm hover:shadow-md'"
+                         class="rounded-lg p-4 border-l-4 border-sky-700 cursor-pointer transition-all">
                         <div class="flex items-center justify-between mb-1">
                             <span class="text-xs uppercase tracking-wider font-semibold text-gray-500">Retraites N</span>
-                            <span class="text-purple-600"><AppIcon name="calendar" :size="16" /></span>
+                            <span class="text-sky-700"><AppIcon name="calendar" :size="16" /></span>
                         </div>
-                        <div class="text-xl md:text-2xl font-bold text-purple-700">{{ statistiques.retraites_n ?? 0 }}</div>
+                        <div class="text-xl md:text-2xl font-bold text-sky-900">{{ statistiques.retraites_n ?? 0 }}</div>
                         <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
                     </div>
                     <div @click="setStatutFilter('retraites_n1')" 
-                         :class="filters.statut === 'retraites_n1' ? 'ring-2 ring-indigo-500 shadow-md bg-indigo-50/50' : 'bg-white shadow-sm hover:shadow-md'"
-                         class="rounded-lg p-4 border-l-4 border-indigo-500 cursor-pointer transition-all">
+                         :class="filters.statut === 'retraites_n1' ? 'ring-2 ring-slate-600 shadow-md bg-slate-50' : 'bg-white shadow-sm hover:shadow-md'"
+                         class="rounded-lg p-4 border-l-4 border-slate-500 cursor-pointer transition-all">
                         <div class="flex items-center justify-between mb-1">
                             <span class="text-xs uppercase tracking-wider font-semibold text-gray-500">Retraites N+1</span>
-                            <span class="text-indigo-600"><AppIcon name="calendar" :size="16" /></span>
+                            <span class="text-slate-600"><AppIcon name="calendar" :size="16" /></span>
                         </div>
-                        <div class="text-xl md:text-2xl font-bold text-indigo-700">{{ statistiques.retraites_n1 ?? 0 }}</div>
+                        <div class="text-xl md:text-2xl font-bold text-slate-800">{{ statistiques.retraites_n1 ?? 0 }}</div>
                         <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
                     </div>
                 </div>
@@ -376,7 +376,7 @@ const deleteMilitaire = () => {
                             </div>
                             <div>
                                 <Button label="Réinitialiser" icon="pi pi-times"
-                                    class="p-button-sm bg-gray-500 hover:bg-gray-600 border-gray-500 text-white w-full"
+                                    class="p-button-sm !bg-slate-600 hover:!bg-slate-700 !border-slate-600 !text-white w-full whitespace-nowrap"
                                     @click="resetFilters" />
                             </div>
                         </div>
@@ -549,9 +549,9 @@ const deleteMilitaire = () => {
             </div>
             <template #footer>
                 <div class="flex justify-end gap-2">
-                    <Button label="Non" icon="pi pi-times" class="p-button-text text-gray-500 hover:text-gray-700"
+                    <Button label="Non" icon="pi pi-times" class="p-button-text text-gray-600 hover:text-gray-800"
                         @click="deleteDialogVisible = false" />
-                    <Button label="Oui" icon="pi pi-check" class="bg-red-500 hover:bg-red-600 border-red-500 text-white"
+                    <Button label="Oui" icon="pi pi-check" class="!bg-red-600 hover:!bg-red-700 !border-red-600 !text-white"
                         @click="deleteMilitaire" />
                 </div>
             </template>
@@ -592,11 +592,11 @@ const deleteMilitaire = () => {
             </div>
             <template #footer>
                 <div class="flex justify-end gap-2">
-                    <Button label="Annuler" icon="pi pi-times" class="p-button-text text-gray-500 hover:text-gray-700"
+                    <Button label="Annuler" icon="pi pi-times" class="p-button-text text-gray-600 hover:text-gray-800"
                         :disabled="exporting"
                         @click="exportDialogVisible = false" />
                     <Button :label="exporting ? 'Exportation...' : 'Exporter'" icon="pi pi-file-excel"
-                        class="bg-green-500 hover:bg-green-600 border-green-500 text-white" :loading="exporting"
+                        class="!bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white whitespace-nowrap" :loading="exporting"
                         @click="exportMilitaires" />
                 </div>
             </template>

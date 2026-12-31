@@ -60,7 +60,7 @@ const form = useForm({
             </div>
 
             <div class="flex items-center gap-4">
-                <Button type="submit" label="Enregistrer" icon="pi pi-save" :loading="form.processing" class="bg-sky-500 hover:bg-sky-600 border-sky-500 text-white" />
+                <Button type="submit" label="Enregistrer" icon="pi pi-save" :loading="form.processing" class="!bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white" />
 
                 <Transition
                     enter-active-class="transition ease-in-out"

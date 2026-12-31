@@ -643,7 +643,7 @@ const tableauBLabels = {
                                 </button>
                             </div>
                             <Button @click="telechargerExcel('spa')" icon="pi pi-file-excel" label="Exporter SPA (.xlsx)"
-                                severity="success" size="small" :disabled="exportingExcel" class="!rounded-xl !font-bold cursor-pointer" />
+                                size="small" :disabled="exportingExcel" class="!rounded-xl !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white !font-bold whitespace-nowrap cursor-pointer" />
                         </div>
                     </div>
 
@@ -811,7 +811,7 @@ const tableauBLabels = {
                             </button>
                         </div>
                         <Button @click="telechargerExcel('tableaux')" icon="pi pi-file-excel" label="Exporter Tableaux B (.xlsx)"
-                            severity="success" size="small" :disabled="exportingExcel" class="!rounded-xl !font-bold cursor-pointer" />
+                            size="small" :disabled="exportingExcel" class="!rounded-xl !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white !font-bold whitespace-nowrap cursor-pointer" />
                     </div>
                 </div>
 
@@ -909,7 +909,7 @@ const tableauBLabels = {
                             </button>
                         </div>
                         <Button @click="telechargerExcel('feminin')" icon="pi pi-file-excel" label="Exporter Pers. Féminin (.xlsx)"
-                            severity="success" size="small" :disabled="exportingExcel" class="!rounded-xl !font-bold cursor-pointer" />
+                            size="small" :disabled="exportingExcel" class="!rounded-xl !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white !font-bold whitespace-nowrap cursor-pointer" />
                     </div>
                 </div>
 
@@ -1017,7 +1017,7 @@ const tableauBLabels = {
                         </div>
 
                         <Button @click="telechargerExcel('evolution')" icon="pi pi-file-excel" label="Exporter (.xlsx)"
-                            severity="success" size="small" :disabled="exportingExcel" class="!rounded-xl !font-bold cursor-pointer" />
+                            size="small" :disabled="exportingExcel" class="!rounded-xl !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white !font-bold whitespace-nowrap cursor-pointer" />
                     </div>
                 </div>
 
@@ -1170,7 +1170,7 @@ const tableauBLabels = {
                             </button>
                         </div>
                         <Button @click="telechargerExcel('variation')" icon="pi pi-file-excel" label="Exporter (.xlsx)"
-                            severity="success" size="small" :disabled="exportingExcel" class="!rounded-xl !font-bold cursor-pointer" />
+                            size="small" :disabled="exportingExcel" class="!rounded-xl !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white !font-bold whitespace-nowrap cursor-pointer" />
                     </div>
                 </div>
 
@@ -1278,7 +1278,7 @@ const tableauBLabels = {
                             </button>
                         </div>
                         <Button @click="telechargerExcel(activeTab)" icon="pi pi-file-excel" label="Exporter (.xlsx)"
-                            severity="success" size="small" :disabled="exportingExcel" class="!rounded-xl !font-bold cursor-pointer" />
+                            outlined size="small" :disabled="exportingExcel" class="!rounded-xl !border-sky-700 !text-sky-800 hover:!bg-sky-50 !font-bold whitespace-nowrap cursor-pointer" />
                         <Button @click="openNewRegistreModal" icon="pi pi-plus" label="Ajouter" size="small"
                             class="!rounded-xl !bg-sky-800 !font-bold cursor-pointer" />
                     </div>

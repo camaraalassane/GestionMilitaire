@@ -77,10 +77,10 @@ const formatMoisRestants = (mois) => {
 };
 
 const getMoisRestantsStyle = (mois) => {
-    if (mois <= 0) return { background: '#fecaca', color: '#991b1b' };
-    if (mois <= 1) return { background: '#fed7aa', color: '#c2410c' };
-    if (mois <= 3) return { background: '#fef3c7', color: '#92400e' };
-    return { background: '#dbeafe', color: '#1e40af' };
+    if (mois <= 0) return { background: '#fee2e2', color: '#991b1b', whiteSpace: 'nowrap' };
+    if (mois <= 1) return { background: '#fef3c7', color: '#92400e', whiteSpace: 'nowrap' };
+    if (mois <= 3) return { background: '#ffedd5', color: '#9a3412', whiteSpace: 'nowrap' };
+    return { background: '#e0f2fe', color: '#075985', whiteSpace: 'nowrap' };
 };
 
 const onPageChange = (event) => {
@@ -346,11 +346,11 @@ onMounted(() => {
 
                 <!-- Filtres sous forme de recherche compacte et responsive -->
                 <div v-if="selectedType" class="bg-white rounded-xl shadow-xs p-4 mb-6 border border-slate-200">
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+                    <div class="flex flex-col lg:flex-row lg:flex-wrap items-stretch lg:items-end gap-3">
                         <!-- Recherche / Sélection Grade -->
-                        <div class="flex-1">
+                        <div class="w-full lg:flex-1 lg:min-w-[220px]">
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                                <i class="pi pi-star text-amber-500"></i> Filtrer par grade
+                                <i class="pi pi-star text-sky-700"></i> Filtrer par grade
                             </label>
                             <Select v-model="selectedGrade" 
                                 :options="gradeOptions" 
@@ -359,14 +359,15 @@ onMounted(() => {
                                 filter 
                                 showClear 
                                 placeholder="Rechercher ou sélectionner un grade..." 
+                                aria-label="Filtrer par grade"
                                 class="w-full text-sm" 
                                 @change="onFilterChange" />
                         </div>
 
                         <!-- Recherche / Sélection Formation (si sélectionné formations) -->
-                        <div v-if="selectedType === 'formations'" class="flex-1">
+                        <div v-if="selectedType === 'formations'" class="w-full lg:flex-1 lg:min-w-[220px]">
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                                <i class="pi pi-book text-sky-600"></i> Filtrer par formation
+                                <i class="pi pi-book text-sky-700"></i> Filtrer par formation
                             </label>
                             <Select v-model="selectedFormation" 
                                 :options="formationOptions" 
@@ -375,27 +376,25 @@ onMounted(() => {
                                 filter 
                                 showClear 
                                 placeholder="Rechercher ou sélectionner une formation..." 
+                                aria-label="Filtrer par formation"
                                 class="w-full text-sm" 
                                 @change="onFilterChange" />
                         </div>
 
-                        <!-- Bouton réinitialiser -->
-                        <div v-if="selectedGrade || selectedFormation" class="shrink-0 sm:self-end pb-0.5">
-                            <button @click="clearAllFilters" 
+                        <!-- Bouton réinitialiser + Boutons d'exportation alignés sans débordement -->
+                        <div class="flex flex-wrap items-center gap-2 shrink-0 lg:ml-auto">
+                            <button v-if="selectedGrade || selectedFormation" @click="clearAllFilters" 
                                 type="button"
-                                class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer">
+                                class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
                                 <i class="pi pi-filter-slash text-xs"></i> <span>Réinitialiser</span>
                             </button>
-                        </div>
-                    <!-- Boutons d'exportation dans le card de filtre -->
-                        <div class="shrink-0 sm:self-end flex items-center gap-2 pb-0.5 sm:ml-auto">
                             <Button label="Exporter" icon="pi pi-file-excel"
-                                size="small" severity="success" outlined
-                                class="text-xs font-semibold"
+                                size="small" outlined
+                                class="!border-sky-700 !text-sky-800 hover:!bg-sky-50 text-xs font-semibold whitespace-nowrap"
                                 @click="exportData" />
                             <Button label="Tout exporter" icon="pi pi-file-excel"
-                                size="small" severity="success"
-                                class="text-xs font-semibold" 
+                                size="small"
+                                class="!bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white text-xs font-semibold whitespace-nowrap" 
                                 @click="exportAllData" />
                         </div>
                     </div>
@@ -575,9 +574,9 @@ onMounted(() => {
                         </Column>
                         <Column field="statut_contrat" header="Statut" sortable>
                             <template #body="slotProps">
-                                <Tag :value="slotProps.data.statut_contrat" :style="slotProps.data.statut_contrat === 'actif'
-                                    ? { background: '#047857', color: 'white' }
-                                    : { background: '#b45309', color: 'white' }" />
+                                <Tag :value="slotProps.data.statut_contrat" class="whitespace-nowrap" :style="slotProps.data.statut_contrat === 'actif'
+                                    ? { background: '#e0f2fe', color: '#075985' }
+                                    : { background: '#fef3c7', color: '#92400e' }" />
                             </template>
                         </Column>
                         <Column field="date_echeance" header="Échéance" sortable>
@@ -588,7 +587,7 @@ onMounted(() => {
                         <Column header="Action">
                             <template #body="slotProps">
                                 <Button label="Renouveler" icon="pi pi-refresh"
-                                    class="p-button-sm bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                                    class="p-button-sm !bg-sky-700 hover:!bg-sky-800 !border-sky-700 !text-white text-xs whitespace-nowrap"
                                     @click="goToRenewal(slotProps.data.militaire.uuid)" />
                             </template>
                         </Column>

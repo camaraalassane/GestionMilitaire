@@ -41,18 +41,18 @@ const filters = reactive({
     niveau: null
 });
 
-// Déterminer la couleur du badge selon le niveau
+// Déterminer la couleur du badge selon le niveau (palette unifiée sky/slate)
 const getNiveauColor = (niveau) => {
-    const colors = {
-        'CAT1': '#0284c7',   // sky-600
-        'CAT2': '#0ea5e9',   // sky-500
-        'CIA': '#06b6d4',    // cyan-500
-        'BSP': '#f97316',    // orange-500
-        'BSG': '#ef4444',    // red-500
-        'BSC': '#6b7280',    // gray-500
-        'CSG': '#8b5cf6'     // violet-500
+    const styles = {
+        'CAT1': { background: '#e0f2fe', color: '#075985' },
+        'CAT2': { background: '#bae6fd', color: '#0c4a6e' },
+        'CIA': { background: '#dbeafe', color: '#1e40af' },
+        'BSP': { background: '#fef3c7', color: '#92400e' },
+        'BSG': { background: '#fee2e2', color: '#991b1b' },
+        'BSC': { background: '#f1f5f9', color: '#334155' },
+        'CSG': { background: '#e0e7ff', color: '#3730a3' }
     };
-    return colors[niveau] || '#0284c7';
+    return styles[niveau] || { background: '#e0f2fe', color: '#075985' };
 };
 
 // Recherche automatique avec debounce
@@ -220,7 +220,7 @@ const createCertificat = () => {
                                 <Column field="niveau_certificat" header="Niveau" style="width: 100px">
                                     <template #body="slotProps">
                                         <Tag :value="slotProps.data.niveau_certificat" 
-                                             :style="{ background: getNiveauColor(slotProps.data.niveau_certificat), color: 'white' }" />
+                                             :style="getNiveauColor(slotProps.data.niveau_certificat)" />
                                     </template>
                                 </Column>
 
@@ -228,7 +228,7 @@ const createCertificat = () => {
                                 <Column field="nom_certificat" header="Nom du certificat">
                                     <template #body="slotProps">
                                         <Button :label="slotProps.data.nom_certificat"
-                                                class="p-button-link p-0 text-sky-600 hover:text-sky-800"
+                                                class="p-button-link p-0 text-sky-700 hover:text-sky-900"
                                                 @click="viewCertificat(slotProps.data.id)" />
                                     </template>
                                 </Column>
@@ -237,7 +237,7 @@ const createCertificat = () => {
                                 <Column field="grade_associe" header="Grade associé">
                                     <template #body="slotProps">
                                         <Tag :value="slotProps.data.grade_associe" 
-                                             :style="{ background: '#0284c7', color: 'white' }" />
+                                             :style="{ background: '#e0f2fe', color: '#075985' }" />
                                     </template>
                                 </Column>
 
@@ -246,9 +246,9 @@ const createCertificat = () => {
                                     <template #body="slotProps">
                                         <template v-if="slotProps.data.anciennete_requise">
                                             <Tag :value="slotProps.data.anciennete_requise + ' ans'" 
-                                                 :style="{ background: '#f97316', color: 'white' }" />
+                                                 :style="{ background: '#f1f5f9', color: '#334155' }" />
                                         </template>
-                                        <span v-else class="text-gray-400">—</span>
+                                        <span v-else class="text-slate-500">—</span>
                                     </template>
                                 </Column>
 
@@ -257,13 +257,13 @@ const createCertificat = () => {
                                     <template #body="slotProps">
                                         <div v-if="slotProps.data.certificat_precedent">
                                             <Tag :value="slotProps.data.certificat_precedent" 
-                                                 :style="{ background: '#0284c7', color: 'white' }" />
+                                                 :style="{ background: '#e0f2fe', color: '#075985' }" />
                                             <small v-if="slotProps.data.duree_certificat_precedent" 
-                                                   class="text-gray-500 block mt-1">
+                                                   class="text-gray-600 block mt-1">
                                                 ≥ {{ slotProps.data.duree_certificat_precedent }} ans
                                             </small>
                                         </div>
-                                        <span v-else class="text-gray-400">Aucun</span>
+                                        <span v-else class="text-slate-500">Aucun</span>
                                     </template>
                                 </Column>
 
@@ -271,7 +271,8 @@ const createCertificat = () => {
                                 <Column header="Actions" style="width: 100px">
                                     <template #body="slotProps">
                                         <Button icon="pi pi-eye" 
-                                                class="p-button-rounded p-button-text p-button-sm text-sky-600 hover:text-sky-800"
+                                                :aria-label="'Voir ' + slotProps.data.nom_certificat"
+                                                class="p-button-rounded p-button-text p-button-sm text-sky-700 hover:text-sky-900"
                                                 @click="viewCertificat(slotProps.data.id)" />
                                     </template>
                                 </Column>

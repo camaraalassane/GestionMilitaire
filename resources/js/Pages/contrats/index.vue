@@ -291,8 +291,8 @@ onMounted(() => {
                                         <div><span class="font-semibold">Fin:</span>
                                             {{ slotProps.data.contrat_renouvele?.date_fin }}
                                         </div>
-                                        <Tag value="RENOUVELÉ"
-                                            style="background: #f59e0b; color: white; font-size: 0.6rem; padding: 0.15rem 0.4rem; margin-top: 2px;" />
+                                        <Tag value="RENOUVELÉ" class="whitespace-nowrap"
+                                            style="background: #fef3c7; color: #92400e; font-size: 0.65rem; padding: 0.15rem 0.45rem; margin-top: 2px;" />
                                     </div>
                                 </template>
                             </Column>
@@ -306,8 +306,8 @@ onMounted(() => {
                                         <div><span class="font-semibold">Fin:</span>
                                             {{ slotProps.data.contrat_actif?.date_fin }}
                                         </div>
-                                        <Tag value="ACTIF"
-                                            style="background: #10b981; color: white; font-size: 0.6rem; padding: 0.15rem 0.4rem; margin-top: 2px;" />
+                                        <Tag value="ACTIF" class="whitespace-nowrap"
+                                            style="background: #e0f2fe; color: #075985; font-size: 0.65rem; padding: 0.15rem 0.45rem; margin-top: 2px;" />
                                     </div>
                                 </template>
                             </Column>
@@ -333,11 +333,11 @@ onMounted(() => {
                                 <template #body="slotProps">
                                     <div class="flex gap-2 flex-wrap">
                                         <Button label="Renouveler" icon="pi pi-refresh"
-                                            class="p-button-sm bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white text-xs"
+                                            class="p-button-sm !bg-sky-700 hover:!bg-sky-800 !border-sky-700 !text-white text-xs whitespace-nowrap"
                                             @click="openRenewModal(slotProps.data)" />
 
-                                        <Button label="Annuler" icon="pi pi-undo"
-                                            class="p-button-sm bg-red-600 hover:bg-red-700 border-red-600 text-white text-xs"
+                                        <Button label="Annuler" icon="pi pi-undo" outlined
+                                            class="p-button-sm !border-red-600 !text-red-700 hover:!bg-red-50 text-xs whitespace-nowrap"
                                             :loading="annulationLoading[slotProps.data.uuid]"
                                             @click="annulerRenouvellement(slotProps.data.uuid)" />
                                     </div>
@@ -398,7 +398,7 @@ onMounted(() => {
             <template #footer>
                 <Button label="Annuler" icon="pi pi-times" @click="closeModal" class="p-button-text" />
                 <Button label="Renouveler le contrat" icon="pi pi-check" @click="renewContract" :loading="submitting"
-                    class="bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white" />
+                    class="!bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white whitespace-nowrap" />
             </template>
         </Dialog>
 
@@ -422,7 +422,7 @@ onMounted(() => {
             <template #footer>
                 <Button label="Non" icon="pi pi-times" @click="showAnnulationDialog = false" class="p-button-text" />
                 <Button label="Oui, annuler" icon="pi pi-check" @click="confirmAnnulation"
-                    class="bg-red-600 hover:bg-red-700 border-red-600 text-white" />
+                    class="!bg-red-600 hover:!bg-red-700 !border-red-600 !text-white whitespace-nowrap" />
             </template>
         </Dialog>
 
@@ -445,29 +445,5 @@ onMounted(() => {
 
 :deep(.p-dialog .p-dialog-content) {
     padding: 1.5rem;
-}
-
-.bg-emerald-600 {
-    background-color: #059669;
-}
-
-.hover\:bg-emerald-700:hover {
-    background-color: #047857;
-}
-
-.bg-amber-600 {
-    background-color: #d97706;
-}
-
-.hover\:bg-amber-700:hover {
-    background-color: #b45309;
-}
-
-.bg-red-600 {
-    background-color: #dc2626;
-}
-
-.hover\:bg-red-700:hover {
-    background-color: #b91c1c;
 }
 </style>

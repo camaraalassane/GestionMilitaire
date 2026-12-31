@@ -618,7 +618,7 @@ const cancel = () => {
                                     <div class="flex gap-2 mt-6">
                                         <Button type="submit" label="Importer" icon="pi pi-upload" :loading="uploading"
                                             :disabled="!file"
-                                            class="bg-sky-400 hover:bg-sky-500 border-sky-400 text-white" />
+                                            class="!bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white whitespace-nowrap" />
 
                                         <Button label="Retour" icon="pi pi-arrow-left"
                                             class="p-button-outlined border-gray-300 text-gray-700 hover:bg-gray-100"

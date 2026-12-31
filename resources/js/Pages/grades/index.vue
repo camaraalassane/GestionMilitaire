@@ -290,11 +290,11 @@ const submitEdit = () => {
                                 <div class="flex justify-end gap-2">
                                     <Button label="Réinitialiser" 
                                             icon="pi pi-times"
-                                            class="p-button-sm bg-gray-500 hover:bg-gray-600 border-gray-500 text-white"
+                                            class="p-button-sm !bg-slate-600 hover:!bg-slate-700 !border-slate-600 !text-white whitespace-nowrap"
                                             @click="resetFilters" />
                                     <Button label="Nouveau grade" 
                                             icon="pi pi-plus"
-                                            class="p-button-sm bg-sky-400 hover:bg-sky-500 border-sky-400 text-white"
+                                            class="p-button-sm !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white whitespace-nowrap"
                                             @click="createGrade" />
                                 </div>
                             </div>
@@ -326,7 +326,7 @@ const submitEdit = () => {
                             <Column field="nom_grade" header="Grade">
                                 <template #body="slotProps">
                                     <Button :label="slotProps.data.nom_grade"
-                                            class="p-button-link p-0 text-sky-500 hover:text-sky-600 font-medium"
+                                            class="p-button-link p-0 text-sky-700 hover:text-sky-900 font-medium"
                                             @click="viewGrade(slotProps.data.id)" />
                                 </template>
                             </Column>
@@ -356,11 +356,13 @@ const submitEdit = () => {
                                 <template #body="slotProps">
                                     <div class="flex gap-2">
                                         <Button icon="pi pi-eye" 
-                                                class="p-button-rounded p-button-text p-button-sm text-sky-500 hover:text-sky-600"
+                                                :aria-label="'Voir ' + slotProps.data.nom_grade"
+                                                class="p-button-rounded p-button-text p-button-sm text-sky-700 hover:text-sky-900"
                                                 v-tooltip.top="'Voir les détails'"
                                                 @click="viewGrade(slotProps.data.id)" />
                                         <Button icon="pi pi-pencil" 
-                                                class="p-button-rounded p-button-text p-button-sm text-amber-500 hover:text-amber-600"
+                                                :aria-label="'Modifier ' + slotProps.data.nom_grade"
+                                                class="p-button-rounded p-button-text p-button-sm text-amber-700 hover:text-amber-900"
                                                 v-tooltip.top="'Modifier le grade'"
                                                 @click="editGrade(slotProps.data)" />
                                     </div>

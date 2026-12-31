@@ -116,7 +116,7 @@ const goBack = () => {
                 </h2>
                 <Button label="Retour à la liste" 
                         icon="pi pi-arrow-left"
-                        class="p-button-sm bg-sky-400 hover:bg-sky-500 border-sky-400 text-white"
+                        class="p-button-sm !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white whitespace-nowrap"
                         @click="goBack" />
             </div>
         </template>

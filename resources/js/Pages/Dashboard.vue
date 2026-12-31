@@ -278,52 +278,52 @@ const marquerAlerteVue = (alerteId) => {
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
                             <!-- Retraites N -->
                             <div @click="loadSection('retraitesN')"
-                                 :class="activeSection === 'retraitesN' ? 'ring-2 ring-purple-500 shadow-md bg-purple-50/40' : 'bg-white shadow-xs hover:shadow-md'"
-                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-purple-500 cursor-pointer transition-all"
+                                 :class="activeSection === 'retraitesN' ? 'ring-2 ring-sky-800 shadow-md bg-sky-50/60' : 'bg-white shadow-xs hover:shadow-md'"
+                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-sky-800 cursor-pointer transition-all"
                                  title="Afficher dans le tableau en bas">
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Retraites N</span>
-                                    <div class="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
+                                    <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-800">
                                         <AppIcon name="calendar" :size="17" />
                                     </div>
                                 </div>
-                                <div class="text-2xl md:text-3xl font-extrabold text-purple-700 min-h-[2.25rem] flex items-center">
-                                    <i v-if="retraitesNTotal === null" class="pi pi-spin pi-spinner text-lg text-purple-400"></i>
+                                <div class="text-2xl md:text-3xl font-extrabold text-sky-900 min-h-[2.25rem] flex items-center">
+                                    <i v-if="retraitesNTotal === null" class="pi pi-spin pi-spinner text-lg text-sky-400"></i>
                                     <span v-else>{{ retraitesNTotal }}</span>
                                 </div>
-                                <div class="text-[11px] text-purple-600 mt-1 flex items-center gap-1 font-medium">
+                                <div class="text-[11px] text-sky-800 mt-1 flex items-center gap-1 font-medium">
                                     <i class="pi pi-table text-[10px]"></i> <span>Afficher dans le tableau</span>
                                 </div>
                             </div>
                             
                             <!-- Retraites N+1 -->
                             <div @click="loadSection('retraitesN1')"
-                                 :class="activeSection === 'retraitesN1' ? 'ring-2 ring-indigo-500 shadow-md bg-indigo-50/40' : 'bg-white shadow-xs hover:shadow-md'"
-                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-indigo-500 cursor-pointer transition-all"
+                                 :class="activeSection === 'retraitesN1' ? 'ring-2 ring-slate-600 shadow-md bg-slate-50' : 'bg-white shadow-xs hover:shadow-md'"
+                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-slate-600 cursor-pointer transition-all"
                                  title="Afficher dans le tableau en bas">
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Retraites N+1</span>
-                                    <div class="w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+                                    <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-700">
                                         <AppIcon name="calendar" :size="17" />
                                     </div>
                                 </div>
-                                <div class="text-2xl md:text-3xl font-extrabold text-indigo-700 min-h-[2.25rem] flex items-center">
-                                    <i v-if="retraitesN1Total === null" class="pi pi-spin pi-spinner text-lg text-indigo-400"></i>
+                                <div class="text-2xl md:text-3xl font-extrabold text-slate-800 min-h-[2.25rem] flex items-center">
+                                    <i v-if="retraitesN1Total === null" class="pi pi-spin pi-spinner text-lg text-slate-400"></i>
                                     <span v-else>{{ retraitesN1Total }}</span>
                                 </div>
-                                <div class="text-[11px] text-indigo-600 mt-1 flex items-center gap-1 font-medium">
+                                <div class="text-[11px] text-slate-700 mt-1 flex items-center gap-1 font-medium">
                                     <i class="pi pi-table text-[10px]"></i> <span>Afficher dans le tableau</span>
                                 </div>
                             </div>
                             
                             <!-- Proposables N -->
                             <div @click="loadSection('proposablesN')"
-                                 :class="activeSection === 'proposablesN' ? 'ring-2 ring-sky-600 shadow-md bg-sky-50/40' : 'bg-white shadow-xs hover:shadow-md'"
-                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-sky-600 cursor-pointer transition-all"
+                                 :class="activeSection === 'proposablesN' ? 'ring-2 ring-sky-700 shadow-md bg-sky-50/50' : 'bg-white shadow-xs hover:shadow-md'"
+                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-sky-700 cursor-pointer transition-all"
                                  title="Afficher dans le tableau en bas">
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Proposables N</span>
-                                    <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-600">
+                                    <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-700">
                                         <AppIcon name="star" :size="17" />
                                     </div>
                                 </div>
@@ -338,20 +338,20 @@ const marquerAlerteVue = (alerteId) => {
                             
                             <!-- Proposables N+1 -->
                             <div @click="loadSection('proposablesN1')"
-                                 :class="activeSection === 'proposablesN1' ? 'ring-2 ring-teal-600 shadow-md bg-teal-50/40' : 'bg-white shadow-xs hover:shadow-md'"
-                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-teal-600 cursor-pointer transition-all"
+                                 :class="activeSection === 'proposablesN1' ? 'ring-2 ring-sky-600 shadow-md bg-sky-50/40' : 'bg-white shadow-xs hover:shadow-md'"
+                                 class="rounded-xl p-4 border border-slate-200 border-l-4 border-sky-600 cursor-pointer transition-all"
                                  title="Afficher dans le tableau en bas">
                                 <div class="flex items-center justify-between mb-2">
                                     <span class="text-xs uppercase tracking-wider font-semibold text-slate-500">Proposables N+1</span>
-                                    <div class="w-8 h-8 rounded-full bg-teal-50 flex items-center justify-center text-teal-600">
+                                    <div class="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-600">
                                         <AppIcon name="career" :size="17" />
                                     </div>
                                 </div>
-                                <div class="text-2xl md:text-3xl font-extrabold text-teal-700 min-h-[2.25rem] flex items-center">
-                                    <i v-if="proposablesN1Total === null" class="pi pi-spin pi-spinner text-lg text-teal-400"></i>
+                                <div class="text-2xl md:text-3xl font-extrabold text-sky-800 min-h-[2.25rem] flex items-center">
+                                    <i v-if="proposablesN1Total === null" class="pi pi-spin pi-spinner text-lg text-sky-400"></i>
                                     <span v-else>{{ proposablesN1Total }}</span>
                                 </div>
-                                <div class="text-[11px] text-teal-700 mt-1 flex items-center gap-1 font-medium">
+                                <div class="text-[11px] text-sky-700 mt-1 flex items-center gap-1 font-medium">
                                     <i class="pi pi-table text-[10px]"></i> <span>Afficher dans le tableau</span>
                                 </div>
                             </div>
@@ -363,11 +363,11 @@ const marquerAlerteVue = (alerteId) => {
                             <p class="mt-2 text-gray-500">Chargement...</p>
                         </div>
                         <div v-else-if="sectionData">
-                            <div class="flex justify-between items-center mb-4">
+                            <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
                                 <h3 class="text-lg font-semibold text-gray-800">{{ sectionTitle }}</h3>
                                 <Button label="Exporter en Excel" 
                                         icon="pi pi-file-excel" 
-                                        class="p-button-success p-button-sm"
+                                        class="p-button-sm !bg-sky-800 hover:!bg-sky-900 !border-sky-800 !text-white whitespace-nowrap"
                                         @click="exportCurrentSection" />
                             </div>
                             <Card>

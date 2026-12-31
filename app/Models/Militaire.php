@@ -144,11 +144,39 @@ class Militaire extends Model
         return (int) \Illuminate\Support\Facades\Cache::get('militaires:cache_v', 1);
     }
 
+    /** Profondeur de « pause » de l'invalidation (imports en masse). */
+    private static int $pauseInvalidation = 0;
+    private static bool $invalidationEnAttente = false;
+
+    /**
+     * Exécute $callback en regroupant l'invalidation du cache : une seule incrémentation à la fin
+     * au lieu d'une par fiche enregistrée (un import de 1 000 lignes faisait 1 000 écritures de cache).
+     */
+    public static function withoutCacheInvalidation(callable $callback): mixed
+    {
+        self::$pauseInvalidation++;
+        try {
+            return $callback();
+        } finally {
+            self::$pauseInvalidation--;
+            if (self::$pauseInvalidation === 0 && self::$invalidationEnAttente) {
+                self::$invalidationEnAttente = false;
+                static::incrementCacheVersion();
+            }
+        }
+    }
+
     /**
      * IncrǸmente la version de cache et purge les clǸs directes critiques.
      */
     public static function incrementCacheVersion(): void
     {
+        if (self::$pauseInvalidation > 0) {
+            self::$invalidationEnAttente = true;
+
+            return;
+        }
+
         \App\Support\SpaReferentiel::oublier();
 
         if (!\Illuminate\Support\Facades\Cache::has('militaires:cache_v')) {

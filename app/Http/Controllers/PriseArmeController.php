@@ -204,21 +204,36 @@ class PriseArmeController extends Controller
             ->latest('id')
             ->first();
 
-        // Toujours revenir à l'état d'origine, puis réappliquer l'autre entrée s'il y en a une.
-        if ($militaire = Militaire::find($registre->militaire_id)) {
+        // On ne rétablit l'état d'origine que si le statut posé par cette entrée est toujours en vigueur :
+        // si le militaire a été corrigé à la main depuis, cette correction est conservée.
+        $militaire = Militaire::find($registre->militaire_id);
+        if ($militaire && $this->statutPoseParEntree($militaire->statut, (int) $registre->type_registre_code)) {
             $militaire->forceFill($etat)->save();
-        }
 
-        if ($autre) {
-            if (!$autre->etat_precedent || $autre->id > $registre->id) {
-                $autre->etat_precedent = $etat;
-                $autre->saveQuietly();
+            // Puis on réapplique l'autre entrée s'il y en a une.
+            if ($autre) {
+                if (!$autre->etat_precedent || $autre->id > $registre->id) {
+                    $autre->etat_precedent = $etat;
+                    $autre->saveQuietly();
+                }
+                $this->synchroniserMilitaireSiApplicable($autre);
             }
-            $this->synchroniserMilitaireSiApplicable($autre);
         }
 
         $registre->etat_precedent = null;
         $registre->saveQuietly();
+    }
+
+    /**
+     * Le statut actuel est-il bien celui qu'une entrée de ce type fait poser (décédé / déserteur) ?
+     */
+    private function statutPoseParEntree(?string $statut, int $type): bool
+    {
+        if ($type === RegistreOperationnel::TYPE_DECEDE) {
+            return SituationPriseArmeService::estDecede($statut);
+        }
+
+        return in_array(mb_strtolower(trim((string) $statut)), ['déserteur', 'deserteur'], true);
     }
 
     private function synchroniserMilitaireSiApplicable(RegistreOperationnel $registre): void

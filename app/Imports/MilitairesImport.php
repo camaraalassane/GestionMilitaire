@@ -119,7 +119,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         $pivotRowsToUpsert = [];
         $now = now()->toDateTimeString();
 
-        DB::transaction(function () use ($rows, $existingMilitaires, &$pivotRowsToUpsert, $now) {
+        DB::transaction(fn () => Militaire::withoutCacheInvalidation(function () use ($rows, $existingMilitaires, &$pivotRowsToUpsert, $now) {
             foreach ($rows as $index => $row) {
                 try {
                     $matricule = trim((string)($row['matricule'] ?? ''));
@@ -179,7 +179,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
                     ['date_obtention', 'updated_at']
                 );
             }
-        });
+        }));
 
         // Génération des alertes après l'enregistrement des certificats
         try {

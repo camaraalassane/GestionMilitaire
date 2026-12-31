@@ -77,15 +77,19 @@ class DashboardController extends Controller
         });
 
         // Pré-réchauffer les modules lourds (Éligibilités & Avancement) en arrière-plan sans ralentir le dashboard
-        dispatch(function () {
-            try {
-                app(\App\Http\Controllers\EligibiliteController::class)->getAllComputedData();
-                app(SituationPriseArmeService::class)->calculerDonneesSPA((int) date('Y'));
-                app(\App\Http\Controllers\AvancementController::class)->buildCandidatesList((int) date('Y'));
-            } catch (\Throwable $e) {
-                // Silencieux pour préserver la robustesse
-            }
-        })->afterResponse();
+        // Une seule fois par version de cache : sans ce marqueur, chaque visite relisait et désérialisait
+        // trois gros jeux de données déjà en cache.
+        if (Cache::add("v{$v}:dashboard:warmup_done", 1, 1800)) {
+            dispatch(function () {
+                try {
+                    app(\App\Http\Controllers\EligibiliteController::class)->getAllComputedData();
+                    app(SituationPriseArmeService::class)->calculerDonneesSPA((int) date('Y'));
+                    app(\App\Http\Controllers\AvancementController::class)->buildCandidatesList((int) date('Y'));
+                } catch (\Throwable $e) {
+                    // Silencieux pour préserver la robustesse
+                }
+            })->afterResponse();
+        }
 
         return Inertia::render('Dashboard', [
             'alertesNonVues' => $alertesNonVues,

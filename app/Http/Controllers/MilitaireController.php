@@ -1462,39 +1462,80 @@ class MilitaireController extends Controller
 
     /**
      * Retourne la liste des IDs des militaires partant à la retraite pour une année cible.
+     *
+     * Les années N et N+1 (les seules affichées) sont calculées ensemble en un seul passage sur la table,
+     * puis mises en cache : auparavant chaque année relisait toute la table en modèles Eloquent.
      */
     private function getIdsRetraitePourAnnee(int $anneeCible): array
     {
         $v = Militaire::getCacheVersion();
-        return Cache::remember("v{$v}:militaires:ids_retraite_{$anneeCible}", 3600, function () use ($anneeCible) {
-            $militaires = Militaire::whereNotNull('date_naissance')
-                ->whereNotNull('grade_actuel')
-                ->select('id', 'date_naissance', 'grade_actuel', 'statut')
-                ->get();
+        $anneeCourante = (int) Carbon::now()->year;
 
-            $ids = [];
-            $anneeCourante = (int) Carbon::now()->year;
+        if ($anneeCible === $anneeCourante || $anneeCible === $anneeCourante + 1) {
+            $tous = Cache::remember(
+                "v{$v}:militaires:ids_retraite_paire_{$anneeCourante}",
+                3600,
+                fn () => $this->calculerIdsRetraite([$anneeCourante, $anneeCourante + 1])
+            );
 
-            foreach ($militaires as $m) {
-                $ageRetraite = Grade::getRetraiteForGrade($m->grade_actuel);
-                if (!$ageRetraite) continue;
+            return $tous[$anneeCible] ?? [];
+        }
 
-                $anneeRetraite = (int) (Carbon::parse($m->date_naissance)->year + $ageRetraite);
-                $estActif = $m->estEnActivite();
+        return Cache::remember(
+            "v{$v}:militaires:ids_retraite_{$anneeCible}",
+            3600,
+            fn () => $this->calculerIdsRetraite([$anneeCible])[$anneeCible] ?? []
+        );
+    }
 
-                if ($anneeCible === $anneeCourante) {
-                    if ($anneeRetraite === $anneeCible || ($estActif && $anneeRetraite < $anneeCible)) {
-                        $ids[] = $m->id;
-                    }
-                } else {
-                    if ($estActif && $anneeRetraite === $anneeCible) {
-                        $ids[] = $m->id;
-                    }
-                }
+    /**
+     * @param  int[]  $annees
+     * @return array<int, int[]>  IDs des militaires par année de départ à la retraite
+     */
+    private function calculerIdsRetraite(array $annees): array
+    {
+        $anneeCourante = (int) Carbon::now()->year;
+        $resultat = array_fill_keys($annees, []);
+
+        // Lignes brutes (ni modèles ni casts) : seules 4 colonnes sont nécessaires
+        $lignes = DB::table('militaires')
+            ->whereNull('deleted_at')
+            ->whereNotNull('date_naissance')
+            ->whereNotNull('grade_actuel')
+            ->select('id', 'date_naissance', 'grade_actuel', 'statut')
+            ->get();
+
+        $ageParGrade = []; // un même grade revient des centaines de fois : résolu une seule fois
+
+        foreach ($lignes as $m) {
+            $grade = (string) $m->grade_actuel;
+            if (!array_key_exists($grade, $ageParGrade)) {
+                $ageParGrade[$grade] = Grade::getRetraiteForGrade($grade);
+            }
+            $ageRetraite = $ageParGrade[$grade];
+            if (!$ageRetraite) {
+                continue;
             }
 
-            return $ids;
-        });
+            $anneeNaissance = (int) substr((string) $m->date_naissance, 0, 4);
+            if ($anneeNaissance <= 0) {
+                continue;
+            }
+            $anneeRetraite = $anneeNaissance + (int) $ageRetraite;
+            $estActif = in_array(mb_strtolower(trim((string) $m->statut)), Militaire::STATUTS_ACTIFS, true);
+
+            foreach ($annees as $anneeCible) {
+                if ($anneeCible === $anneeCourante) {
+                    if ($anneeRetraite === $anneeCible || ($estActif && $anneeRetraite < $anneeCible)) {
+                        $resultat[$anneeCible][] = (int) $m->id;
+                    }
+                } elseif ($estActif && $anneeRetraite === $anneeCible) {
+                    $resultat[$anneeCible][] = (int) $m->id;
+                }
+            }
+        }
+
+        return $resultat;
     }
 
     /**

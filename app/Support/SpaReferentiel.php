@@ -209,7 +209,13 @@ class SpaReferentiel
     public static function oublier(): void
     {
         app()->forgetInstance(self::MEMO);
+        self::$regionMemo = [];
+        self::$uniteMemo = [];
     }
+
+    /** Résultats de normalisation déjà calculés : peu de valeurs distinctes pour des milliers de fiches. */
+    private static array $regionMemo = [];
+    private static array $uniteMemo = [];
 
     private static function configuration(): array
     {
@@ -596,6 +602,15 @@ class SpaReferentiel
         if (!$region) {
             return null;
         }
+        if (!array_key_exists($region, self::$regionMemo)) {
+            self::$regionMemo[$region] = self::resoudreRegion($region);
+        }
+
+        return self::$regionMemo[$region];
+    }
+
+    private static function resoudreRegion(string $region): ?string
+    {
         $clean = trim($region);
         $regions = self::regions();
         foreach ($regions as $r) {
@@ -603,14 +618,14 @@ class SpaReferentiel
                 return $r;
             }
         }
-        if (preg_match('/(?:drttia|dttia|r[eé]gion(?:\s+militaire)?)\s*(?:n[°o]?\s*)?([1-8])\b/iu', $clean, $m)) {
-            return in_array('DRTTIA N°' . $m[1], $regions, true) ? 'DRTTIA N°' . $m[1] : null;
+        if (preg_match('/(?:drttia|dttia|r[eé]gion(?:\s+militaire)?)\s*(?:n[°o]?\s*)?(\d{1,2})\b/iu', $clean, $m)) {
+            return in_array('DRTTIA N°' . (int) $m[1], $regions, true) ? 'DRTTIA N°' . (int) $m[1] : null;
         }
-        if (preg_match('/\b([1-8])\s*(?:[eè]re|[eè]me|e)\s*(?:r[eé]gion|rm)\b/iu', $clean, $m)) {
-            return in_array('DRTTIA N°' . $m[1], $regions, true) ? 'DRTTIA N°' . $m[1] : null;
+        if (preg_match('/\b(\d{1,2})\s*(?:[eè]re|[eè]me|e)\s*(?:r[eé]gion|rm)\b/iu', $clean, $m)) {
+            return in_array('DRTTIA N°' . (int) $m[1], $regions, true) ? 'DRTTIA N°' . (int) $m[1] : null;
         }
-        if (preg_match('/^(?:rm|r)\s*[-_°]?\s*([1-8])$/iu', $clean, $m)) {
-            return in_array('DRTTIA N°' . $m[1], $regions, true) ? 'DRTTIA N°' . $m[1] : null;
+        if (preg_match('/^(?:rm|r)\s*[-_°]?\s*(\d{1,2})$/iu', $clean, $m)) {
+            return in_array('DRTTIA N°' . (int) $m[1], $regions, true) ? 'DRTTIA N°' . (int) $m[1] : null;
         }
 
         return null;
@@ -624,6 +639,15 @@ class SpaReferentiel
         if (!$unite) {
             return null;
         }
+        if (!array_key_exists($unite, self::$uniteMemo)) {
+            self::$uniteMemo[$unite] = self::resoudreUnite($unite);
+        }
+
+        return self::$uniteMemo[$unite];
+    }
+
+    private static function resoudreUnite(string $unite): ?string
+    {
         $clean = mb_strtolower(preg_replace('/\s+/u', ' ', trim($unite)));
         foreach (self::toutesUnites() as $u) {
             $uClean = mb_strtolower(preg_replace('/\s+/u', ' ', trim($u)));

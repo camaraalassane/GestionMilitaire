@@ -1,1 +1,0 @@
-import{C as r}from"./app-CKG3yClX.js";function i(t){const o=t?.target;return!o||typeof o.closest!="function"?!1:!!o.closest('button, a, input, select, textarea, label, [role="button"], .p-button, .p-select, .p-checkbox')}function l(t,o){const e=t?.originalEvent??t;if(i(e))return;const a=t?.data??t,n=typeof o=="function"?o(a):null;n&&r.visit(n)}export{l as h};

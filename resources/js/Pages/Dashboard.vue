@@ -437,14 +437,19 @@ const marquerAlerteVue = (alerteId) => {
                         <div class="mt-8">
                             <Card>
                                 <template #title>
-                                    <div class="flex items-center gap-2">
-                                        <i class="pi pi-bell" :class="alertesLocales.length > 0 ? 'text-yellow-500' : ''"></i>
-                                        <span>Alertes récentes ({{ alertesLocales.length }})</span>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2">
+                                            <i class="pi pi-bell" :class="alertesLocales.length > 0 ? 'text-yellow-500' : ''"></i>
+                                            <span>Alertes récentes ({{ Math.min(alertesLocales.length, 5) }})</span>
+                                        </div>
+                                        <Button label="Voir toutes" icon="pi pi-arrow-right" iconPos="right" text size="small"
+                                            class="!text-sky-700 hover:!text-sky-900 !text-xs"
+                                            @click="router.visit(route('alertes.index'))" />
                                     </div>
                                 </template>
                                 <template #content>
                                     <div v-if="alertesLocales.length > 0" class="space-y-3">
-                                        <div v-for="alerte in alertesLocales" :key="alerte.id" 
+                                        <div v-for="alerte in alertesLocales.slice(0, 5)" :key="alerte.id" 
                                              class="p-3 border rounded-lg transition-all hover:shadow-md"
                                              :class="getAlerteClass(alerte.type_alerte)">
                                             <div class="flex justify-between items-start">

@@ -31,9 +31,10 @@ class DashboardController extends Controller
     public function index()
     {
         $alertesNonVues = Alerte::where('est_vue', false)
-            ->with(['militaire' => fn($q) => $q->select('id', 'nom', 'prenom', 'matricule')])
+            ->where('type_alerte', '!=', 'mutation')
+            ->with(['militaire' => fn($q) => $q->select('id', 'uuid', 'nom', 'prenom', 'matricule')])
             ->orderBy('date_echeance')
-            ->take(20)
+            ->take(5)
             ->get()
             ->map(fn($alerte) => [
                 'id' => $alerte->id,
@@ -43,6 +44,7 @@ class DashboardController extends Controller
                 'est_vue' => $alerte->est_vue,
                 'militaire' => $alerte->militaire ? [
                     'id' => $alerte->militaire->id,
+                    'uuid' => $alerte->militaire->uuid,
                     'nom' => $alerte->militaire->nom,
                     'prenom' => $alerte->militaire->prenom,
                     'matricule' => $alerte->militaire->matricule,

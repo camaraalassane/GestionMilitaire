@@ -159,8 +159,8 @@ const telechargerExcel = async (tab = 'global') => {
     });
 };
 
-// Métadonnées visuelles des 20 grades SPA pour les cartes (identique à la 2e photo)
-const SPA_CARD_GRADES = [
+// Métadonnées visuelles des grades SPA synchronisées avec la base (libellés depuis referentiel.gradesLibelles)
+const BASE_SPA_CARD_GRADES = [
     { code: 'GDD', title: 'Général de division', cat: 'gen' },
     { code: 'GDB', title: 'Général de brigade', cat: 'gen' },
     { code: 'CLM', title: 'Colonel-Major', cat: 'sup' },
@@ -183,7 +183,15 @@ const SPA_CARD_GRADES = [
     { code: 'CIVIL', title: 'Personnel Civil', cat: 'civil' },
 ];
 
-const SPA_CARD_GRADES_MILITAIRES = SPA_CARD_GRADES.filter(g => g.code !== 'CIVIL');
+const SPA_CARD_GRADES = computed(() => {
+    const libelles = props.referentiel?.gradesLibelles || {};
+    return BASE_SPA_CARD_GRADES.map(g => ({
+        ...g,
+        title: libelles[g.code] || g.title,
+    }));
+});
+
+const SPA_CARD_GRADES_MILITAIRES = computed(() => SPA_CARD_GRADES.value.filter(g => g.code !== 'CIVIL'));
 
 // ==========================================
 // MODALE NOMINALE (TOUS / HOMMES / DAMES)
@@ -517,14 +525,14 @@ const tableauBLabels = {
                                     <span>Données Réelles en Direct</span>
                                 </span>
                                 <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-800 border border-sky-600/50 text-sky-100">
-                                    8 DRTTIA · 41 Structures
+                                    {{ regionsList.length }} Régions · {{ props.referentiel?.toutesUnites?.length || 0 }} Structures
                                 </span>
                             </div>
                             <h1 class="text-xl sm:text-2xl font-black tracking-tight mt-1">
                                 Situation de Prise d'Armes (SPA) & Évolution des Effectifs
                             </h1>
                             <p class="text-sky-200 text-xs sm:text-sm">
-                                Découpage par Région (DRTTIA N°1 à N°8) · Tableaux B/B1/B2/B3 · Personnel Féminin · Registres · Pertes (Décès & Radiation)
+                                Découpage par Région ({{ regionsList.length }} Régions) · Tableaux B/B1/B2/B3 · Personnel Féminin · Registres · Pertes (Décès & Radiation)
                             </p>
                         </div>
                     </div>
@@ -681,10 +689,10 @@ const tableauBLabels = {
                     </div>
                 </div>
 
-                <!-- VUE CARTES PAR RÉGION (DRTTIA N°1 .. N°8) -->
+                <!-- VUE CARTES PAR RÉGION -->
                 <div v-if="viewModes.spa === 'cards'" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
                     <div class="pb-3 border-b border-slate-100">
-                        <h3 class="text-base font-black text-slate-900">Affichage Cartes des Effectifs par Région (DRTTIA N°1 à N°8)</h3>
+                        <h3 class="text-base font-black text-slate-900">Affichage Cartes des Effectifs par Région ({{ regionsList.length }} Régions)</h3>
                         <p class="text-xs text-slate-500 mt-0.5">
                             Chaque case de grade affiche le total ainsi que le décompte distinct <b class="text-sky-700">Hommes (H)</b> et <b class="text-rose-600">Dames (D)</b>. Cliquez sur un grade pour ouvrir la liste nominale.
                         </p>

@@ -650,10 +650,13 @@ class EligibiliteController extends Controller
      */
     private function getGradesListe(): \Illuminate\Support\Collection
     {
-        return Grade::getAllCached()->map(fn($g) => [
-            'id' => $g->nom_grade,
-            'nom' => $g->nom_grade
-        ]);
+        return Grade::getAllCached()
+            ->sortByDesc('ordre')
+            ->values()
+            ->map(fn($g) => [
+                'id' => $g->nom_grade,
+                'nom' => $g->nom_grade
+            ]);
     }
 
     /**

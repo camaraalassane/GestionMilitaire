@@ -47,7 +47,7 @@ class PriseArmeController extends Controller
                 'toutesUnites' => SpaReferentiel::toutesUnites(),
                 'gradesSpa' => SpaReferentiel::GRADES_SPA,
                 'gradesMilitairesSpa' => SpaReferentiel::GRADES_MILITAIRES_SPA,
-                'gradesLibelles' => SpaReferentiel::GRADES_LIBELLES,
+                'gradesLibelles' => SpaReferentiel::gradesLibelles(),
             ],
             'grades' => $grades,
         ]);

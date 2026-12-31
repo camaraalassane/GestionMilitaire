@@ -6,6 +6,7 @@ use App\Models\Grade;
 use App\Models\Militaire;
 use App\Models\Region;
 use App\Models\RegistreOperationnel;
+use App\Models\Unite;
 use App\Models\User;
 use App\Support\SpaReferentiel;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -159,5 +160,51 @@ class CorrectifsPerformanceEtRegistresTest extends TestCase
         $this->assertSame('DRTTIA N°10', SpaReferentiel::normalizeRegion('10ème région'));
         $this->assertSame('DRTTIA N°10', SpaReferentiel::normalizeRegion('RM10'));
         $this->assertSame('DRTTIA N°10', SpaReferentiel::normalizeRegion('DRTTIA 10'));
+    }
+
+    public function test_referentiel_spa_synchronise_stages_formations_unites_regions_et_grades_depuis_base(): void
+    {
+        $region = Region::create([
+            'code' => 'DRTTIA N°9',
+            'nom' => 'DRTTIA N°9 — Bougouni',
+            'ordre' => 9,
+        ]);
+
+        Unite::create([
+            'nom' => 'STAGE SPECIAL',
+            'categorie' => 'stage',
+            'est_operationnelle' => true,
+        ]);
+        Unite::create([
+            'nom' => 'ACADEMIE MILITAIRE',
+            'categorie' => 'formation',
+            'est_operationnelle' => true,
+        ]);
+        Unite::create([
+            'nom' => '911°CCL/Bougouni',
+            'categorie' => 'propre_dttia',
+            'region_id' => $region->id,
+            'est_operationnelle' => true,
+        ]);
+
+        $grade = Grade::create([
+            'code_grade' => 'GDD',
+            'nom_grade' => 'Général de Division (Test)',
+            'type_grade' => 'officier général',
+            'ordre' => 20,
+        ]);
+
+        $stages = SpaReferentiel::unitesStageGroupedOptions()[0]['items'] ?? [];
+        $this->assertContains('STAGE SPECIAL', array_column($stages, 'value'));
+
+        $formations = SpaReferentiel::unitesFormationGroupedOptions()[0]['items'] ?? [];
+        $this->assertContains('ACADEMIE MILITAIRE', array_column($formations, 'value'));
+
+        $dttia = SpaReferentiel::unitesDttiaParRegionData();
+        $this->assertSame('DRTTIA N°9 — Bougouni', $dttia['byRegion']['DRTTIA N°9'][0]['label'] ?? null);
+        $this->assertSame('DRTTIA N°9', $dttia['uniteToRegion']['911°ccl/bougouni'] ?? null);
+
+        $this->assertSame('GDD', SpaReferentiel::resolveGradeSpaCode('militaire', $grade->id, null));
+        $this->assertSame('Général de Division (Test)', SpaReferentiel::gradesLibelles()['GDD'] ?? null);
     }
 }

@@ -234,33 +234,124 @@ class SpaReferentiel
 
         return Cache::remember("v{$v}:spa:referentiel", 3600, function () {
             $regions = self::REGIONS;
+            $regionNames = [
+                'DRTTIA N°1' => 'DRTTIA N°1 — Gao / Ménaka',
+                'DRTTIA N°2' => 'DRTTIA N°2 — Ségou / San',
+                'DRTTIA N°3' => 'DRTTIA N°3 — Kati / Bamako / Koulikoro / Nara',
+                'DRTTIA N°4' => 'DRTTIA N°4 — Kayes / Nioro / Kita',
+                'DRTTIA N°5' => 'DRTTIA N°5 — Tombouctou / Goundam',
+                'DRTTIA N°6' => 'DRTTIA N°6 — Sévaré / Mopti',
+                'DRTTIA N°7' => 'DRTTIA N°7 — Kidal / Tessalit / Aguel-Hoc',
+                'DRTTIA N°8' => 'DRTTIA N°8 — Sikasso / Bougouni / Koutiala',
+            ];
             $tableaux = self::TABLEAUX_UNITES;
+            $stages = null;
+            $formations = null;
+            $dttiaParRegion = null;
+            $excludedFromDttia = [];
+            $gradeIdToSpa = [];
+            $gradesLibelles = self::GRADES_LIBELLES;
 
             if (Schema::hasTable('regions') && Schema::hasTable('unites')) {
-                $db = DB::table('regions')->orderBy('ordre')->orderBy('code')->pluck('code')->all();
-                if ($db) {
-                    $regions = $db;
+                $regionRows = DB::table('regions')->orderBy('ordre')->orderBy('code')->get(['id', 'code', 'nom']);
+                if ($regionRows->isNotEmpty()) {
+                    $regions = $regionRows->pluck('code')->all();
+                    $regionNames = [];
+                    $regionCodeById = [];
+                    foreach ($regionRows as $regRow) {
+                        $regionCodeById[(int) $regRow->id] = $regRow->code;
+                        $regionNames[$regRow->code] = !empty($regRow->nom) ? $regRow->nom : $regRow->code;
+                    }
+                } else {
+                    $regionCodeById = [];
                 }
 
-                $rows = DB::table('unites')->whereNotNull('tableau_spa')->orderBy('id')->get(['nom', 'tableau_spa']);
-                if ($rows->isNotEmpty()) {
+                $allUnites = DB::table('unites')
+                    ->orderBy('id')
+                    ->get(['nom', 'categorie', 'tableau_spa', 'region_id', 'est_operationnelle']);
+
+                if ($allUnites->isNotEmpty()) {
+                    $actives = $allUnites->filter(fn ($u) => $u->est_operationnelle === null || (bool) $u->est_operationnelle);
+
                     foreach ($tableaux as $key => $officielles) {
-                        $noms = $rows->where('tableau_spa', $key)->pluck('nom')->all();
+                        $noms = $allUnites->where('tableau_spa', $key)->pluck('nom')->all();
                         // Ordre officiel d'abord, puis les unités ajoutées.
                         $tableaux[$key] = array_values(array_merge(
                             array_intersect($officielles, $noms),
                             array_diff($noms, $officielles)
                         ));
                     }
+
+                    $stageList = $actives->where('categorie', 'stage')->pluck('nom')->values()->all();
+                    if (!empty($stageList)) {
+                        $stages = $stageList;
+                    }
+
+                    $formationList = $actives->where('categorie', 'formation')->pluck('nom')->values()->all();
+                    if (!empty($formationList)) {
+                        $formations = $formationList;
+                    }
+
+                    $dttiaByReg = [];
+                    foreach ($regions as $rCode) {
+                        $dttiaByReg[$rCode] = [];
+                    }
+                    foreach ($actives as $u) {
+                        $cat = (string) ($u->categorie ?? '');
+                        if (in_array($cat, ['detachement', 'stage'], true)) {
+                            $excludedFromDttia[mb_strtolower(trim((string) $u->nom))] = true;
+                            continue;
+                        }
+                        if ($u->region_id && isset($regionCodeById[(int) $u->region_id])) {
+                            $rCode = $regionCodeById[(int) $u->region_id];
+                            $dttiaByReg[$rCode][] = (string) $u->nom;
+                        }
+                    }
+                    $dttiaParRegion = $dttiaByReg;
                 }
             }
 
-            return ['regions' => $regions, 'tableaux' => $tableaux];
+            if (Schema::hasTable('grades')) {
+                $gradeRows = DB::table('grades')->get(['id', 'nom_grade', 'code_grade']);
+                $bySpaCode = [];
+                foreach ($gradeRows as $g) {
+                    $spaCode = self::resolveGradeSpaCodeFromText($g->code_grade ?: $g->nom_grade, $g->nom_grade);
+                    $gradeIdToSpa[(int) $g->id] = $spaCode;
+                    $bySpaCode[$spaCode][] = (string) $g->nom_grade;
+                }
+                foreach ($bySpaCode as $spaCode => $noms) {
+                    if (count($noms) === 1) {
+                        $gradesLibelles[$spaCode] = $noms[0];
+                    }
+                }
+            }
+
+            return [
+                'regions' => $regions,
+                'regionNames' => $regionNames,
+                'tableaux' => $tableaux,
+                'stages' => $stages,
+                'formations' => $formations,
+                'dttiaParRegion' => $dttiaParRegion,
+                'excludedFromDttia' => $excludedFromDttia,
+                'gradeIdToSpa' => $gradeIdToSpa,
+                'gradesLibelles' => $gradesLibelles,
+            ];
         });
     }
 
     /**
-     * Retourne la liste plate de toutes les unités (41 structures).
+     * Libellés des grades SPA synchronisés avec la table `grades`.
+     *
+     * @return array<string, string>
+     */
+    public static function gradesLibelles(): array
+    {
+        return self::configuration()['gradesLibelles'] ?? self::GRADES_LIBELLES;
+    }
+
+    /**
+     * Retourne la liste plate de toutes les unités des tableaux SPA.
      */
     public static function toutesUnites(): array
     {
@@ -354,33 +445,37 @@ class SpaReferentiel
     }
 
     /**
-     * Positions réservées au statut « stage » (séparées de « formation »).
+     * Positions réservées au statut « stage » (synchronisées avec la table `unites`).
      */
     public static function unitesStageGroupedOptions(): array
     {
+        $items = self::configuration()['stages'] ?? [
+            "STAGE A L'EXTERIEUR DU MALI",
+            "STAGE A L'INTERIEUR DU MALI",
+        ];
+
         return [[
             'label' => 'Positions de Stage',
-            'items' => [
-                ['label' => "STAGE A L'EXTERIEUR DU MALI", 'value' => "STAGE A L'EXTERIEUR DU MALI"],
-                ['label' => "STAGE A L'INTERIEUR DU MALI", 'value' => "STAGE A L'INTERIEUR DU MALI"],
-            ],
+            'items' => array_map(fn (string $u) => ['label' => $u, 'value' => $u], $items),
         ]];
     }
 
     /**
-     * Écoles et centres réservés au statut « formation » (séparés de « stage »).
+     * Écoles et centres réservés au statut « formation » (synchronisés avec la table `unites`).
      */
     public static function unitesFormationGroupedOptions(): array
     {
+        $items = self::configuration()['formations'] ?? [
+            'ECOLE DE GUERRE',
+            'EAO',
+            'EMIA',
+            'ESO',
+            'PMK',
+        ];
+
         return [[
             'label' => 'Écoles & Centres de Formation',
-            'items' => [
-                ['label' => 'ECOLE DE GUERRE', 'value' => 'ECOLE DE GUERRE'],
-                ['label' => 'EAO', 'value' => 'EAO'],
-                ['label' => 'EMIA', 'value' => 'EMIA'],
-                ['label' => 'ESO', 'value' => 'ESO'],
-                ['label' => 'PMK', 'value' => 'PMK'],
-            ],
+            'items' => array_map(fn (string $u) => ['label' => $u, 'value' => $u], $items),
         ]];
     }
 
@@ -392,18 +487,19 @@ class SpaReferentiel
      */
     public static function unitesDttiaParRegionData(array $dbActifRows = []): array
     {
-        $excluded = [];
+        $config = self::configuration();
+        $excluded = $config['excludedFromDttia'] ?? [];
         foreach (['B', 'B1', 'B3'] as $k) {
             foreach (self::tableauxUnites()[$k] as $u) {
                 $excluded[mb_strtolower(trim($u))] = true;
             }
         }
-        foreach (["STAGE A L'EXTERIEUR DU MALI", "STAGE A L'INTERIEUR DU MALI"] as $s) {
+        foreach ($config['stages'] ?? ["STAGE A L'EXTERIEUR DU MALI", "STAGE A L'INTERIEUR DU MALI"] as $s) {
             $excluded[mb_strtolower(trim($s))] = true;
         }
 
-        // Référentiel canonique des unités propres à chaque DRTTIA
-        $canonicalByRegion = [
+        // Unités par région depuis la table `unites` / `regions` (repli sur la liste officielle si absentes)
+        $canonicalByRegion = $config['dttiaParRegion'] ?? [
             'DRTTIA N°1' => [
                 'DRTTIA N°1', '132°CCL/Gao', '131°CCL/Gao', '111°CCL/Ménaka', 'GAO', 'GTIA SONY ALIBER', 'EVASAN',
             ],
@@ -438,16 +534,7 @@ class SpaReferentiel
             ],
         ];
 
-        $regionNames = [
-            'DRTTIA N°1' => 'DRTTIA N°1 — Gao / Ménaka',
-            'DRTTIA N°2' => 'DRTTIA N°2 — Ségou / San',
-            'DRTTIA N°3' => 'DRTTIA N°3 — Kati / Bamako / Koulikoro / Nara',
-            'DRTTIA N°4' => 'DRTTIA N°4 — Kayes / Nioro / Kita',
-            'DRTTIA N°5' => 'DRTTIA N°5 — Tombouctou / Goundam',
-            'DRTTIA N°6' => 'DRTTIA N°6 — Sévaré / Mopti',
-            'DRTTIA N°7' => 'DRTTIA N°7 — Kidal / Tessalit / Aguel-Hoc',
-            'DRTTIA N°8' => 'DRTTIA N°8 — Sikasso / Bougouni / Koutiala',
-        ];
+        $regionNames = $config['regionNames'] ?? [];
 
         $uniteToRegion = [];
         $bucket = [];
@@ -544,54 +631,58 @@ class SpaReferentiel
         }
 
         if ($gradeId !== null) {
-            $byId = match ($gradeId) {
-                18, 19, 20 => 'GDD',
-                17 => 'GDB',
-                16 => 'CLM',
-                15 => 'COL',
-                14 => 'LCL',
-                13 => 'CDT',
-                12 => 'CNE',
-                11 => 'LTN',
-                10 => 'SLT',
-                22, 24, 27 => 'EOA',
-                9 => 'ACM',
-                8 => 'ADC',
-                7 => 'ADJ',
-                6 => 'SCH',
-                5 => 'SGT',
-                23 => 'ESOA',
-                3, 4 => 'CAL',
-                2, 26 => '1CL',
-                1 => '2CL',
-                default => null,
-            };
-            if ($byId !== null) {
-                return $byId;
+            $gradeIdToSpa = self::configuration()['gradeIdToSpa'] ?? [];
+            if (isset($gradeIdToSpa[$gradeId])) {
+                return $gradeIdToSpa[$gradeId];
             }
         }
 
-        return match (true) {
-            in_array($clean, ['gdd', 'gdv', 'gca', 'gar'], true) || str_contains($clean, 'division') || str_contains($clean, 'corps d\'armée') || str_contains($clean, 'd\'armée') => 'GDD',
-            in_array($clean, ['gdb', 'gbr'], true) || str_contains($clean, 'brigade') => 'GDB',
-            $clean === 'clm' || str_contains($clean, 'colonel-major') || str_contains($clean, 'colonel major') => 'CLM',
-            $clean === 'lcl' || str_contains($clean, 'lieutenant-colonel') || str_contains($clean, 'lieutenant colonel') => 'LCL',
-            $clean === 'col' || str_contains($clean, 'colonel') => 'COL',
-            $clean === 'cdt' || str_contains($clean, 'commandant') => 'CDT',
-            $clean === 'cne' || str_contains($clean, 'capitaine') => 'CNE',
-            $clean === 'slt' || str_contains($clean, 'sous-lieutenant') || str_contains($clean, 'sous lieutenant') => 'SLT',
-            $clean === 'ltn' || str_contains($clean, 'lieutenant') => 'LTN',
-            in_array($clean, ['eoa', 'eoa2', 'asp'], true) || str_contains($clean, 'aspirant') || str_contains($clean, 'eleve officier') || str_contains($clean, 'élève officier') => 'EOA',
-            $clean === 'acm' || str_contains($clean, 'major') => 'ACM',
-            $clean === 'adc' || str_contains($clean, 'adjudant-chef') || str_contains($clean, 'adjudant chef') => 'ADC',
-            $clean === 'adj' || str_contains($clean, 'adjudant') => 'ADJ',
-            $clean === 'sch' || str_contains($clean, 'sergent-chef') || str_contains($clean, 'sergent chef') => 'SCH',
-            $clean === 'sgt' || str_contains($clean, 'sergent') => 'SGT',
-            $clean === 'esoa' || str_contains($clean, 'sous officier d\'active') || str_contains($clean, 'sous-officier d\'active') => 'ESOA',
-            in_array($clean, ['cal', 'cpl', 'cpl-chef'], true) || str_contains($clean, 'caporal') => 'CAL',
-            in_array($clean, ['1cl', 'sdt1', 's1', 'sap1', '1°cl'], true) || str_contains($clean, 'soldat 1') || str_contains($clean, '1ère classe') || str_contains($clean, '1ere classe') || str_contains($clean, 'sapeur') => '1CL',
-            default => '2CL',
-        };
+        return self::resolveGradeSpaCodeFromText($gradeActuel, $gradeActuel);
+    }
+
+    private static function resolveGradeSpaCodeFromText(?string $codeOrName, ?string $fallbackName = null): string
+    {
+        $clean = mb_strtolower(trim((string) $codeOrName));
+        if ($clean === '' && $fallbackName) {
+            $clean = mb_strtolower(trim($fallbackName));
+        }
+        $alt = mb_strtolower(trim((string) $fallbackName));
+
+        foreach ([$clean, $alt] as $cand) {
+            if ($cand === '') {
+                continue;
+            }
+            if ($cand === 'civil' || str_contains($cand, 'civil')) {
+                return 'CIVIL';
+            }
+            $code = match (true) {
+                in_array($cand, ['gdd', 'gdv', 'gca', 'gar'], true) || str_contains($cand, 'division') || str_contains($cand, "corps d'armée") || str_contains($cand, "d'armée") => 'GDD',
+                in_array($cand, ['gdb', 'gbr'], true) || str_contains($cand, 'brigade') => 'GDB',
+                $cand === 'clm' || str_contains($cand, 'colonel-major') || str_contains($cand, 'colonel major') => 'CLM',
+                $cand === 'lcl' || str_contains($cand, 'lieutenant-colonel') || str_contains($cand, 'lieutenant colonel') => 'LCL',
+                $cand === 'col' || str_contains($cand, 'colonel') => 'COL',
+                $cand === 'cdt' || str_contains($cand, 'commandant') => 'CDT',
+                $cand === 'cne' || str_contains($cand, 'capitaine') => 'CNE',
+                $cand === 'slt' || str_contains($cand, 'sous-lieutenant') || str_contains($cand, 'sous lieutenant') => 'SLT',
+                $cand === 'ltn' || str_contains($cand, 'lieutenant') => 'LTN',
+                in_array($cand, ['eoa', 'eoa2', 'asp'], true) || str_contains($cand, 'aspirant') || str_contains($cand, 'eleve officier') || str_contains($cand, 'élève officier') => 'EOA',
+                $cand === 'acm' || str_contains($cand, 'major') => 'ACM',
+                $cand === 'adc' || str_contains($cand, 'adjudant-chef') || str_contains($cand, 'adjudant chef') => 'ADC',
+                $cand === 'adj' || str_contains($cand, 'adjudant') => 'ADJ',
+                $cand === 'sch' || str_contains($cand, 'sergent-chef') || str_contains($cand, 'sergent chef') => 'SCH',
+                $cand === 'sgt' || str_contains($cand, 'sergent') => 'SGT',
+                $cand === 'esoa' || str_contains($cand, "sous officier d'active") || str_contains($cand, "sous-officier d'active") => 'ESOA',
+                in_array($cand, ['cal', 'cpl', 'cpl-chef'], true) || str_contains($cand, 'caporal') => 'CAL',
+                in_array($cand, ['1cl', 'sdt1', 's1', 'sap1', '1°cl'], true) || str_contains($cand, 'soldat 1') || str_contains($cand, '1ère classe') || str_contains($cand, '1ere classe') || str_contains($cand, 'sapeur') => '1CL',
+                in_array($cand, ['2cl', 'sdt2', 's2'], true) || str_contains($cand, 'soldat 2') || str_contains($cand, '2ème classe') || str_contains($cand, '2eme classe') => '2CL',
+                default => null,
+            };
+            if ($code !== null) {
+                return $code;
+            }
+        }
+
+        return '2CL';
     }
 
     /**

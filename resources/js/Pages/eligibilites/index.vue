@@ -48,13 +48,6 @@ const selectedGrade = ref('');
 const formationCounts = ref(props.initialFormationCounts || {});
 const gradeCounts = ref(props.initialGradeCounts || {});
 
-const gradeOrder = [
-    'Général de division', 'Général de brigade', 'Colonel-Major', 'Colonel',
-    'Lieutenant-colonel', 'Commandant', 'Capitaine', 'Lieutenant', 'Sous-lieutenant',
-    'Major', 'Adjudant-Chef', 'Adjudant', 'Sergent-Chef', 'Sergent',
-    'Caporal-chef', 'Caporal', 'Soldat 1', 'Soldat 2'
-];
-
 const currentList = computed(() => {
     if (selectedType.value === 'promotions') return promotions.value;
     if (selectedType.value === 'formations') return formations.value;

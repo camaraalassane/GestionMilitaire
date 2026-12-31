@@ -27,11 +27,15 @@ export default defineConfig({
                     if (id.includes('primevue') || id.includes('@primevue') || id.includes('@primeuix')) {
                         return 'vendor-primevue';
                     }
-                    if (id.includes('/vue/') || id.includes('\\vue\\') || id.includes('@inertiajs') || id.includes('@vueuse')) {
+                    if (
+                        id.includes('/vue/')
+                        || id.includes('\\vue\\')
+                        || id.includes('@inertiajs')
+                        || id.includes('@vueuse')
+                        || id.includes('axios')
+                        || id.includes('lodash')
+                    ) {
                         return 'vendor-vue';
-                    }
-                    if (id.includes('axios') || id.includes('lodash')) {
-                        return 'vendor-utils';
                     }
                     return undefined;
                 },

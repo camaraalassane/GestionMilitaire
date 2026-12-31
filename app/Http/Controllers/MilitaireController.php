@@ -44,11 +44,10 @@ class MilitaireController extends Controller
         $idsN1 = $this->getIdsRetraitePourAnnee($anneeN + 1);
 
         $query = Militaire::query()
-            ->leftJoin('grades', function ($join) {
-                $join->on('militaires.grade_id', '=', 'grades.id')
-                     ->orOn(fn ($or) => $or
-                         ->whereNull('militaires.grade_id')
-                         ->whereColumn('militaires.grade_actuel', 'grades.nom_grade'));
+            ->leftJoin('grades as g_id', 'militaires.grade_id', '=', 'g_id.id')
+            ->leftJoin('grades as g_nom', function ($join) {
+                $join->whereNull('militaires.grade_id')
+                     ->whereColumn('militaires.grade_actuel', 'g_nom.nom_grade');
             })
             ->search($search)
             ->filterGrade($gradeVal)
@@ -57,13 +56,36 @@ class MilitaireController extends Controller
         $statistiques = $this->computeIndexStats($search, $gradeVal, $statutFilter, $idsN, $idsN1);
 
         $query->withCount(['alertes' => fn($q) => $q->where('est_vue', false)])
-              ->orderByRaw('COALESCE(grades.ordre, -1) DESC')
+              ->orderByRaw('COALESCE(g_id.ordre, g_nom.ordre, -1) DESC')
               ->orderBy('militaires.nom')
               ->orderBy('militaires.prenom');
 
         $now = Carbon::now();
 
-        $militaires = $query->select('militaires.*')
+        $militaires = $query->select([
+                'militaires.id',
+                'militaires.uuid',
+                'militaires.matricule',
+                'militaires.type_personnel',
+                'militaires.nom',
+                'militaires.prenom',
+                'militaires.photo',
+                'militaires.grade_id',
+                'militaires.grade_actuel',
+                'militaires.date_naissance',
+                'militaires.date_entree_service',
+                'militaires.date_derniere_promotion',
+                'militaires.unite',
+                'militaires.region',
+                'militaires.specialite',
+                'militaires.position_actuelle',
+                'militaires.fonction_passee',
+                'militaires.fonction_actuelle',
+                'militaires.telephone',
+                'militaires.sexe',
+                'militaires.statut',
+                'militaires.a_permis_conduire',
+            ])
             ->paginate(20)
             ->withQueryString()
             ->through(function ($militaire) use ($now) {
@@ -89,9 +111,6 @@ class MilitaireController extends Controller
                     'fonction_actuelle' => $militaire->fonction_actuelle,
                     'telephone' => $militaire->telephone,
                     'sexe' => $militaire->sexe,
-                    'groupe_sanguin' => $militaire->groupe_sanguin,
-                    'personne_a_contacter' => $militaire->personne_a_contacter,
-                    'telephone_personne_contacter' => $militaire->telephone_personne_contacter,
                     'statut' => $militaire->statut,
                     'age' => $militaire->age,
                     'anciennete' => $militaire->anciennete,
@@ -1587,15 +1606,40 @@ class MilitaireController extends Controller
                 $baseQuery->filterStatut($statutFilter, $idsN, $idsN1);
             }
 
+            $actifsSqlList = implode(', ', array_map(fn ($s) => "'" . str_replace("'", "''", $s) . "'", Militaire::STATUTS_ACTIFS));
+            $stNorm = "TRIM(LOWER(COALESCE(militaires.statut, '')))";
+            $posNorm = "TRIM(LOWER(COALESCE(militaires.position_actuelle, '')))";
+            $isActifExpr = "({$stNorm} IN ({$actifsSqlList}))";
+            $isPropresExpr = "({$isActifExpr} AND {$stNorm} NOT IN ('détaché', 'detache', 'stage', 'en stage', 'formation', 'déserteur', 'deserteur', 'procédure en cours', 'procedure en cours') AND {$posNorm} NOT IN ('en détachement', 'en detachement', 'détaché', 'detache', 'en stage', 'stage', 'en formation', 'formation', 'en désertion', 'en desertion', 'procédure en cours', 'procedure en cours'))";
+            $isDetacheExpr = "({$isActifExpr} AND ({$stNorm} IN ('détaché', 'detache') OR {$posNorm} IN ('en détachement', 'en detachement', 'détaché', 'detache')))";
+            $isStageExpr = "({$isActifExpr} AND ({$stNorm} IN ('stage', 'en stage') OR {$posNorm} IN ('stage', 'en stage')))";
+            $isFormationExpr = "({$isActifExpr} AND ({$stNorm} = 'formation' OR {$posNorm} IN ('formation', 'en formation')))";
+
+            $idsNClean = array_values(array_filter(array_map('intval', $idsN), fn ($id) => $id > 0));
+            $idsN1Clean = array_values(array_filter(array_map('intval', $idsN1), fn ($id) => $id > 0));
+            $retNExpr = empty($idsNClean) ? '0' : 'CASE WHEN militaires.id IN (' . implode(',', $idsNClean) . ') THEN 1 ELSE 0 END';
+            $retN1Expr = empty($idsN1Clean) ? '0' : 'CASE WHEN militaires.id IN (' . implode(',', $idsN1Clean) . ') THEN 1 ELSE 0 END';
+
+            $row = $baseQuery->selectRaw("
+                COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN {$isActifExpr} THEN 1 ELSE 0 END), 0) AS actifs,
+                COALESCE(SUM(CASE WHEN {$isPropresExpr} THEN 1 ELSE 0 END), 0) AS propres_dttia,
+                COALESCE(SUM(CASE WHEN {$isDetacheExpr} THEN 1 ELSE 0 END), 0) AS detaches,
+                COALESCE(SUM(CASE WHEN {$isStageExpr} THEN 1 ELSE 0 END), 0) AS stages,
+                COALESCE(SUM(CASE WHEN {$isFormationExpr} THEN 1 ELSE 0 END), 0) AS formations,
+                COALESCE(SUM({$retNExpr}), 0) AS retraites_n,
+                COALESCE(SUM({$retN1Expr}), 0) AS retraites_n1
+            ")->first();
+
             return [
-                'total'         => (clone $baseQuery)->count(),
-                'actifs'        => (clone $baseQuery)->enActivite()->count(),
-                'propres_dttia' => (clone $baseQuery)->filterStatut('propres_dttia')->count(),
-                'detaches'      => (clone $baseQuery)->filterStatut('détaché')->count(),
-                'stages'        => (clone $baseQuery)->filterStatut('stage')->count(),
-                'formations'    => (clone $baseQuery)->filterStatut('formation')->count(),
-                'retraites_n'   => empty($idsN) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN))->count(),
-                'retraites_n1'  => empty($idsN1) ? 0 : (clone $baseQuery)->whereIntegerInRaw('militaires.id', array_map('intval', $idsN1))->count(),
+                'total'         => (int) ($row->total ?? 0),
+                'actifs'        => (int) ($row->actifs ?? 0),
+                'propres_dttia' => (int) ($row->propres_dttia ?? 0),
+                'detaches'      => (int) ($row->detaches ?? 0),
+                'stages'        => (int) ($row->stages ?? 0),
+                'formations'    => (int) ($row->formations ?? 0),
+                'retraites_n'   => (int) ($row->retraites_n ?? 0),
+                'retraites_n1'  => (int) ($row->retraites_n1 ?? 0),
             ];
         };
 

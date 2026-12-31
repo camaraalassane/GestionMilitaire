@@ -17,4 +17,25 @@ export default defineConfig({
             },
         }),
     ],
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (!id.includes('node_modules')) {
+                        return undefined;
+                    }
+                    if (id.includes('primevue') || id.includes('@primevue') || id.includes('@primeuix')) {
+                        return 'vendor-primevue';
+                    }
+                    if (id.includes('/vue/') || id.includes('\\vue\\') || id.includes('@inertiajs') || id.includes('@vueuse')) {
+                        return 'vendor-vue';
+                    }
+                    if (id.includes('axios') || id.includes('lodash')) {
+                        return 'vendor-utils';
+                    }
+                    return undefined;
+                },
+            },
+        },
+    },
 });

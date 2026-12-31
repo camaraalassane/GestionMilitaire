@@ -9,8 +9,8 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Worksheet\SheetView;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SpaTableauASheet implements FromArray, WithTitle, WithStyles
@@ -34,10 +34,9 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
         $totaux = $this->tableauA['totaux'] ?? [];
         $recap = $this->tableauA['recapitulatif'] ?? [];
 
-        $regionCount = count($regions);
-        $tableCols = 2 + $regionCount; // A = Grade, B = Effectif Total, C.. = Régions
+        $tableCols = 2 + count($regions);
 
-        // Ligne 1 : Titre général | Ligne 2 : TABLEAU "A" | Ligne 3 : En-tête (sans ligne vide entre les deux)
+        // L1 : Titre | L2 : TABLEAU "A" | L3 : En-tête (sans ligne vide, conforme à la capture officielle)
         $rows = [];
         $rows[] = array_merge(["I. LA SITUATION DE PRISE D'ARMES DU MOIS DE {$this->moisLabel}"], array_fill(0, $tableCols - 1, ''));
         $rows[] = array_merge(['TABLEAU "A"'], array_fill(0, $tableCols - 1, ''));
@@ -82,7 +81,6 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
             $rows[] = $line;
         }
 
-        // Ligne TOTAL (ligne 24 pour 20 grades)
         $totalLine = ['TOTAL', (int) ($totaux['total'] ?? 0)];
         foreach ($regions as $r) {
             $totalLine[] = (int) ($totaux[$r] ?? 0);
@@ -98,10 +96,10 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
         $gradesCount = count(SpaReferentiel::GRADES_SPA);
         $lastTableColIdx = 2 + count($regions);
         $lastTableCol = Coordinate::stringFromColumnIndex($lastTableColIdx);
-        $lastRow = 3 + $gradesCount + 1; // L1 titre, L2 TABLEAU "A", L3 en-tête, L4..23 grades, L24 TOTAL
+        $lastRow = 3 + $gradesCount + 1;
 
-        $recapCol1 = Coordinate::stringFromColumnIndex($lastTableColIdx + 3); // M pour 8 régions
-        $recapCol2 = Coordinate::stringFromColumnIndex($lastTableColIdx + 4); // N pour 8 régions
+        $recapCol1 = Coordinate::stringFromColumnIndex($lastTableColIdx + 3);
+        $recapCol2 = Coordinate::stringFromColumnIndex($lastTableColIdx + 4);
 
         $sheet->mergeCells("A1:{$lastTableCol}1");
         $sheet->mergeCells("A2:{$lastTableCol}2");
@@ -109,47 +107,37 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
 
         $sheet->getStyle("A1:{$recapCol2}{$lastRow}")->getFont()->setName('Times New Roman')->setSize(10);
 
-        // Titre et sous-titre
-        $sheet->getStyle("A1:{$lastTableCol}1")->getFont()->setBold(true)->setSize(11);
+        // Titre L1 (sans bordure) et TABLEAU "A" L2 (encadré, fond blanc)
+        $sheet->getStyle("A1:{$lastTableCol}2")->getFont()->setBold(true)->setSize(11);
         $sheet->getStyle("A1:{$lastTableCol}2")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle("A2:{$lastTableCol}2")->getFont()->setBold(true)->setSize(11);
-        $sheet->getStyle("A2:{$lastTableCol}2")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
         $sheet->getStyle("A2:{$lastTableCol}2")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
-        // En-tête du tableau A (ligne 3)
+        // En-tête L3 + corps L4..24 : fond blanc, bordures fines, Grade en gras, nombres en format "00"
         $sheet->getStyle("A3:{$lastTableCol}3")->getFont()->setBold(true);
-        $sheet->getStyle("A3:{$lastTableCol}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
         $sheet->getStyle("A3:{$lastTableCol}3")->getAlignment()->setWrapText(true);
-
-        // Corps du tableau A (lignes 3 à 24)
         $sheet->getStyle("A3:{$lastTableCol}{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getStyle("A3:{$lastTableCol}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("A4:A{$lastRow}")->getFont()->setBold(true);
         $sheet->getStyle("B4:{$lastTableCol}{$lastRow}")->getNumberFormat()->setFormatCode('00');
-
-        // Ligne TOTAL (ligne 24)
         $sheet->getStyle("A{$lastRow}:{$lastTableCol}{$lastRow}")->getFont()->setBold(true);
-        $sheet->getStyle("A{$lastRow}:{$lastTableCol}{$lastRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
 
-        // Hauteurs de lignes
         $sheet->getRowDimension(1)->setRowHeight(20);
         $sheet->getRowDimension(2)->setRowHeight(18);
-        $sheet->getRowDimension(3)->setRowHeight(24);
+        $sheet->getRowDimension(3)->setRowHeight(22);
         for ($r = 4; $r <= $lastRow; $r++) {
-            $sheet->getRowDimension($r)->setRowHeight(16);
+            $sheet->getRowDimension($r)->setRowHeight(15.5);
         }
 
         // Bloc RECAPITULATIF (M5:N10)
         $sheet->getStyle("{$recapCol1}5:{$recapCol2}10")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getStyle("{$recapCol1}5:{$recapCol2}5")->getFont()->setBold(true);
-        $sheet->getStyle("{$recapCol1}5:{$recapCol2}5")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
         $sheet->getStyle("{$recapCol1}5:{$recapCol2}5")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("{$recapCol1}6:{$recapCol1}10")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT)->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("{$recapCol2}6:{$recapCol2}10")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("{$recapCol2}6:{$recapCol2}10")->getNumberFormat()->setFormatCode('00');
         $sheet->getStyle("{$recapCol1}10:{$recapCol2}10")->getFont()->setBold(true);
 
-        // Largeurs de colonnes (aucun libellé tronqué)
+        // Largeurs optimisées (aucun libellé coupé)
         $sheet->getColumnDimension('A')->setWidth(10);
         $sheet->getColumnDimension('B')->setWidth(14);
         for ($c = 3; $c <= $lastTableColIdx; $c++) {
@@ -160,11 +148,13 @@ class SpaTableauASheet implements FromArray, WithTitle, WithStyles
         $sheet->getColumnDimension($recapCol1)->setWidth(15);
         $sheet->getColumnDimension($recapCol2)->setWidth(10);
 
-        // Mise en page paysage A4 sans saut de colonne bogué sous PhpSpreadsheet
+        // Ouverture directe en mode Mise en page A4 Paysage (Tableau A sur page 1, Récapitulatif sur page 2)
+        $sheet->getSheetView()->setView(SheetView::SHEETVIEW_PAGE_LAYOUT);
+        $sheet->getPageMargins()->setTop(0.4)->setBottom(0.4)->setLeft(0.35)->setRight(0.35);
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
-            ->setFitToWidth(1)
+            ->setFitToWidth(2)
             ->setFitToHeight(1);
 
         return [];

@@ -9,8 +9,8 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Worksheet\SheetView;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SpaFemininSheet implements FromArray, WithTitle, WithStyles
@@ -72,26 +72,21 @@ class SpaFemininSheet implements FromArray, WithTitle, WithStyles
         $sheet->getStyle("A1:{$lastCol}{$lastRow}")->getFont()->setName('Times New Roman')->setSize(10);
         $sheet->getStyle("A1:{$lastCol}2")->getFont()->setBold(true)->setSize(11);
         $sheet->getStyle("A1:{$lastCol}2")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle("A2:{$lastCol}2")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
         $sheet->getStyle("A2:{$lastCol}2")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
         $sheet->getStyle("A3:{$lastCol}3")->getFont()->setBold(true);
-        $sheet->getStyle("A3:{$lastCol}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
         $sheet->getStyle("A3:{$lastCol}3")->getAlignment()->setWrapText(true);
-
         $sheet->getStyle("A3:{$lastCol}{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getStyle("A3:{$lastCol}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("A4:A{$lastRow}")->getFont()->setBold(true);
         $sheet->getStyle("B4:{$lastCol}{$lastRow}")->getNumberFormat()->setFormatCode('00');
-
         $sheet->getStyle("A{$lastRow}:{$lastCol}{$lastRow}")->getFont()->setBold(true);
-        $sheet->getStyle("A{$lastRow}:{$lastCol}{$lastRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
 
         $sheet->getRowDimension(1)->setRowHeight(20);
         $sheet->getRowDimension(2)->setRowHeight(18);
-        $sheet->getRowDimension(3)->setRowHeight(24);
+        $sheet->getRowDimension(3)->setRowHeight(22);
         for ($r = 4; $r <= $lastRow; $r++) {
-            $sheet->getRowDimension($r)->setRowHeight(16);
+            $sheet->getRowDimension($r)->setRowHeight(15.5);
         }
 
         $sheet->getColumnDimension('A')->setWidth(11);
@@ -99,6 +94,8 @@ class SpaFemininSheet implements FromArray, WithTitle, WithStyles
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($c))->setWidth(12.5);
         }
 
+        $sheet->getSheetView()->setView(SheetView::SHEETVIEW_PAGE_LAYOUT);
+        $sheet->getPageMargins()->setTop(0.4)->setBottom(0.4)->setLeft(0.35)->setRight(0.35);
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)

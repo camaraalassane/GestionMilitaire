@@ -278,6 +278,10 @@ class PriseArmeController extends Controller
 
         $filename = sprintf('%s_%s.xlsx', $prefix, now()->format('Ymd_His'));
 
-        return Excel::download(new SituationPriseArmesExport($tab, $annee), $filename);
+        $tmpPath = (new SituationPriseArmesExport($tab, $annee))->toTemporaryXlsx();
+
+        return response()->download($tmpPath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 }

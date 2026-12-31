@@ -9,8 +9,8 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Worksheet\SheetView;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
@@ -27,22 +27,27 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
     }
 
     /**
-     * Retourne la géométrie de la grille 2x2 :
-     * Haut gauche = B, Haut droite = B2, Bas gauche = B1, Bas droite = B3.
+     * Géométrie exacte de la grille 2x2 (identique à DECEMBRE 2026.xls) :
+     * - Ligne 1 : Titre I. LA SITUATION...
+     * - Ligne 2 : TABLEAU "B" / "B2" / "B1" / "B3"
+     * - Ligne 3 : Ligne séparatrice vide
+     * - Ligne 4 : GRADE + unités
+     * - Lignes 5..23 : 19 grades
+     * - Ligne 24 : TOTAL
      *
      * @return array{blocks: array<int, array<string, mixed>>, rightStartCol: int, bottomStartRow: int, totalCols: int, totalRows: int}
      */
-    private function getLayoutMeta(): array
+    public static function computeLayoutMeta(): array
     {
         $def = SpaReferentiel::tableauxUnites();
         $gradesCount = count(SpaReferentiel::GRADES_MILITAIRES_SPA);
-        $blockHeight = 3 + $gradesCount + 1; // L1 titre, L2 TABLEAU "...", L3 GRADE+unités, grades, TOTAL
+        $blockHeight = 4 + $gradesCount + 1; // 24 lignes (L1..L24)
 
         $leftCols = max(1 + count($def['B'] ?? []), 1 + count($def['B1'] ?? []));
-        $rightStartCol = $leftCols + 1; // Directement après B/B1 (ex. col N quand B fait A..M)
+        $rightStartCol = $leftCols + 1; // Colonne N quand B fait A..M
         $rightCols = max(1 + count($def['B2'] ?? []), 1 + count($def['B3'] ?? []));
 
-        $bottomStartRow = $blockHeight + 3; // 2 lignes vides entre haut (B/B2) et bas (B1/B3)
+        $bottomStartRow = $blockHeight + 3; // Ligne 27 (2 lignes vides L25..L26 entre haut et bas)
 
         return [
             'rightStartCol' => $rightStartCol,
@@ -63,7 +68,7 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
         $grades = SpaReferentiel::GRADES_MILITAIRES_SPA;
         $rowsData = $this->tableauxB['rows'] ?? [];
         $totaux = $this->tableauxB['totaux'] ?? [];
-        $meta = $this->getLayoutMeta();
+        $meta = self::computeLayoutMeta();
 
         $grid = array_fill(1, $meta['totalRows'], array_fill(1, $meta['totalCols'], ''));
 
@@ -75,14 +80,15 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
 
             $grid[$r0][$c0] = "I. LA SITUATION DE PRISE D'ARMES DU MOIS DE {$this->moisLabel}";
             $grid[$r0 + 1][$c0] = "TABLEAU \"{$b['title']}\"";
-            $grid[$r0 + 2][$c0] = 'GRADE';
+            // $r0 + 2 reste vide comme dans DECEMBRE 2026.xls
+            $grid[$r0 + 3][$c0] = 'GRADE';
 
             foreach ($unites as $uIdx => $uName) {
-                $grid[$r0 + 2][$c0 + 1 + $uIdx] = $uName;
+                $grid[$r0 + 3][$c0 + 1 + $uIdx] = $uName;
             }
 
             foreach ($grades as $gIdx => $g) {
-                $rowIdx = $r0 + 3 + $gIdx;
+                $rowIdx = $r0 + 4 + $gIdx;
                 $grid[$rowIdx][$c0] = $g;
                 foreach ($unites as $uIdx => $uName) {
                     $val = (int) ($rowsData[$key][$g][$uName] ?? 0);
@@ -90,14 +96,13 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
                 }
             }
 
-            $totRowIdx = $r0 + 3 + count($grades);
+            $totRowIdx = $r0 + 4 + count($grades);
             $grid[$totRowIdx][$c0] = 'TOTAL';
             foreach ($unites as $uIdx => $uName) {
                 $grid[$totRowIdx][$c0 + 1 + $uIdx] = (int) ($totaux[$key][$uName] ?? 0);
             }
         }
 
-        // Convertit les index 1-based en tableau 0-based pour FromArray
         $out = [];
         foreach ($grid as $row) {
             $out[] = array_values($row);
@@ -109,11 +114,10 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
     public function styles(Worksheet $sheet): array
     {
         $gradesCount = count(SpaReferentiel::GRADES_MILITAIRES_SPA);
-        $meta = $this->getLayoutMeta();
+        $meta = self::computeLayoutMeta();
         $lastColAll = Coordinate::stringFromColumnIndex($meta['totalCols']);
         $sheet->getStyle("A1:{$lastColAll}{$meta['totalRows']}")->getFont()->setName('Times New Roman')->setSize(10);
 
-        // Largeurs par défaut pour toutes les colonnes gauche & droite
         foreach ($meta['blocks'] as $b) {
             $r0 = $b['startRow'];
             $c0 = $b['startCol'];
@@ -122,48 +126,51 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
             $cStart = Coordinate::stringFromColumnIndex($c0);
             $cDataStart = Coordinate::stringFromColumnIndex($c0 + 1);
             $cEnd = Coordinate::stringFromColumnIndex($c0 + $colCount - 1);
-            $rHeader = $r0 + 2;
-            $rDataStart = $r0 + 3;
-            $rTotal = $r0 + 3 + $gradesCount;
+            $rSpacer = $r0 + 2;
+            $rHeader = $r0 + 3;
+            $rDataStart = $r0 + 4;
+            $rTotal = $r0 + 4 + $gradesCount;
 
-            // Fusions titres
+            // Titres : fond blanc, sans bordure, centrés et gras
             $sheet->mergeCells("{$cStart}{$r0}:{$cEnd}{$r0}");
             $sheet->mergeCells("{$cStart}" . ($r0 + 1) . ":{$cEnd}" . ($r0 + 1));
+            $sheet->getStyle("{$cStart}{$r0}:{$cEnd}" . ($r0 + 1))->getFont()->setBold(true)->setSize(11);
+            $sheet->getStyle("{$cStart}{$r0}:{$cEnd}" . ($r0 + 1))
+                ->getAlignment()
+                ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                ->setVertical(Alignment::VERTICAL_CENTER);
 
-            // Titres et en-têtes fond gris #D9D9D9 + bordures
-            $sheet->getStyle("{$cStart}{$r0}:{$cEnd}{$rHeader}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
-            $sheet->getStyle("{$cStart}{$r0}:{$cEnd}{$rHeader}")->getFont()->setBold(true);
-            $sheet->getStyle("{$cStart}{$r0}:{$cEnd}" . ($r0 + 1))->getFont()->setSize(11);
+            // Tableau encadré uniquement de rHeader (L4) à rTotal (L24), fond blanc
+            $sheet->getStyle("{$cStart}{$rHeader}:{$cEnd}{$rHeader}")->getFont()->setBold(true);
             $sheet->getStyle("{$cStart}{$rHeader}:{$cEnd}{$rHeader}")->getAlignment()->setWrapText(true);
+            $sheet->getStyle("{$cStart}{$rHeader}:{$cEnd}{$rTotal}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+            $sheet->getStyle("{$cStart}{$rHeader}:{$cEnd}{$rTotal}")
+                ->getAlignment()
+                ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                ->setVertical(Alignment::VERTICAL_CENTER);
 
-            // Toutes les cellules du bloc uniquement (aucune bordure sur colonnes vides hors bloc)
-            $sheet->getStyle("{$cStart}{$r0}:{$cEnd}{$rTotal}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-            $sheet->getStyle("{$cStart}{$r0}:{$cEnd}{$rTotal}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
-
-            // Colonne GRADE en gras + nombres au format "00"
+            // Colonne GRADE en gras, valeurs numériques au format "00"
             $sheet->getStyle("{$cStart}{$rDataStart}:{$cStart}{$rTotal}")->getFont()->setBold(true);
             if (count($unites) > 0) {
                 $sheet->getStyle("{$cDataStart}{$rDataStart}:{$cEnd}{$rTotal}")->getNumberFormat()->setFormatCode('00');
             }
-
-            // Ligne TOTAL en gras + fond gris léger
             $sheet->getStyle("{$cStart}{$rTotal}:{$cEnd}{$rTotal}")->getFont()->setBold(true);
-            $sheet->getStyle("{$cStart}{$rTotal}:{$cEnd}{$rTotal}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
 
-            // Hauteurs de lignes du bloc
-            $sheet->getRowDimension($r0)->setRowHeight(19);
-            $sheet->getRowDimension($r0 + 1)->setRowHeight(18);
+            // Hauteurs exactes
+            $sheet->getRowDimension($r0)->setRowHeight(18);
+            $sheet->getRowDimension($r0 + 1)->setRowHeight(17);
+            $sheet->getRowDimension($rSpacer)->setRowHeight(8);
             $sheet->getRowDimension($rHeader)->setRowHeight(36);
             for ($r = $rDataStart; $r <= $rTotal; $r++) {
-                $sheet->getRowDimension($r)->setRowHeight(15.5);
+                $sheet->getRowDimension($r)->setRowHeight(15);
             }
 
-            // Largeurs adaptées par colonne (GRADE = 10, unités = selon longueur libellé)
-            $sheet->getColumnDimension($cStart)->setWidth(10);
+            // Largeurs de colonnes (identiques à la capture)
+            $sheet->getColumnDimension($cStart)->setWidth(9.5);
             foreach ($unites as $uIdx => $uName) {
                 $colLetter = Coordinate::stringFromColumnIndex($c0 + 1 + $uIdx);
                 $len = mb_strlen($uName);
-                $width = $len >= 18 ? 13.5 : ($len >= 10 ? 11.5 : 9.5);
+                $width = $len >= 18 ? 13.5 : ($len >= 10 ? 11 : 9.5);
                 $existing = $sheet->getColumnDimension($colLetter)->getWidth();
                 if ($existing < $width) {
                     $sheet->getColumnDimension($colLetter)->setWidth($width);
@@ -171,7 +178,9 @@ class SpaTableauxBSheet implements FromArray, WithTitle, WithStyles
             }
         }
 
-        // Mise en page paysage A4 : grille 2x2 (B / B2 en haut, B1 / B3 en bas)
+        // Ouverture en vue Mise en page A4 Paysage : 4 pages séparées (B, B2, B1, B3)
+        $sheet->getSheetView()->setView(SheetView::SHEETVIEW_PAGE_LAYOUT);
+        $sheet->getPageMargins()->setTop(0.35)->setBottom(0.35)->setLeft(0.3)->setRight(0.3);
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)

@@ -10,7 +10,10 @@ use App\Exports\Sheets\SpaTableauxBSheet;
 use App\Exports\Sheets\SpaVariationSheet;
 use App\Models\RegistreOperationnel;
 use App\Services\SituationPriseArmeService;
+use App\Support\SpaReferentiel;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Excel as ExcelFormat;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SituationPriseArmesExport implements WithMultipleSheets
 {
@@ -180,8 +183,105 @@ class SituationPriseArmesExport implements WithMultipleSheets
                 $sheetDesertion,
                 $sheetEvolution,
                 $sheetVariation,
-                $sheetCaptivite,
-            ],
+                    $sheetCaptivite,
+                ],
         };
+    }
+
+    /**
+     * Génère le classeur Excel dans un fichier temporaire avec les sauts de page
+     * verticaux (<colBreaks>) corrigés (contourne le bug PhpSpreadsheet sur BREAK_COLUMN).
+     */
+    public function toTemporaryXlsx(): string
+    {
+        $tmpBase = tempnam(sys_get_temp_dir(), 'spa_export_');
+        $tmpPath = $tmpBase . '.xlsx';
+        @unlink($tmpBase);
+
+        file_put_contents($tmpPath, Excel::raw($this, ExcelFormat::XLSX));
+        self::injectColumnPageBreaks($tmpPath);
+
+        return $tmpPath;
+    }
+
+    /**
+     * Injecte des balises <colBreaks> valides dans les feuilles "SPA" et "Tableaux "
+     * afin de séparer proprement chaque tableau sur sa propre page en Aperçu Mise en page.
+     */
+    public static function injectColumnPageBreaks(string $xlsxPath): void
+    {
+        $zip = new \ZipArchive();
+        if ($zip->open($xlsxPath) !== true) {
+            return;
+        }
+
+        try {
+            $workbookXml = $zip->getFromName('xl/workbook.xml');
+            $relsXml = $zip->getFromName('xl/_rels/workbook.xml.rels');
+            if ($workbookXml === false || $relsXml === false) {
+                return;
+            }
+
+            $workbook = @simplexml_load_string($workbookXml);
+            $rels = @simplexml_load_string($relsXml);
+            if ($workbook === false || $rels === false) {
+                return;
+            }
+
+            $relTargets = [];
+            foreach ($rels->Relationship as $rel) {
+                $id = (string) ($rel['Id'] ?? '');
+                $target = ltrim((string) ($rel['Target'] ?? ''), '/');
+                if ($id !== '' && $target !== '') {
+                    $relTargets[$id] = str_starts_with($target, 'xl/') ? $target : 'xl/' . $target;
+                }
+            }
+
+            $layoutMeta = SpaTableauxBSheet::computeLayoutMeta();
+            $spaColBreak = 2 + count(SpaReferentiel::regions());
+            $tableauxColBreak = max(1, ((int) ($layoutMeta['rightStartCol'] ?? 14)) - 1);
+
+            $sheetBreaks = [
+                'SPA' => [$spaColBreak],
+                'Tableaux ' => [$tableauxColBreak],
+            ];
+
+            $nsRel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+            foreach ($workbook->sheets->sheet ?? [] as $sheet) {
+                $name = (string) ($sheet['name'] ?? '');
+                $rId = (string) ($sheet->attributes($nsRel)['id'] ?? '');
+                if (! isset($sheetBreaks[$name], $relTargets[$rId])) {
+                    continue;
+                }
+
+                $entryPath = $relTargets[$rId];
+                $sheetXml = $zip->getFromName($entryPath);
+                if ($sheetXml === false) {
+                    continue;
+                }
+
+                $cols = array_values(array_filter(array_unique($sheetBreaks[$name]), fn ($c) => $c > 0));
+                if (empty($cols)) {
+                    continue;
+                }
+
+                $brkNodes = '';
+                foreach ($cols as $colIdx) {
+                    $brkNodes .= sprintf('<brk id="%d" max="1048575" man="1"/>', $colIdx);
+                }
+                $count = count($cols);
+                $colBreaksXml = sprintf('<colBreaks count="%d" manualBreakCount="%d">%s</colBreaks>', $count, $count, $brkNodes);
+
+                $cleaned = preg_replace('/<colBreaks\b[^>]*>.*?<\/colBreaks>|<colBreaks\b[^>]*\/>/', '', $sheetXml);
+                $anchorPattern = '/(<(?:customProperties|cellWatches|ignoredErrors|smartTags|drawing|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>)/';
+                $updated = preg_replace($anchorPattern, $colBreaksXml . '$1', $cleaned, 1);
+
+                if (is_string($updated) && $updated !== '') {
+                    $zip->addFromString($entryPath, $updated);
+                }
+            }
+        } finally {
+            $zip->close();
+        }
     }
 }

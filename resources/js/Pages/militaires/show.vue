@@ -341,16 +341,20 @@ const deleteMilitaire = () => {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide block">Date d'entrée en service</span>
-                                <span class="text-sm font-medium text-slate-800">
+                                <span class="text-sm font-medium text-slate-800 block">
                                     {{ militaire.date_entree_service || '-' }}
-                                    <span v-if="militaire.anciennete" class="text-xs text-slate-500">({{ formatAnciennete(militaire.anciennete) }})</span>
+                                    <span v-if="militaire.anciennete_service_label || militaire.anciennete" class="text-xs text-slate-500">
+                                        ({{ militaire.anciennete_service_label || formatAnciennete(militaire.anciennete) }})
+                                    </span>
                                 </span>
                             </div>
                             <div>
                                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide block">Date dernière promotion</span>
-                                <span class="text-sm font-medium text-slate-800">
+                                <span class="text-sm font-medium text-slate-800 block">
                                     {{ militaire.date_derniere_promotion || '-' }}
-                                    <span v-if="militaire.anciennete_grade" class="text-xs text-slate-500">({{ formatAnciennete(militaire.anciennete_grade) }})</span>
+                                </span>
+                                <span v-if="militaire.anciennete_grade_label" class="text-xs text-sky-700 font-medium block mt-0.5">
+                                    Ancienneté dans le grade : {{ militaire.anciennete_grade_label }}<span v-if="!militaire.date_derniere_promotion && militaire.date_entree_service" class="text-slate-400 font-normal"> (depuis entrée en service)</span>
                                 </span>
                             </div>
                             <div>

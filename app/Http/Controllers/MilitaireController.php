@@ -95,7 +95,9 @@ class MilitaireController extends Controller
                     'statut' => $militaire->statut,
                     'age' => $militaire->age,
                     'anciennete' => $militaire->anciennete,
+                    'anciennete_service_label' => $militaire->anciennete_service_label,
                     'anciennete_grade' => $militaire->ancienneteGrade,
+                    'anciennete_grade_label' => $militaire->anciennete_grade_label,
                     'a_permis_conduire' => $militaire->a_permis_conduire,
                     'alertes_count' => $militaire->alertes_count ?? 0,
                     'est_eligible_retraite' => $estEligibleRetraite,
@@ -480,7 +482,9 @@ class MilitaireController extends Controller
             'motif_transfert' => $militaire->motif_transfert,
             'age' => $militaire->age,
             'anciennete' => $militaire->anciennete,
+            'anciennete_service_label' => $militaire->anciennete_service_label,
             'anciennete_grade' => $militaire->ancienneteGrade,
+            'anciennete_grade_label' => $militaire->anciennete_grade_label,
             'est_eligible_retraite' => $militaire->estEligibleRetraite(),
         ];
 

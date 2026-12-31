@@ -463,10 +463,15 @@ const deleteMilitaire = () => {
                             </Column>
 
                             <!-- Colonne Grade -->
-                            <Column field="grade_actuel" header="Grade" style="min-width: 120px;">
+                            <Column field="grade_actuel" header="Grade" style="min-width: 135px;">
                                 <template #body="slotProps">
-                                    <Tag :value="slotProps.data.grade_actuel"
-                                        style="background: #bae6fd; color: #0369a1;" class="text-xs font-semibold" />
+                                    <div class="space-y-0.5">
+                                        <Tag :value="slotProps.data.grade_actuel"
+                                            style="background: #bae6fd; color: #0369a1;" class="text-xs font-semibold" />
+                                        <div v-if="slotProps.data.anciennete_grade_label" class="text-[11px] text-slate-600 font-medium">
+                                            Anc. grade : {{ slotProps.data.anciennete_grade_label }}
+                                        </div>
+                                    </div>
                                 </template>
                             </Column>
 
@@ -497,11 +502,13 @@ const deleteMilitaire = () => {
                             </Column>
 
                             <!-- Colonne Âge & Ancienneté -->
-                            <Column header="Âge / Ancienneté" style="min-width: 130px;">
+                            <Column header="Âge / Ancienneté" style="min-width: 145px;">
                                 <template #body="slotProps">
-                                    <div class="text-xs">
-                                        <span class="font-medium text-slate-800">{{ slotProps.data.age ? slotProps.data.age + ' ans' : '-' }}</span>
-                                        <span class="text-slate-600 block text-[11px]">{{ formatAnciennete(slotProps.data.anciennete) }}</span>
+                                    <div class="text-xs space-y-0.5">
+                                        <span class="font-medium text-slate-800 block">{{ slotProps.data.age ? slotProps.data.age + ' ans' : '-' }}</span>
+                                        <span class="text-slate-600 block text-[11px]">
+                                            Service : {{ slotProps.data.anciennete_service_label || formatAnciennete(slotProps.data.anciennete) }}
+                                        </span>
                                     </div>
                                 </template>
                             </Column>
@@ -511,14 +518,6 @@ const deleteMilitaire = () => {
                                 <template #body="slotProps">
                                     <Tag :value="getDisplayStatut(slotProps.data)" :style="getStatutStyle(getDisplayStatut(slotProps.data))"
                                         class="text-xs uppercase font-medium" />
-                                </template>
-                            </Column>
-
-                            <!-- Colonne Position -->
-                            <Column field="position_actuelle" header="Position" style="min-width: 120px;">
-                                <template #body="slotProps">
-                                    <span class="text-sm truncate block max-w-[100px]">{{
-                                        slotProps.data.position_actuelle || '-' }}</span>
                                 </template>
                             </Column>
 

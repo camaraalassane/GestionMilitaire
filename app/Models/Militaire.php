@@ -481,6 +481,57 @@ class Militaire extends Model
         return $this->getAncienneteDetailleeAttribute();
     }
 
+    /**
+     * Formate une durée d'ancienneté lisible jusqu'à la date du jour (y compris en mois/jours si < 1 an).
+     */
+    public static function formatDureeAnciennete($date, ?Carbon $reference = null): ?string
+    {
+        if (!$date) {
+            return null;
+        }
+
+        $start = ($date instanceof Carbon ? $date->copy() : Carbon::parse($date))->startOfDay();
+        $end = ($reference ?? Carbon::now())->copy()->startOfDay();
+
+        if ($start->greaterThan($end)) {
+            return '0 mois';
+        }
+
+        $diff = $start->diff($end);
+        $years = (int) $diff->y;
+        $months = (int) $diff->m;
+        $days = (int) $diff->d;
+
+        if ($years > 0) {
+            $label = $years . ' ' . ($years > 1 ? 'ans' : 'an');
+            if ($months > 0) {
+                $label .= ' ' . $months . ' mois';
+            }
+
+            return $label;
+        }
+
+        if ($months > 0) {
+            return $months . ' mois';
+        }
+
+        if ($days > 0) {
+            return $days . ' ' . ($days > 1 ? 'jours' : 'jour');
+        }
+
+        return '0 mois';
+    }
+
+    public function getAncienneteServiceLabelAttribute(): ?string
+    {
+        return self::formatDureeAnciennete($this->date_entree_service);
+    }
+
+    public function getAncienneteGradeLabelAttribute(): ?string
+    {
+        return self::formatDureeAnciennete($this->date_derniere_promotion ?? $this->date_entree_service);
+    }
+
     // =========================================================
     // MÉTHODES RETRAITE
     // =========================================================

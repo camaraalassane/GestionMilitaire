@@ -7,7 +7,9 @@ use App\Models\CertificatDocument;
 use App\Models\Grade;
 use App\Models\Militaire;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class MilitaireTest extends TestCase
@@ -188,5 +190,48 @@ class MilitaireTest extends TestCase
             'matricule' => 'MIL-OLD-999',
             'statut' => 'retraité',
         ]);
+    }
+
+    public function test_anciennete_grade_label_includes_months_and_is_exposed_on_index_and_show(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 31, 12, 0, 0));
+
+        try {
+            $user = User::factory()->create(['role' => 1]);
+
+            $militaire = Militaire::create([
+                'matricule' => 'MIL-ANC-3M',
+                'nom' => 'Camara',
+                'prenom' => 'Moussa',
+                'date_naissance' => '1995-05-10',
+                'date_entree_service' => '2024-02-19',
+                'date_derniere_promotion' => '2026-08-31', // 4 mois exacts au 31/12/2026
+                'grade_actuel' => 'Sergent',
+                'statut' => 'actif',
+            ]);
+
+            $this->assertSame('4 mois', $militaire->anciennete_grade_label);
+            $this->assertSame('2 ans 10 mois', $militaire->anciennete_service_label);
+
+            $this->actingAs($user)
+                ->get(route('militaires.show', $militaire))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->component('militaires/show')
+                    ->where('militaire.anciennete_grade_label', '4 mois')
+                    ->where('militaire.anciennete_service_label', '2 ans 10 mois')
+                );
+
+            $this->actingAs($user)
+                ->get(route('militaires.index'))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->component('militaires/index')
+                    ->where('militaires.data.0.anciennete_grade_label', '4 mois')
+                    ->where('militaires.data.0.anciennete_service_label', '2 ans 10 mois')
+                );
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

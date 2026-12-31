@@ -6,6 +6,7 @@ import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import Checkbox from 'primevue/checkbox';
 import Message from 'primevue/message';
+import AppIcon from '@/Components/AppIcon.vue';
 import { syncCsrfToken } from '@/Utils/sessionSync';
 
 defineProps({
@@ -76,10 +77,24 @@ const submit = () => {
 
 <template>
     <div class="h-screen flex items-center justify-center bg-gradient-to-br from-sky-950 via-sky-900 to-slate-950 relative overflow-hidden">
-        <!-- Formes décoratives animées -->
-        <div class="absolute inset-0 overflow-hidden">
+        <!-- Formes décoratives animées + trame géométrique discrète -->
+        <div class="absolute inset-0 overflow-hidden pointer-events-none">
             <div class="absolute -top-40 -right-40 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
             <div class="absolute -bottom-40 -left-40 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse animation-delay-2000"></div>
+            <svg aria-hidden="true" class="absolute inset-0 h-full w-full opacity-20" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" fill="none">
+                <defs>
+                    <pattern id="gm-login-grid" width="44" height="44" patternUnits="userSpaceOnUse">
+                        <path d="M0 44V0h44" stroke="#bae6fd" stroke-opacity=".22" />
+                    </pattern>
+                </defs>
+                <rect width="1200" height="900" fill="url(#gm-login-grid)" />
+                <g transform="translate(960 280)">
+                    <circle r="190" stroke="#7dd3fc" stroke-opacity=".3" stroke-dasharray="2 8" />
+                    <circle r="150" stroke="#7dd3fc" stroke-opacity=".22" />
+                    <circle r="110" stroke="#7dd3fc" stroke-opacity=".18" />
+                    <path d="M-210 0h420M0-210v420" stroke="#bae6fd" stroke-opacity=".2" />
+                </g>
+            </svg>
         </div>
         
         <div class="relative z-10 w-full max-w-md mx-4">
@@ -96,8 +111,8 @@ const submit = () => {
             <Card class="shadow-2xl border-0 transition-all duration-300">
                 <template #header>
                     <div class="text-center py-3 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
-                        <div class="inline-flex items-center justify-center w-10 h-10 bg-gradient-to-r from-sky-800 to-sky-700 rounded-lg shadow-md mb-1">
-                            <i class="pi pi-user text-base text-white"></i>
+                        <div class="inline-flex items-center justify-center w-10 h-10 bg-gradient-to-r from-sky-800 to-sky-700 rounded-lg shadow-md mb-1 text-white">
+                            <AppIcon name="lock" :size="18" />
                         </div>
                         <h2 class="text-lg font-bold text-gray-800">Se connecter</h2>
                         <p class="text-gray-500 text-[11px] mt-0.5">Accédez à votre espace</p>
@@ -124,18 +139,21 @@ const submit = () => {
 
                         <!-- Email -->
                         <div class="field">
-                            <label class="text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                                <i class="pi pi-envelope text-sky-500 text-[11px]"></i>
+                            <label class="text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
+                                <span class="text-sky-700"><AppIcon name="mail" :size="13" /></span>
                                 Email
                             </label>
                             <div class="relative group">
+                                <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 z-10">
+                                    <AppIcon name="mail" :size="16" />
+                                </span>
                                 <InputText 
                                     v-model="form.email" 
                                     type="email"
                                     autocomplete="username"
                                     autocapitalize="none"
                                     spellcheck="false"
-                                    class="w-full pl-8 pr-3 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
+                                    class="w-full !pl-9 pr-3 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
                                     :class="{ 'p-invalid': form.errors.email }"
                                     placeholder="admin@dttia.ml" />
                             </div>
@@ -147,19 +165,22 @@ const submit = () => {
 
                         <!-- Password -->
                         <div class="field">
-                            <label class="text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                                <i class="pi pi-lock text-sky-500 text-[11px]"></i>
+                            <label class="text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
+                                <span class="text-sky-700"><AppIcon name="lock" :size="13" /></span>
                                 Mot de passe
                             </label>
                             <div class="relative group">
+                                <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 z-10">
+                                    <AppIcon name="lock" :size="16" />
+                                </span>
                                 <InputText 
                                     :type="showPassword ? 'text' : 'password'"
                                     v-model="form.password" 
-                                    class="w-full pl-8 pr-8 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
+                                    class="w-full !pl-9 pr-9 py-2 text-sm border-gray-200 focus:border-sky-400 focus:ring-sky-400"
                                     :class="{ 'p-invalid': form.errors.password }"
                                     placeholder="••••••••" />
-                                <button type="button" @click="showPassword = !showPassword" class="absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-sky-500">
-                                    <i :class="showPassword ? 'pi pi-eye-slash text-xs' : 'pi pi-eye text-xs'"></i>
+                                <button type="button" @click="showPassword = !showPassword" class="absolute right-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-sky-600" aria-label="Afficher ou masquer le mot de passe">
+                                    <AppIcon :name="showPassword ? 'eyeOff' : 'eye'" :size="16" />
                                 </button>
                             </div>
                             <small v-if="form.errors.password" class="text-red-500 text-[11px] mt-1 flex items-center gap-1">

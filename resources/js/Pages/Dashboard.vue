@@ -166,7 +166,31 @@ const marquerAlerteVue = (alerteId) => {
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6">
-                        
+                        <!-- Bannière d'accueil compacte (couleurs sky du projet + motif discret) -->
+                        <section class="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-sky-800 via-sky-700 to-sky-800 px-5 py-5 text-white mb-6 shadow-sm">
+                            <svg aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-full w-auto text-sky-200 opacity-20 sm:block" viewBox="0 0 420 180" fill="none">
+                                <path v-for="i in 9" :key="i" :d="`M${100 + (i - 1) * 26} -35 418 110 ${105 + (i - 1) * 25} 220`" stroke="currentColor" stroke-width="1" opacity=".45" />
+                                <path d="m348 38 47 45-47 45-47-45z" stroke="currentColor" stroke-width="1.2" opacity=".6" />
+                                <path d="m348 65 19 18-19 18-19-18z" fill="currentColor" opacity=".8" />
+                            </svg>
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                                <div>
+                                    <p class="mb-1 flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-sky-200 uppercase">
+                                        <span class="h-px w-5 bg-sky-300"></span> Bureau du personnel · DTTIA
+                                    </p>
+                                    <h3 class="text-xl sm:text-2xl font-extrabold tracking-tight">L’essentiel à portée de main</h3>
+                                    <p class="mt-1 text-xs sm:text-sm text-sky-100/90">Consultez les effectifs, les situations de prise d’armes et les échéances à venir.</p>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button type="button" @click="router.visit(route('militaires.index'))"
+                                        class="inline-flex items-center gap-2 rounded-lg bg-white text-sky-900 hover:bg-sky-50 px-3.5 py-2 text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer">
+                                        <span>Ouvrir le répertoire</span>
+                                        <AppIcon name="arrow" :size="15" />
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+
                         <!-- Cartes Principales (Redirection vers les pages correspondantes) -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-6">
                             <!-- 1. Total Militaires -> renvoie sur /militaires -->

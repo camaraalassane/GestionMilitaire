@@ -19,6 +19,7 @@ const user = computed(() => page.props.auth.user);
 const userName = computed(() => user.value?.name || 'Utilisateur');
 const alertesCount = computed(() => page.props.alertesCount || 0);
 const title = computed(() => page.props.title || 'Suivi personnel');
+const todayLabel = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
 const checkScreenSize = () => {
     const wasMobile = isMobile.value;
@@ -241,7 +242,7 @@ onUnmounted(() => {
                     <div class="lg:hidden w-8"></div>
 
                     <div class="flex items-center gap-4">
-                        
+                        <span class="hidden md:inline text-xs font-medium text-sky-100/90 capitalize">{{ todayLabel }}</span>
 
                         <button v-if="$page.props.auth.user.role !== 1" @click="showNotifications" class="relative text-white hover:text-sky-200"
                             title="Alertes">

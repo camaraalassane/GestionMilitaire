@@ -15,6 +15,7 @@ import Checkbox from 'primevue/checkbox';
 import { useToast } from 'primevue/usetoast';
 import debounce from 'lodash/debounce';
 import { downloadExport } from '@/Utils/exportHelper';
+import AppIcon from '@/Components/AppIcon.vue';
 
 const toast = useToast();
 const page = usePage();
@@ -307,7 +308,7 @@ const deleteMilitaire = () => {
                          class="rounded-lg p-4 border-l-4 border-sky-900 cursor-pointer transition-all">
                         <div class="flex items-center justify-between mb-1">
                             <span class="text-xs uppercase tracking-wider font-semibold text-gray-500">Total militaires</span>
-                            <i class="pi pi-users text-sky-800 text-sm"></i>
+                            <span class="text-sky-800"><AppIcon name="users" :size="16" /></span>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-sky-950">{{ statistiques.total }}</div>
                         <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
@@ -317,7 +318,7 @@ const deleteMilitaire = () => {
                          class="rounded-lg p-4 border-l-4 border-emerald-500 cursor-pointer transition-all">
                         <div class="flex items-center justify-between mb-1">
                             <span class="text-xs uppercase tracking-wider font-semibold text-gray-500">Militaires actifs</span>
-                            <i class="pi pi-check-circle text-emerald-600 text-sm"></i>
+                            <span class="text-emerald-600"><AppIcon name="check" :size="16" /></span>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-emerald-600">{{ statistiques.actifs }}</div>
                         <div class="text-[11px] text-emerald-700 font-medium mt-0.5 flex flex-wrap gap-x-2 leading-tight">
@@ -332,7 +333,7 @@ const deleteMilitaire = () => {
                          class="rounded-lg p-4 border-l-4 border-purple-500 cursor-pointer transition-all">
                         <div class="flex items-center justify-between mb-1">
                             <span class="text-xs uppercase tracking-wider font-semibold text-gray-500">Retraites N</span>
-                            <i class="pi pi-calendar text-purple-600 text-sm"></i>
+                            <span class="text-purple-600"><AppIcon name="calendar" :size="16" /></span>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-purple-700">{{ statistiques.retraites_n ?? 0 }}</div>
                         <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
@@ -342,7 +343,7 @@ const deleteMilitaire = () => {
                          class="rounded-lg p-4 border-l-4 border-indigo-500 cursor-pointer transition-all">
                         <div class="flex items-center justify-between mb-1">
                             <span class="text-xs uppercase tracking-wider font-semibold text-gray-500">Retraites N+1</span>
-                            <i class="pi pi-calendar text-indigo-600 text-sm"></i>
+                            <span class="text-indigo-600"><AppIcon name="calendar" :size="16" /></span>
                         </div>
                         <div class="text-xl md:text-2xl font-bold text-indigo-700">{{ statistiques.retraites_n1 ?? 0 }}</div>
                         <div v-if="activeFilterSummary" class="text-[11px] text-slate-500 mt-1 truncate">{{ activeFilterSummary }}</div>
@@ -356,8 +357,10 @@ const deleteMilitaire = () => {
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">Recherche</label>
                                 <div class="relative w-full">
-                                    <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs z-10"></i>
-                                    <InputText v-model="filters.search" placeholder="Nom, prénom, matricule, NINA..." class="w-full text-sm !pl-8"
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10">
+                                        <AppIcon name="search" :size="15" />
+                                    </span>
+                                    <InputText v-model="filters.search" placeholder="Nom, prénom, matricule, NINA..." class="w-full text-sm !pl-9"
                                         @keyup.enter="triggerImmediateSearch" />
                                 </div>
                             </div>

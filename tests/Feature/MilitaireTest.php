@@ -85,6 +85,7 @@ class MilitaireTest extends TestCase
             'date_naissance' => '1990-08-20',
             'date_entree_service' => '2012-03-01',
             'grade_actuel' => 'Sergent',
+            'date_derniere_promotion' => '2025-01-01',
             'statut' => 'formation',
             'specialite' => 'Transmission',
             'sexe' => 'M',
@@ -308,5 +309,74 @@ class MilitaireTest extends TestCase
         $this->assertSame('Général de brigade', Militaire::where('matricule', 'GM-GDB')->value('grade_actuel'));
         $this->assertCount(1, $import->getGradesNonReconnus());
         $this->assertSame('GM-UNK', $import->getGradesNonReconnus()[0]['matricule']);
+    }
+
+    public function test_changement_de_grade_oblige_a_renseigner_une_nouvelle_date_de_promotion(): void
+    {
+        $user = User::factory()->create();
+
+        $militaire = Militaire::create([
+            'matricule' => 'GRADE-PROMO-01',
+            'nom' => 'GOITA',
+            'prenom' => 'Youssouf',
+            'date_naissance' => '1988-11-23',
+            'date_entree_service' => '2011-10-06',
+            'date_derniere_promotion' => '2023-01-01',
+            'grade_actuel' => 'Commandant',
+            'statut' => 'actif',
+        ]);
+
+        // 1. Changement de grade sans date de promotion -> refusé
+        $this->actingAs($user)->put(route('militaires.update', $militaire), [
+            'matricule' => 'GRADE-PROMO-01',
+            'nom' => 'GOITA',
+            'prenom' => 'Youssouf',
+            'date_naissance' => '1988-11-23',
+            'date_entree_service' => '2011-10-06',
+            'grade_actuel' => 'Lieutenant-colonel',
+            'date_derniere_promotion' => '',
+            'statut' => 'actif',
+        ])->assertSessionHasErrors('date_derniere_promotion');
+
+        // 2. Changement de grade en conservant exactement l'ancienne date -> refusé
+        $this->actingAs($user)->put(route('militaires.update', $militaire), [
+            'matricule' => 'GRADE-PROMO-01',
+            'nom' => 'GOITA',
+            'prenom' => 'Youssouf',
+            'date_naissance' => '1988-11-23',
+            'date_entree_service' => '2011-10-06',
+            'grade_actuel' => 'Lieutenant-colonel',
+            'date_derniere_promotion' => '2023-01-01',
+            'statut' => 'actif',
+        ])->assertSessionHasErrors('date_derniere_promotion');
+
+        // 3. Sans changer de grade, on peut modifier un autre champ sans changer la date
+        $this->actingAs($user)->put(route('militaires.update', $militaire), [
+            'matricule' => 'GRADE-PROMO-01',
+            'nom' => 'GOITA',
+            'prenom' => 'Youssouf',
+            'date_naissance' => '1988-11-23',
+            'date_entree_service' => '2011-10-06',
+            'grade_actuel' => 'Commandant',
+            'date_derniere_promotion' => '2023-01-01',
+            'telephone' => '70000000',
+            'statut' => 'actif',
+        ])->assertRedirect(route('militaires.show', $militaire));
+
+        // 4. Changement de grade avec une nouvelle date de promotion -> accepté
+        $this->actingAs($user)->put(route('militaires.update', $militaire), [
+            'matricule' => 'GRADE-PROMO-01',
+            'nom' => 'GOITA',
+            'prenom' => 'Youssouf',
+            'date_naissance' => '1988-11-23',
+            'date_entree_service' => '2011-10-06',
+            'grade_actuel' => 'Lieutenant-colonel',
+            'date_derniere_promotion' => '2026-09-01',
+            'statut' => 'actif',
+        ])->assertRedirect(route('militaires.show', $militaire));
+
+        $fresh = $militaire->fresh();
+        $this->assertSame('Lieutenant-colonel', $fresh->grade_actuel);
+        $this->assertSame('2026-09-01', $fresh->date_derniere_promotion->format('Y-m-d'));
     }
 }

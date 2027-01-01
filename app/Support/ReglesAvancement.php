@@ -62,9 +62,9 @@ class ReglesAvancement
     public static function evaluerPromotion(
         ?string $gradeActuel,
         array $certs,
-        ?Carbon $dNaissance,
-        ?Carbon $dEntree,
-        ?Carbon $dPromo,
+        Carbon|string|null $dNaissance,
+        Carbon|string|null $dEntree,
+        Carbon|string|null $dPromo,
         Carbon $refDate,
         bool $conditionsBase,
         ?Carbon $ageRefDate = null
@@ -74,14 +74,26 @@ class ReglesAvancement
             return null;
         }
 
-        $ancGrade = $dPromo
-            ? (int) $dPromo->diffInYears($refDate)
-            : ($dEntree ? (int) $dEntree->diffInYears($refDate) : 0);
-        $ancTotale = $dEntree ? (int) $dEntree->diffInYears($refDate) : 0;
-        $age = $dNaissance
-            ? (int) ($ageRefDate ? $dNaissance->diffInYears($ageRefDate) : $dNaissance->age)
-            : null;
-        $datePromoManquante = ($dPromo === null && $dEntree !== null && !in_array($grade, ['Soldat 2', 'Soldat 1'], true));
+        $refYmd = [$refDate->year, $refDate->month, $refDate->day];
+        $naissYmd = self::parseYmd($dNaissance);
+        $entreeYmd = self::parseYmd($dEntree);
+        $promoYmd = self::parseYmd($dPromo);
+
+        $ancGrade = $promoYmd
+            ? self::completedYears($promoYmd, $refYmd)
+            : ($entreeYmd ? self::completedYears($entreeYmd, $refYmd) : 0);
+        $ancTotale = $entreeYmd ? self::completedYears($entreeYmd, $refYmd) : 0;
+
+        $age = null;
+        if ($naissYmd !== null) {
+            if ($ageRefDate !== null) {
+                $age = self::completedYears($naissYmd, [$ageRefDate->year, $ageRefDate->month, $ageRefDate->day]);
+            } else {
+                $today = Carbon::today();
+                $age = self::completedYears($naissYmd, [$today->year, $today->month, $today->day]);
+            }
+        }
+        $datePromoManquante = ($promoYmd === null && $entreeYmd !== null && !in_array($grade, ['Soldat 2', 'Soldat 1'], true));
 
         $result = null;
 
@@ -91,7 +103,7 @@ class ReglesAvancement
                 if ($conditionsBase && $ancTotale >= 5 && self::hasAnyCert($certs, self::CERTS_CAT1_OU_SUP)) {
                     $result = [
                         'grade_cible' => 'Caporal',
-                        'date_anciennete' => $dEntree?->copy()->addYears(5),
+                        'date_anciennete' => self::addYearsCarbon($entreeYmd, 5),
                         'detail' => '',
                     ];
                 }
@@ -99,19 +111,18 @@ class ReglesAvancement
 
             case 'Caporal':
                 if ($conditionsBase && $age !== null && $ancGrade >= 3) {
-                    $date3Ans = self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3);
                     if (self::hasAnyCert($certs, self::CERTS_CAT2_OU_SUP)) {
                         if ($age < 47) {
                             $result = [
                                 'grade_cible' => 'Sergent',
-                                'date_anciennete' => $date3Ans,
+                                'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 3),
                                 'detail' => '',
                             ];
                         }
                     } elseif (self::hasAnyCert($certs, ['CAT1']) && $age >= 47) {
                         $result = [
                             'grade_cible' => 'Caporal-chef',
-                            'date_anciennete' => $date3Ans,
+                            'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 3),
                             'detail' => 'âge ≥ 47 ans',
                         ];
                     }
@@ -123,8 +134,8 @@ class ReglesAvancement
                     $result = [
                         'grade_cible' => 'Sergent-Chef',
                         'date_anciennete' => self::maxDates([
-                            self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2),
-                            $dEntree?->copy()->addYears(5),
+                            self::addYearsFromYmd($promoYmd, $entreeYmd, 2),
+                            self::addYearsCarbon($entreeYmd, 5),
                         ]),
                         'detail' => '',
                     ];
@@ -135,7 +146,7 @@ class ReglesAvancement
                 if ($conditionsBase && $ancGrade >= 3) {
                     $result = [
                         'grade_cible' => 'Adjudant',
-                        'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3),
+                        'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 3),
                         'detail' => '',
                     ];
                 }
@@ -145,7 +156,7 @@ class ReglesAvancement
                 if ($conditionsBase && $ancGrade >= 2) {
                     $result = [
                         'grade_cible' => 'Adjudant-Chef',
-                        'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2),
+                        'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 2),
                         'detail' => '',
                     ];
                 }
@@ -157,8 +168,8 @@ class ReglesAvancement
                         $result = [
                             'grade_cible' => 'Adjudant-Chef major',
                             'date_anciennete' => self::maxDates([
-                                self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3),
-                                $dNaissance->copy()->addYears(45),
+                                self::addYearsFromYmd($promoYmd, $entreeYmd, 3),
+                                self::addYearsCarbon($naissYmd, 45),
                             ]),
                             'detail' => 'âge ≥ 45 ans',
                         ];
@@ -166,8 +177,8 @@ class ReglesAvancement
                         $result = [
                             'grade_cible' => 'Sous-lieutenant',
                             'date_anciennete' => self::maxDates([
-                                self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3),
-                                $dEntree?->copy()->addYears(15),
+                                self::addYearsFromYmd($promoYmd, $entreeYmd, 3),
+                                self::addYearsCarbon($entreeYmd, 15),
                             ]),
                             'detail' => 'BA2 + 15 ans service',
                         ];
@@ -180,8 +191,8 @@ class ReglesAvancement
                     $result = [
                         'grade_cible' => 'Sous-lieutenant',
                         'date_anciennete' => self::maxDates([
-                            self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2),
-                            $dEntree?->copy()->addYears(15),
+                            self::addYearsFromYmd($promoYmd, $entreeYmd, 2),
+                            self::addYearsCarbon($entreeYmd, 15),
                         ]),
                         'detail' => 'BA2 + 15 ans service',
                     ];
@@ -190,37 +201,37 @@ class ReglesAvancement
 
             case 'Sous-lieutenant':
                 if ($ancGrade >= 2) {
-                    $result = ['grade_cible' => 'Lieutenant', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2), 'detail' => ''];
+                    $result = ['grade_cible' => 'Lieutenant', 'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 2), 'detail' => ''];
                 }
                 break;
 
             case 'Lieutenant':
                 if ($ancGrade >= 3) {
-                    $result = ['grade_cible' => 'Capitaine', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3), 'detail' => ''];
+                    $result = ['grade_cible' => 'Capitaine', 'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 3), 'detail' => ''];
                 }
                 break;
 
             case 'Capitaine':
                 if ($ancGrade >= 3) {
-                    $result = ['grade_cible' => 'Commandant', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3), 'detail' => ''];
+                    $result = ['grade_cible' => 'Commandant', 'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 3), 'detail' => ''];
                 }
                 break;
 
             case 'Commandant':
                 if ($ancGrade >= 3) {
-                    $result = ['grade_cible' => 'Lieutenant-colonel', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3), 'detail' => ''];
+                    $result = ['grade_cible' => 'Lieutenant-colonel', 'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 3), 'detail' => ''];
                 }
                 break;
 
             case 'Lieutenant-colonel':
                 if ($ancGrade >= 2) {
-                    $result = ['grade_cible' => 'Colonel', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2), 'detail' => ''];
+                    $result = ['grade_cible' => 'Colonel', 'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 2), 'detail' => ''];
                 }
                 break;
 
             case 'Colonel':
                 if ($ancGrade >= 6) {
-                    $result = ['grade_cible' => 'Colonel-Major', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 6), 'detail' => ''];
+                    $result = ['grade_cible' => 'Colonel-Major', 'date_anciennete' => self::addYearsFromYmd($promoYmd, $entreeYmd, 6), 'detail' => ''];
                 }
                 break;
         }
@@ -245,9 +256,9 @@ class ReglesAvancement
     public static function evaluerPromotionPourAvancement(
         ?string $gradeActuel,
         array $certs,
-        ?Carbon $dNaissance,
-        ?Carbon $dEntree,
-        ?Carbon $dPromo,
+        Carbon|string|null $dNaissance,
+        Carbon|string|null $dEntree,
+        Carbon|string|null $dPromo,
         Carbon $refDate,
         bool $conditionsBase,
         ?Carbon $ageRefDate = null
@@ -275,13 +286,25 @@ class ReglesAvancement
             return null;
         }
 
-        $ancGrade = $dPromo
-            ? (int) $dPromo->diffInYears($refDate)
-            : ($dEntree ? (int) $dEntree->diffInYears($refDate) : 0);
-        $ancTotale = $dEntree ? (int) $dEntree->diffInYears($refDate) : 0;
-        $age = $dNaissance
-            ? (int) ($ageRefDate ? $dNaissance->diffInYears($ageRefDate) : $dNaissance->age)
-            : null;
+        $refYmd = [$refDate->year, $refDate->month, $refDate->day];
+        $naissYmd = self::parseYmd($dNaissance);
+        $entreeYmd = self::parseYmd($dEntree);
+        $promoYmd = self::parseYmd($dPromo);
+
+        $ancGrade = $promoYmd
+            ? self::completedYears($promoYmd, $refYmd)
+            : ($entreeYmd ? self::completedYears($entreeYmd, $refYmd) : 0);
+        $ancTotale = $entreeYmd ? self::completedYears($entreeYmd, $refYmd) : 0;
+
+        $age = null;
+        if ($naissYmd !== null) {
+            if ($ageRefDate !== null) {
+                $age = self::completedYears($naissYmd, [$ageRefDate->year, $ageRefDate->month, $ageRefDate->day]);
+            } else {
+                $today = Carbon::today();
+                $age = self::completedYears($naissYmd, [$today->year, $today->month, $today->day]);
+            }
+        }
 
         switch ($grade) {
             case 'Soldat 2':
@@ -289,7 +312,7 @@ class ReglesAvancement
                 if ($ancTotale >= 5) {
                     return [
                         'grade_cible' => 'Caporal',
-                        'date_anciennete' => $dEntree?->copy()->addYears(5),
+                        'date_anciennete' => self::addYearsCarbon($entreeYmd, 5),
                         'detail' => 'Sans diplôme (CAT1 manquant)',
                         'diplome_requis_valide' => false,
                         'diplome_manquant' => 'CAT1',
@@ -301,7 +324,7 @@ class ReglesAvancement
                 if ($age === null || $ancGrade < 3) {
                     return null;
                 }
-                $date3Ans = self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3);
+                $date3Ans = self::addYearsFromYmd($promoYmd, $entreeYmd, 3);
                 if ($age < 47) {
                     return [
                         'grade_cible' => 'Sergent',
@@ -327,8 +350,8 @@ class ReglesAvancement
                     return [
                         'grade_cible' => 'Adjudant-Chef major',
                         'date_anciennete' => self::maxDates([
-                            $dPromo?->copy()->addYears(3),
-                            $dNaissance->copy()->addYears(45),
+                            self::addYearsFromYmd($promoYmd, $entreeYmd, 3),
+                            self::addYearsCarbon($naissYmd, 45),
                         ]),
                         'detail' => 'Sans diplôme (BA2 manquant) · âge ≥ 45 ans',
                         'diplome_requis_valide' => false,
@@ -339,8 +362,8 @@ class ReglesAvancement
                     return [
                         'grade_cible' => 'Sous-lieutenant',
                         'date_anciennete' => self::maxDates([
-                            $dPromo?->copy()->addYears(3),
-                            $dEntree?->copy()->addYears(15),
+                            self::addYearsFromYmd($promoYmd, $entreeYmd, 3),
+                            self::addYearsCarbon($entreeYmd, 15),
                         ]),
                         'detail' => 'Sans diplôme (BA2 manquant) · 15 ans service',
                         'diplome_requis_valide' => false,
@@ -354,8 +377,8 @@ class ReglesAvancement
                     return [
                         'grade_cible' => 'Sous-lieutenant',
                         'date_anciennete' => self::maxDates([
-                            $dPromo?->copy()->addYears(2),
-                            $dEntree?->copy()->addYears(15),
+                            self::addYearsFromYmd($promoYmd, $entreeYmd, 2),
+                            self::addYearsCarbon($entreeYmd, 15),
                         ]),
                         'detail' => 'Sans diplôme (BA2 manquant) · 15 ans service',
                         'diplome_requis_valide' => false,
@@ -379,22 +402,34 @@ class ReglesAvancement
         ?string $gradeActuel,
         array $certs,
         array $certDates,
-        ?Carbon $dNaissance,
-        ?Carbon $dEntree,
-        ?Carbon $dPromo,
+        Carbon|string|null $dNaissance,
+        Carbon|string|null $dEntree,
+        Carbon|string|null $dPromo,
         Carbon $refDate,
         bool $conditionsBase,
         bool $aPermisConduire,
         ?Carbon $ageRefDate = null
     ): array {
         $grade = self::normaliserGrade($gradeActuel);
-        $ancGrade = $dPromo
-            ? (int) $dPromo->diffInYears($refDate)
-            : ($dEntree ? (int) $dEntree->diffInYears($refDate) : 0);
-        $ancTotale = $dEntree ? (int) $dEntree->diffInYears($refDate) : 0;
-        $age = $dNaissance
-            ? (int) ($ageRefDate ? $dNaissance->diffInYears($ageRefDate) : $dNaissance->age)
-            : 0;
+        $refYmd = [$refDate->year, $refDate->month, $refDate->day];
+        $naissYmd = self::parseYmd($dNaissance);
+        $entreeYmd = self::parseYmd($dEntree);
+        $promoYmd = self::parseYmd($dPromo);
+
+        $ancGrade = $promoYmd
+            ? self::completedYears($promoYmd, $refYmd)
+            : ($entreeYmd ? self::completedYears($entreeYmd, $refYmd) : 0);
+        $ancTotale = $entreeYmd ? self::completedYears($entreeYmd, $refYmd) : 0;
+
+        $age = 0;
+        if ($naissYmd !== null) {
+            if ($ageRefDate !== null) {
+                $age = self::completedYears($naissYmd, [$ageRefDate->year, $ageRefDate->month, $ageRefDate->day]);
+            } else {
+                $today = Carbon::today();
+                $age = self::completedYears($naissYmd, [$today->year, $today->month, $today->day]);
+            }
+        }
 
         $formations = [];
 
@@ -405,15 +440,15 @@ class ReglesAvancement
                     'formation' => 'CAT1',
                     'nom_formation' => "Certificat d'Aptitude Technique Niveau 1",
                     'detail' => '',
-                    'date_conditions' => $dEntree?->copy()->addYears(5),
+                    'date_conditions' => self::addYearsCarbon($entreeYmd, 5),
                 ];
             }
         }
 
         // CAT2 (si pas déjà CAT2 ou diplôme supérieur)
-        if ($grade === 'Caporal' && $conditionsBase && $dNaissance && $age < 47 && $ancGrade >= 3) {
+        if ($grade === 'Caporal' && $conditionsBase && $naissYmd !== null && $age < 47 && $ancGrade >= 3) {
             if (!self::hasAnyCert($certs, self::CERTS_CAT2_OU_SUP) && in_array('CAT1', $certs, true)) {
-                $dCond = !empty($certDates['CAT1']) ? Carbon::parse($certDates['CAT1'])->addYears(3) : null;
+                $dCond = !empty($certDates['CAT1']) ? self::addYearsCarbon(self::parseYmd($certDates['CAT1']), 3) : null;
                 $formations[] = [
                     'formation' => 'CAT2',
                     'nom_formation' => "Certificat d'Aptitude Technique Niveau 2",
@@ -438,7 +473,7 @@ class ReglesAvancement
         // BA1 (si pas déjà BA1, BA2 ou équivalent CIA + BE)
         if (in_array($grade, ['Sergent-Chef', 'Adjudant', 'Adjudant-Chef'], true) && $conditionsBase && $ancTotale >= 8) {
             if (!self::hasAnyCert($certs, self::CERTS_BA1_OU_SUP) && self::hasAnyCert($certs, ['CIA'])) {
-                $dCond = !empty($certDates['CIA']) ? Carbon::parse($certDates['CIA'])->addYears(3) : null;
+                $dCond = !empty($certDates['CIA']) ? self::addYearsCarbon(self::parseYmd($certDates['CIA']), 3) : null;
                 $formations[] = [
                     'formation' => 'BA1',
                     'nom_formation' => "Brevet d'Arme N1",
@@ -452,10 +487,10 @@ class ReglesAvancement
         if (in_array($grade, ['Adjudant', 'Adjudant-Chef'], true) && $conditionsBase) {
             if (!self::hasAnyCert($certs, self::CERTS_BA2_OU_SUP) && self::hasAnyCert($certs, ['BA1'])) {
                 $dBaseBa1 = !empty($certDates['BA1'])
-                    ? Carbon::parse($certDates['BA1'])
+                    ? self::addYearsCarbon(self::parseYmd($certDates['BA1']), 0)
                     : self::maxDates([
-                        !empty($certDates['CIA']) ? Carbon::parse($certDates['CIA']) : null,
-                        !empty($certDates['BE']) ? Carbon::parse($certDates['BE']) : null,
+                        !empty($certDates['CIA']) ? self::addYearsCarbon(self::parseYmd($certDates['CIA']), 0) : null,
+                        !empty($certDates['BE']) ? self::addYearsCarbon(self::parseYmd($certDates['BE']), 0) : null,
                     ]);
                 $dCond = $dBaseBa1 ? $dBaseBa1->copy()->addYears(3) : null;
                 $formations[] = [
@@ -468,7 +503,7 @@ class ReglesAvancement
         }
 
         // APLI (si pas déjà APLI ou diplôme officier supérieur)
-        if (in_array($grade, ['Sous-lieutenant', 'Lieutenant', 'Capitaine'], true) && $dNaissance && $age <= 50) {
+        if (in_array($grade, ['Sous-lieutenant', 'Lieutenant', 'Capitaine'], true) && $naissYmd !== null && $age <= 50) {
             if (!self::hasAnyCert($certs, self::CERTS_APLI_OU_SUP)) {
                 $formations[] = [
                     'formation' => 'APLI',
@@ -493,7 +528,7 @@ class ReglesAvancement
 
         // CEM (Cour d'État-Major / EEM)
         if (in_array($grade, ['Capitaine', 'Commandant'], true)) {
-            if (!self::hasAnyCert($certs, self::CERTS_CEM_OU_SUP) && $dNaissance && $age <= 45) {
+            if (!self::hasAnyCert($certs, self::CERTS_CEM_OU_SUP) && $naissYmd !== null && $age <= 45) {
                 if (($grade === 'Capitaine' && $ancGrade >= 3) || $grade === 'Commandant') {
                     $formations[] = [
                         'formation' => 'CEM',
@@ -506,7 +541,7 @@ class ReglesAvancement
         }
 
         // CERT_EM
-        if ($grade === 'Commandant' && $dNaissance && $age > 45) {
+        if ($grade === 'Commandant' && $naissYmd !== null && $age > 45) {
             if (!self::hasAnyCert($certs, self::CERTS_CERT_EM_OU_SUP)) {
                 $formations[] = [
                     'formation' => 'CERT_EM',
@@ -518,7 +553,7 @@ class ReglesAvancement
         }
 
         // ECOLE_GUERRE
-        if (in_array($grade, ['Lieutenant-colonel', 'Colonel', 'Colonel-Major'], true) && $ancGrade >= 2 && $dNaissance && $age <= 53) {
+        if (in_array($grade, ['Lieutenant-colonel', 'Colonel', 'Colonel-Major'], true) && $ancGrade >= 2 && $naissYmd !== null && $age <= 53) {
             if (!self::hasAnyCert($certs, self::CERTS_ECOLE_GUERRE_OU_SUP)) {
                 $formations[] = [
                     'formation' => 'ECOLE_GUERRE',
@@ -546,10 +581,71 @@ class ReglesAvancement
         return false;
     }
 
-    private static function addYearsFromPromoOrEntree(?Carbon $dPromo, ?Carbon $dEntree, int $years): ?Carbon
+    /**
+     * @return array{0: int, 1: int, 2: int}|null
+     */
+    private static function parseYmd(mixed $date): ?array
     {
-        $base = $dPromo ?? $dEntree;
-        return $base ? $base->copy()->addYears($years) : null;
+        if ($date === null || $date === '') {
+            return null;
+        }
+        if ($date instanceof \DateTimeInterface) {
+            return [(int) $date->format('Y'), (int) $date->format('n'), (int) $date->format('j')];
+        }
+        $str = (string) $date;
+        if (strlen($str) >= 10 && $str[4] === '-' && $str[7] === '-') {
+            $y = (int) substr($str, 0, 4);
+            $m = (int) substr($str, 5, 2);
+            $d = (int) substr($str, 8, 2);
+            if ($y > 0 && $m >= 1 && $m <= 12 && $d >= 1 && $d <= 31) {
+                return [$y, $m, $d];
+            }
+        }
+        $parsed = Carbon::parse($date);
+        return [$parsed->year, $parsed->month, $parsed->day];
+    }
+
+    /**
+     * @param  array{0: int, 1: int, 2: int}|null  $from
+     * @param  array{0: int, 1: int, 2: int}  $to
+     */
+    private static function completedYears(?array $from, array $to): int
+    {
+        if ($from === null) {
+            return 0;
+        }
+        [$y1, $m1, $d1] = $from;
+        [$y2, $m2, $d2] = $to;
+
+        if ($y1 > $y2 || ($y1 === $y2 && ($m1 > $m2 || ($m1 === $m2 && $d1 > $d2)))) {
+            return -self::completedYears($to, $from);
+        }
+
+        $years = $y2 - $y1;
+        if ($m2 < $m1 || ($m2 === $m1 && $d2 < $d1)) {
+            $years--;
+        }
+        return $years;
+    }
+
+    /**
+     * @param  array{0: int, 1: int, 2: int}|null  $ymd
+     */
+    private static function addYearsCarbon(?array $ymd, int $years): ?Carbon
+    {
+        if ($ymd === null) {
+            return null;
+        }
+        return Carbon::create($ymd[0] + $years, $ymd[1], $ymd[2], 0, 0, 0);
+    }
+
+    /**
+     * @param  array{0: int, 1: int, 2: int}|null  $promoYmd
+     * @param  array{0: int, 1: int, 2: int}|null  $entreeYmd
+     */
+    private static function addYearsFromYmd(?array $promoYmd, ?array $entreeYmd, int $years): ?Carbon
+    {
+        return self::addYearsCarbon($promoYmd ?? $entreeYmd, $years);
     }
 
     /**

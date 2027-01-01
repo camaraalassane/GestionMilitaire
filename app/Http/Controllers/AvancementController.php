@@ -11,6 +11,7 @@ use App\Exports\AvancementsExport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -487,15 +488,38 @@ class AvancementController extends Controller
             // 1b. Second critère (uniquement pour Tableau d'Avancement Sous-Officiers : à partir de Sergent)
             // Caporal, Soldat 1, Soldat 2 et Sapeur 1ère classe sont exclus du Tableau d'Avancement.
             $refDate = Carbon::create($annee, 12, 31, 23, 59, 59);
+            $today = Carbon::today();
+            $nowYear = (int) $today->year;
+            $dateReference = Carbon::create($nowYear, 12, 31, 23, 59, 59);
+            $retraiteByGrade = Grade::pluck('retraite_obligatoire', 'nom_grade')->all();
+
+            $estRetraiteDepasseeRaw = static function (?string $dateNaissStr, ?string $gradeNom, ?int $ageRetraite) use ($today): bool {
+                if (!$dateNaissStr || !$gradeNom || !$ageRetraite) {
+                    return false;
+                }
+                $dob = Carbon::parse($dateNaissStr);
+                $dateRetraite = $dob->copy()->addYears($ageRetraite);
+                if ($dateRetraite->month === 12 && $dateRetraite->day === 31) {
+                    $dateRetraite->addDay();
+                }
+                if ($dob->month === 12 && $dob->day === 31) {
+                    return $dateRetraite->lte($today);
+                }
+                return $dateRetraite->year < $today->year;
+            };
+
             $gradesAvecDiplomeRequis = [
                 'Adjudant-Chef', 'Adjudant-chef',
                 'Adjudant-Chef major', 'Adjudant-chef major', 'Adjudant-Chef Major', 'Major',
             ];
 
-            $candidatsSecondCritere = Militaire::enActivite()
+            $candidatsSecondCritere = Militaire::query()
+                ->enActivite()
+                ->whereNull('militaires.deleted_at')
                 ->whereNull('date_deces')
                 ->whereIn('grade_actuel', $gradesAvecDiplomeRequis)
                 ->when(!empty($promoMilitaireIds), fn($q) => $q->whereNotIn('id', $promoMilitaireIds))
+                ->toBase()
                 ->select([
                     'id', 'grade_actuel', 'date_naissance', 'date_entree_service',
                     'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire',
@@ -503,7 +527,8 @@ class AvancementController extends Controller
                 ->get();
 
             foreach ($candidatsSecondCritere as $cand) {
-                if ($cand->estRetraiteDepassee()) {
+                $ageRetCand = $retraiteByGrade[$cand->grade_actuel] ?? Grade::getRetraiteForGrade($cand->grade_actuel);
+                if ($estRetraiteDepasseeRaw($cand->date_naissance, $cand->grade_actuel, $ageRetCand)) {
                     continue;
                 }
                 $conditionsBase = !$cand->antecedent_judiciaire && !$cand->antecedent_disciplinaire;
@@ -514,7 +539,8 @@ class AvancementController extends Controller
                     $cand->date_entree_service,
                     $cand->date_derniere_promotion,
                     $refDate,
-                    $conditionsBase
+                    $conditionsBase,
+                    $today
                 );
                 if ($eval && empty($eval['diplome_requis_valide'])) {
                     $promoMilitaireIds[] = $cand->id;
@@ -536,24 +562,34 @@ class AvancementController extends Controller
                 return [];
             }
 
-            // Exclusion formelle des militaires déjà en retraite ou décédés
-            $militaires = Militaire::whereIn('id', $allIds)
+            // Exclusion formelle des militaires déjà en retraite ou décédés (requête légère sans hydratation Eloquent)
+            $militaires = Militaire::query()
+                ->whereIn('id', $allIds)
                 ->enActivite()
+                ->whereNull('militaires.deleted_at')
                 ->whereNull('date_deces')
-                ->with(['certificats'])
+                ->toBase()
                 ->get()
                 ->keyBy('id');
 
+            $certsByMilitaire = [];
+            $certRows = DB::table('certificat_militaire')
+                ->join('certificats', 'certificats.id', '=', 'certificat_militaire.certificat_id')
+                ->whereIn('certificat_militaire.militaire_id', $allIds)
+                ->whereNotNull('certificats.niveau_certificat')
+                ->where('certificats.niveau_certificat', '!=', '')
+                ->select('certificat_militaire.militaire_id', 'certificats.niveau_certificat')
+                ->get();
+            foreach ($certRows as $cr) {
+                $certsByMilitaire[$cr->militaire_id][] = $cr->niveau_certificat;
+            }
+
+            $gradeMetaCache = [];
             $candidates = [];
 
             foreach ($allIds as $mId) {
                 $m = $militaires->get($mId);
                 if (!$m) continue;
-
-                // Double vérification stricte : en activité, non décédé et limite d'âge non dépassée
-                if (!$m->estEnActivite() || !empty($m->date_deces) || $m->estRetraiteDepassee()) {
-                    continue;
-                }
 
                 $saved = $savedAvancements->get($mId);
                 $promoInfo = $promotionsMap[$mId] ?? null;
@@ -562,16 +598,31 @@ class AvancementController extends Controller
                 if (in_array(ReglesAvancement::normaliserGrade($gradeActuel), ['Soldat 2', 'Soldat 1', 'Caporal'], true)) {
                     continue;
                 }
-                $gradeCible = $saved->grade_cible ?? ($promoInfo['grade_cible'] ?? '');
-                $fonctionNom = $m->fonction_actuelle ?: $m->position_actuelle ?: 'En fonction';
 
-                $isOfficier = Grade::isOfficier($gradeActuel);
-                $categorieStatutaire = Grade::determinerCategorie($gradeActuel);
+                if (!isset($gradeMetaCache[$gradeActuel])) {
+                    $gradeMetaCache[$gradeActuel] = [
+                        'is_officier' => Grade::isOfficier($gradeActuel),
+                        'categorie' => Grade::determinerCategorie($gradeActuel),
+                        'age_retraite' => $retraiteByGrade[$gradeActuel] ?? Grade::getRetraiteForGrade($gradeActuel),
+                    ];
+                }
+                $gMeta = $gradeMetaCache[$gradeActuel];
+
+                $ageRetraiteRawGrade = $retraiteByGrade[$m->grade_actuel] ?? Grade::getRetraiteForGrade($m->grade_actuel);
+                if ($estRetraiteDepasseeRaw($m->date_naissance, $m->grade_actuel, $ageRetraiteRawGrade)) {
+                    continue;
+                }
+
+                $gradeCible = $saved->grade_cible ?? ($promoInfo['grade_cible'] ?? '');
+                $fonctionNom = ($m->fonction_actuelle ?? null) ?: ($m->position_actuelle ?? '') ?: 'En fonction';
+                $isOfficier = $gMeta['is_officier'];
+                $categorieStatutaire = $gMeta['categorie'];
 
                 // Dates militaires et anciennetés
-                $datePromoObj = $m->date_derniere_promotion ? Carbon::parse($m->date_derniere_promotion) : null;
-                $dateEntreeObj = $m->date_entree_service ? Carbon::parse($m->date_entree_service) : null;
-                $dateNaissObj = $m->date_naissance ? Carbon::parse($m->date_naissance) : null;
+                $datePromoObj = !empty($m->date_derniere_promotion) ? Carbon::parse($m->date_derniere_promotion) : null;
+                $dateEntreeObj = !empty($m->date_entree_service) ? Carbon::parse($m->date_entree_service) : null;
+                $dateNaissObj = !empty($m->date_naissance) ? Carbon::parse($m->date_naissance) : null;
+                $dateMutationObj = !empty($m->date_mutation) ? Carbon::parse($m->date_mutation) : null;
 
                 $datePromoTexte = $datePromoObj ? $datePromoObj->format('d/m/Y') : '-';
                 $datePromoRaw = $datePromoObj ? $datePromoObj->format('Y-m-d') : '';
@@ -581,30 +632,47 @@ class AvancementController extends Controller
 
                 $dateNaissTexte = $dateNaissObj ? $dateNaissObj->format('d/m/Y') : '-';
                 $dateNaissRaw = $dateNaissObj ? $dateNaissObj->format('Y-m-d') : '';
-                $ageExactTexte = $this->formatAgeExact($dateNaissObj);
+                $ageExactTexte = $this->formatAgeExact($dateNaissObj, $today);
 
-                $ancGradeTexte = $m->anciennete_grade_detaillee ?: ($m->anciennete_grade ? $m->anciennete_grade . ' ans' : '-');
-                $ancServiceTexte = $m->anciennete_detaillee ?: ($m->anciennete ? $m->anciennete . ' ans' : '-');
+                $ancServiceAnnees = $dateEntreeObj ? (int) $dateEntreeObj->diffInYears($dateReference) : 0;
+                $ancGradeAnnees = $datePromoObj ? (int) $datePromoObj->diffInYears($dateReference) : $ancServiceAnnees;
+
+                if ($dateEntreeObj) {
+                    $diffEntree = $dateEntreeObj->diff($dateReference);
+                    $ancServiceTexte = ($diffEntree->y . ' ans ' . ($diffEntree->m > 0 ? $diffEntree->m . ' mois' : '')) ?: ($ancServiceAnnees ? $ancServiceAnnees . ' ans' : '-');
+                } else {
+                    $ancServiceTexte = '-';
+                }
+
+                $basePromoDiff = $datePromoObj ?? $dateEntreeObj;
+                if ($basePromoDiff) {
+                    $diffPromo = $basePromoDiff->diff($dateReference);
+                    $ancGradeTexte = ($diffPromo->y . ' ans ' . ($diffPromo->m > 0 ? $diffPromo->m . ' mois' : '')) ?: ($ancGradeAnnees ? $ancGradeAnnees . ' ans' : '-');
+                } else {
+                    $ancGradeTexte = '-';
+                }
 
                 // Calcul limite d'âge et retraite : si reste <= 1 an = -2 pts, si reste 2 ans = -1 pt, sinon 0
-                $ageRetraite = Grade::getRetraiteForGrade($gradeActuel);
+                $ageRetraite = $gMeta['age_retraite'];
                 $anneesRestantes = null;
                 $malusLimiteAgeDefaut = 0.0;
-                if ($ageRetraite && $m->date_naissance) {
-                    $anneeRetraite = Militaire::calculerAnneeRetraitePour($m->date_naissance, $gradeActuel, (int) $ageRetraite);
+                if ($ageRetraite && $dateNaissObj) {
+                    $anneeRetraite = Militaire::calculerAnneeRetraitePour($dateNaissRaw, $gradeActuel, (int) $ageRetraite);
                     $anneesRestantes = $anneeRetraite !== null ? max(0, $anneeRetraite - $annee) : null;
                     if ($anneesRestantes !== null && $anneesRestantes <= 1) {
                         $malusLimiteAgeDefaut = 2.0; // -2 pts
                     } elseif ($anneesRestantes === 2) {
                         $malusLimiteAgeDefaut = 1.0; // -1 pt
-                    } else {
-                        $malusLimiteAgeDefaut = 0.0;
                     }
                 }
 
-                $diplomesFormates = Distinctions::format($m->diplomes_academiques, Distinctions::LIEU_DIPLOME);
-                $decorationsFormatees = Distinctions::format($m->decorations, Distinctions::LIEU_DECORATION);
-                $certificatsFormates = $this->formatCertificats($m);
+                $diplomesFormates = Distinctions::format($m->diplomes_academiques ?? null, Distinctions::LIEU_DIPLOME);
+                $decorationsFormatees = Distinctions::format($m->decorations ?? null, Distinctions::LIEU_DECORATION);
+                $certificatsFormates = implode(', ', $certsByMilitaire[$mId] ?? []);
+                $rawPhoto = $m->photo ?? null;
+                $photoUrl = $rawPhoto
+                    ? ((str_starts_with($rawPhoto, 'http://') || str_starts_with($rawPhoto, 'https://')) ? $rawPhoto : asset('storage/' . $rawPhoto))
+                    : null;
 
                 // Notes (Officiers)
                 $ptsFonction = $saved ? (float) $saved->points_fonction_actuelle : 0.0;
@@ -633,11 +701,11 @@ class AvancementController extends Controller
                     'militaire_id' => $m->id,
                     'avancement_id' => $saved?->id,
                     'matricule' => $m->matricule,
-                    'mle_grm' => $m->mle_grm ?? '',
+                    'mle_grm' => '',
                     'nom' => $m->nom,
                     'prenom' => $m->prenom,
                     'nom_complet' => trim($m->nom . ' ' . $m->prenom),
-                    'photo_url' => $m->photo_url,
+                    'photo_url' => $photoUrl,
                     'grade_actuel' => $gradeActuel,
                     'grade_ordre' => $gradesHierarchy[$gradeActuel] ?? 0,
                     'grade_cible' => $gradeCible,
@@ -649,7 +717,7 @@ class AvancementController extends Controller
                     'date_promo_manquante' => $datePromoManquante,
                     'unite' => $m->unite ?? '',
                     'region' => $m->region ?? '',
-                    'date_mutation' => $m->date_mutation?->format('d/m/Y') ?? '',
+                    'date_mutation' => $dateMutationObj?->format('d/m/Y') ?? '',
                     'fonction_nom' => $fonctionNom,
                     'fonction_passee' => $m->fonction_passee ?? '',
                     'date_derniere_promotion' => $datePromoTexte,
@@ -660,14 +728,14 @@ class AvancementController extends Controller
                     'date_naissance_raw' => $dateNaissRaw,
                     'age_exact_texte' => $ageExactTexte,
                     'anciennete_grade_texte' => $ancGradeTexte,
-                    'anciennete_grade_annees' => $m->anciennete_grade ?? 0,
+                    'anciennete_grade_annees' => $ancGradeAnnees,
                     'anciennete_service_texte' => $ancServiceTexte,
-                    'anciennete_service_annees' => $m->anciennete ?? 0,
+                    'anciennete_service_annees' => $ancServiceAnnees,
                     'certificats_texte' => $certificatsFormates,
                     'diplomes_texte' => $diplomesFormates,
                     'decorations_texte' => $decorationsFormatees,
                     'message_eligibilite' => $msgElig,
-                    'age' => $m->age ?? 0,
+                    'age' => $dateNaissObj ? $dateNaissObj->age : 0,
                     'annees_restantes_retraite' => $anneesRestantes,
                     // Champs de notation éditables
                     'points_fonction_actuelle' => $ptsFonction,
@@ -821,12 +889,12 @@ class AvancementController extends Controller
         }
     }
 
-    protected function formatAgeExact(?Carbon $dateNaissance): string
+    protected function formatAgeExact(?Carbon $dateNaissance, ?Carbon $reference = null): string
     {
         if (!$dateNaissance) {
             return '-';
         }
-        $diff = $dateNaissance->diff(Carbon::now()->startOfDay());
+        $diff = $dateNaissance->diff($reference ?? Carbon::now()->startOfDay());
         $parts = [];
         if ($diff->y > 0) {
             $parts[] = $diff->y . ' an' . ($diff->y > 1 ? 's' : '');

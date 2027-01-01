@@ -384,6 +384,7 @@ class MilitaireController extends Controller
         $militaire->load('certificats');
 
         $this->verifierAlertes($militaire);
+        $this->planifierRechauffageCaches();
 
         $message = ($militaire->statut === 'retraité' && in_array(mb_strtolower(trim((string) $request->input('statut'))), Militaire::STATUTS_ACTIFS, true))
             ? 'Militaire ajouté avec le statut "Retraité" (limite d\'âge atteinte/dépassée).'
@@ -683,6 +684,8 @@ class MilitaireController extends Controller
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
+        $this->validerDatePromotionSiChangementGrade($request, $militaire, $validated['grade_actuel'] ?? null, $isCivil);
+
         $data = $this->extractData($request, $militaire);
         $this->validerChronologieCertificats($request, $data['date_entree_service'] ?? null);
 
@@ -699,6 +702,7 @@ class MilitaireController extends Controller
         $militaire->load('certificats');
 
         $this->verifierAlertes($militaire);
+        $this->planifierRechauffageCaches();
 
         // Enregistrer l'action dans le journal
         if (auth()->check()) {
@@ -722,7 +726,8 @@ class MilitaireController extends Controller
     {
         $nom_complet = $militaire->nom . ' ' . $militaire->prenom . ' (' . $militaire->matricule . ')';
         $militaire->delete();
-        
+        $this->planifierRechauffageCaches();
+
         // Enregistrer l'action dans le journal
         if (auth()->check()) {
             ActivityLog::create([
@@ -735,6 +740,72 @@ class MilitaireController extends Controller
         
         return redirect()->route('militaires.index')
             ->with('success', 'Militaire supprimé avec succès.');
+    }
+
+    private function validerDatePromotionSiChangementGrade(Request $request, Militaire $militaire, ?string $nouveauGradeInput, bool $isCivil = false): void
+    {
+        if ($isCivil) {
+            return;
+        }
+
+        $ancienGrade = trim((string) $militaire->grade_actuel);
+        $nouveauGrade = trim((string) ($nouveauGradeInput ?? ''));
+
+        if ($ancienGrade === '' || $nouveauGrade === '' || mb_strtolower($ancienGrade) === mb_strtolower($nouveauGrade)) {
+            return;
+        }
+
+        $oldGradeId = $militaire->grade_id ?: Grade::whereRaw('TRIM(LOWER(nom_grade)) = ?', [mb_strtolower($ancienGrade)])
+            ->orWhereRaw('TRIM(LOWER(code_grade)) = ?', [mb_strtolower($ancienGrade)])
+            ->value('id');
+        $newGradeId = Grade::whereRaw('TRIM(LOWER(nom_grade)) = ?', [mb_strtolower($nouveauGrade)])
+            ->orWhereRaw('TRIM(LOWER(code_grade)) = ?', [mb_strtolower($nouveauGrade)])
+            ->value('id');
+
+        if ($oldGradeId && $newGradeId && (int) $oldGradeId === (int) $newGradeId) {
+            return;
+        }
+
+        $nouvelleDatePromo = $request->filled('date_derniere_promotion')
+            ? Carbon::parse($request->input('date_derniere_promotion'))->format('Y-m-d')
+            : null;
+
+        if ($nouvelleDatePromo === null) {
+            throw ValidationException::withMessages([
+                'date_derniere_promotion' => "Vous avez changé le grade ({$ancienGrade} → {$nouveauGrade}) : la date de dernière promotion est obligatoire.",
+            ]);
+        }
+
+        $ancienneDatePromo = $militaire->date_derniere_promotion
+            ? Carbon::parse($militaire->date_derniere_promotion)->format('Y-m-d')
+            : null;
+
+        if ($ancienneDatePromo !== null && $nouvelleDatePromo === $ancienneDatePromo) {
+            throw ValidationException::withMessages([
+                'date_derniere_promotion' => "Vous avez changé le grade ({$ancienGrade} → {$nouveauGrade}) : veuillez renseigner la nouvelle date de promotion (l'ancienne date du " . Carbon::parse($ancienneDatePromo)->format('d/m/Y') . ' ne peut pas être conservée).',
+            ]);
+        }
+    }
+
+    private function planifierRechauffageCaches(): void
+    {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
+        $v = Militaire::getCacheVersion();
+        if (!Cache::add("v{$v}:avancements:warmup_done", 1, 1800)) {
+            return;
+        }
+
+        dispatch(function () {
+            try {
+                app(EligibiliteController::class)->getAllComputedData();
+                app(AvancementController::class)->buildCandidatesList((int) date('Y'));
+            } catch (\Throwable $e) {
+                // Silencieux pour ne jamais bloquer la réponse
+            }
+        })->afterResponse();
     }
 
     public function exportTemplate()

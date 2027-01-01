@@ -10,6 +10,7 @@ use App\Support\ReglesAvancement;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Inertia\Inertia;
 
@@ -122,13 +123,10 @@ class EligibiliteController extends Controller
         $nowYear = (int) $now->year;
         $retraiteCache = Grade::pluck('retraite_obligatoire', 'nom_grade')->all();
 
-        $militaires = Militaire::enActivite()
-            ->with([
-                'certificats' => function ($q) {
-                    $q->select('certificats.id', 'niveau_certificat');
-                },
-                'contratActif:id,militaire_id,statut,date_fin,date_debut',
-            ])
+        $militaires = Militaire::query()
+            ->enActivite()
+            ->whereNull('militaires.deleted_at')
+            ->toBase()
             ->select([
                 'id', 'uuid', 'matricule', 'nom', 'prenom', 'grade_actuel',
                 'date_entree_service', 'date_derniere_promotion',
@@ -139,11 +137,65 @@ class EligibiliteController extends Controller
             ->get();
 
         $militaireIds = $militaires->pluck('id')->all();
-        $alertesContrat = Alerte::whereIn('militaire_id', $militaireIds)
-            ->where('type_alerte', 'contrat')
-            ->where('est_vue', false)
-            ->pluck('message', 'militaire_id')
-            ->all();
+
+        $certsByMilitaire = [];
+        $certDatesByMilitaire = [];
+        $contratsByMilitaire = [];
+        $alertesContrat = [];
+
+        if (!empty($militaireIds)) {
+            $certRows = DB::table('certificat_militaire')
+                ->join('certificats', 'certificats.id', '=', 'certificat_militaire.certificat_id')
+                ->whereIn('certificat_militaire.militaire_id', $militaireIds)
+                ->whereNotNull('certificats.niveau_certificat')
+                ->where('certificats.niveau_certificat', '!=', '')
+                ->select('certificat_militaire.militaire_id', 'certificats.niveau_certificat', 'certificat_militaire.date_obtention')
+                ->get();
+
+            foreach ($certRows as $cr) {
+                $certsByMilitaire[$cr->militaire_id][] = $cr->niveau_certificat;
+                if (!empty($cr->date_obtention)) {
+                    $certDatesByMilitaire[$cr->militaire_id][$cr->niveau_certificat] = (string) $cr->date_obtention;
+                }
+            }
+
+            $contratRows = DB::table('contrats')
+                ->whereIn('militaire_id', $militaireIds)
+                ->where('statut', 'actif')
+                ->orderByDesc('date_debut')
+                ->select('militaire_id', 'statut', 'date_fin', 'date_debut')
+                ->get();
+
+            foreach ($contratRows as $cRow) {
+                if (!isset($contratsByMilitaire[$cRow->militaire_id])) {
+                    $contratsByMilitaire[$cRow->militaire_id] = $cRow;
+                }
+            }
+
+            $alertesContrat = Alerte::whereIn('militaire_id', $militaireIds)
+                ->where('type_alerte', 'contrat')
+                ->where('est_vue', false)
+                ->pluck('message', 'militaire_id')
+                ->all();
+        }
+
+        $nowYmd = [$now->year, $now->month, $now->day];
+        $completedYearsNow = static function (?string $dateStr) use ($nowYmd): int {
+            if (!$dateStr) {
+                return 0;
+            }
+            $y = (int) substr($dateStr, 0, 4);
+            $mo = (int) substr($dateStr, 5, 2);
+            $d = (int) substr($dateStr, 8, 2);
+            if ($y <= 0) {
+                return 0;
+            }
+            $years = $nowYmd[0] - $y;
+            if ($nowYmd[1] < $mo || ($nowYmd[1] === $mo && $nowYmd[2] < $d)) {
+                $years--;
+            }
+            return max(0, $years);
+        };
 
         $makeMilitaireInfo = function ($m, $grade) {
             return [
@@ -165,22 +217,23 @@ class EligibiliteController extends Controller
         $formationCounts = [];
         $gradeCounts = [];
 
+        $gradesContrats = [
+            'Soldat 2', 'Soldat 1', 'Caporal', 'Caporal-chef',
+            'Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major',
+            'Sapeur 1ère classe',
+        ];
+
         foreach ($militaires as $m) {
             $grade = $m->grade_actuel;
             $hasAntecedents = ($m->antecedent_judiciaire || $m->antecedent_disciplinaire);
             $conditionsBase = !$hasAntecedents;
 
-            $dNaissance = $m->date_naissance;
-            $dEntree = $m->date_entree_service;
-            $dPromo = $m->date_derniere_promotion;
+            $dNaissance = $m->date_naissance ? (string) $m->date_naissance : null;
+            $dEntree = $m->date_entree_service ? (string) $m->date_entree_service : null;
+            $dPromo = $m->date_derniere_promotion ? (string) $m->date_derniere_promotion : null;
 
-            $certs = $m->certificats->pluck('niveau_certificat')->filter()->values()->all();
-            $certDates = [];
-            foreach ($m->certificats as $certItem) {
-                if ($certItem->niveau_certificat && !empty($certItem->pivot?->date_obtention)) {
-                    $certDates[$certItem->niveau_certificat] = (string) $certItem->pivot->date_obtention;
-                }
-            }
+            $certs = $certsByMilitaire[$m->id] ?? [];
+            $certDates = $certDatesByMilitaire[$m->id] ?? [];
 
             // 1. PROMOTIONS
             $promo = ReglesAvancement::evaluerPromotion(
@@ -190,7 +243,8 @@ class EligibiliteController extends Controller
                 $dEntree,
                 $dPromo,
                 $refDate,
-                $conditionsBase
+                $conditionsBase,
+                $now
             );
 
             if ($promo) {
@@ -237,7 +291,8 @@ class EligibiliteController extends Controller
                 $dPromo,
                 $refDate,
                 $conditionsBase,
-                (bool) $m->a_permis_conduire
+                (bool) $m->a_permis_conduire,
+                $now
             );
 
             foreach ($eligibleFormations as $f) {
@@ -264,59 +319,50 @@ class EligibiliteController extends Controller
 
             // 3. RETRAITES (Optimisation : calcul uniquement pour les militaires proches de la retraite)
             $ageRetraite = $retraiteCache[$grade] ?? null;
-            if ($ageRetraite && $m->date_naissance) {
-                $anneeRetraite = Militaire::calculerAnneeRetraitePour($m->date_naissance, $grade, (int) $ageRetraite);
+            if ($ageRetraite && $dNaissance) {
+                $anneeRetraite = Militaire::calculerAnneeRetraitePour($dNaissance, $grade, (int) $ageRetraite);
                 if ($anneeRetraite !== null && $anneeRetraite >= $nowYear - 1 && $anneeRetraite <= $nowYear + 1) {
-                    $dRetraite = $m->calculerDateRetraite();
-                    if ($dRetraite) {
-                        $diffJours = $now->diffInDays($dRetraite, false);
-                        $moisRestants = (int) floor($diffJours / 30);
-                        if ($moisRestants <= 12 && $diffJours >= 0) {
-                            $allRetraites[] = [
-                                'militaire' => $makeMilitaireInfo($m, $grade),
-                                'date_retraite' => $dRetraite->format('Y-m-d'),
-                                'date_retraite_formatted' => $dRetraite->format('d/m/Y'),
-                                'mois_restants' => $moisRestants,
-                            ];
-                        }
+                    $dRetraite = Carbon::parse($dNaissance)->addYears((int) $ageRetraite);
+                    if ($dRetraite->month === 12 && $dRetraite->day === 31) {
+                        $dRetraite->addDay();
+                    }
+                    $diffJours = $now->diffInDays($dRetraite, false);
+                    $moisRestants = (int) floor($diffJours / 30);
+                    if ($moisRestants <= 12 && $diffJours >= 0) {
+                        $allRetraites[] = [
+                            'militaire' => $makeMilitaireInfo($m, $grade),
+                            'date_retraite' => $dRetraite->format('Y-m-d'),
+                            'date_retraite_formatted' => $dRetraite->format('d/m/Y'),
+                            'mois_restants' => $moisRestants,
+                        ];
                     }
                 }
             }
 
             // 4. CONTRATS
-            // 4. CONTRATS
             $hasContratAlerte = isset($alertesContrat[$m->id]);
             $isEligibleContrat = $hasContratAlerte;
+            $cActif = $contratsByMilitaire[$m->id] ?? null;
+            $cDateFinObj = ($cActif && !empty($cActif->date_fin)) ? Carbon::parse($cActif->date_fin) : null;
+            $anneesServiceContrat = $completedYearsNow($dEntree);
 
-            if (!$isEligibleContrat && $conditionsBase && $m->estEnActivite()) {
-                $gradesContrats = [
-                    'Soldat 2', 'Soldat 1', 'Caporal', 'Caporal-chef',
-                    'Sergent', 'Sergent-Chef', 'Adjudant', 'Adjudant-Chef', 'Major',
-                    'Sapeur 1ère classe'
-                ];
-                if (in_array($grade, $gradesContrats)) {
-                    $cActif = $m->contratActif;
-                    // Éligible au renouvellement si sans contrat actif ou contrat finissant dans <= 6 mois (ou expiré)
-                    if (!$cActif || !$cActif->date_fin || !$cActif->date_fin->isFuture() || $cActif->date_fin->diffInDays($now) <= 180) {
-                        $anneesServiceContrat = $dEntree ? (int) floor($dEntree->diffInYears($now)) : 0;
-                        if (!$dEntree || $anneesServiceContrat >= 5) {
-                            $isEligibleContrat = true;
-                        }
+            if (!$isEligibleContrat && $conditionsBase && in_array($grade, $gradesContrats, true)) {
+                if (!$cDateFinObj || !$cDateFinObj->isFuture() || $cDateFinObj->diffInDays($now) <= 180) {
+                    if (!$dEntree || $anneesServiceContrat >= 5) {
+                        $isEligibleContrat = true;
                     }
                 }
             }
 
             if ($isEligibleContrat) {
-                $contratActif = $m->contratActif;
-                $anneesService = $dEntree ? (int) floor($dEntree->diffInYears($now)) : 0;
-                $msgContrat = $alertesContrat[$m->id] ?? ($anneesService > 0 
-                    ? "Renouvellement de contrat requis pour {$m->prenom} {$m->nom} ({$anneesService} ans de service) - Grade: {$grade}"
+                $msgContrat = $alertesContrat[$m->id] ?? ($anneesServiceContrat > 0
+                    ? "Renouvellement de contrat requis pour {$m->prenom} {$m->nom} ({$anneesServiceContrat} ans de service) - Grade: {$grade}"
                     : "Régularisation / Renouvellement de contrat requis pour {$m->prenom} {$m->nom} (sans contrat actif) - Grade: {$grade}");
                 $allContrats[] = [
                     'militaire' => $makeMilitaireInfo($m, $grade),
-                    'annees_service' => $anneesService,
-                    'statut_contrat' => $contratActif ? 'actif' : 'sans contrat',
-                    'date_echeance' => $contratActif?->date_fin?->format('Y-m-d'),
+                    'annees_service' => $anneesServiceContrat,
+                    'statut_contrat' => $cActif ? 'actif' : 'sans contrat',
+                    'date_echeance' => $cDateFinObj?->format('Y-m-d'),
                     'message' => $msgContrat,
                 ];
             }

@@ -64,6 +64,26 @@ const progress = computed(() => {
     return ((currentStep.value + 1) / steps.length) * 100;
 });
 
+const toYmdLocal = (dateVal) => {
+    if (!dateVal) return '';
+    if (typeof dateVal === 'string') return dateVal.slice(0, 10);
+    const d = new Date(dateVal);
+    if (isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
+
+const initialGradeActuel = (props.militaire?.grade_actuel || '').trim();
+const initialDatePromoYmd = toYmdLocal(props.militaire?.date_derniere_promotion);
+
+const gradeHasChanged = computed(() => {
+    if (form.type_personnel === 'civil') return false;
+    const cur = (form.grade_actuel || '').trim();
+    return initialGradeActuel !== '' && cur !== '' && cur.toLowerCase() !== initialGradeActuel.toLowerCase();
+});
+
 const validateStep = (stepIndex) => {
     stepErrors[stepIndex] = {};
     let isValid = true;
@@ -118,6 +138,28 @@ const validateStep = (stepIndex) => {
                 detail: 'Veuillez renseigner la Date d\'entrée en service (engagement).',
                 life: 4000
             });
+        }
+        if (gradeHasChanged.value) {
+            const curPromoYmd = toYmdLocal(form.date_derniere_promotion);
+            if (!curPromoYmd) {
+                stepErrors[1].date_derniere_promotion = 'Grade modifié : la date de dernière promotion est obligatoire.';
+                isValid = false;
+                toast.add({
+                    severity: 'warn',
+                    summary: 'Date de promotion requise',
+                    detail: 'Vous avez changé le grade : veuillez renseigner la nouvelle date de dernière promotion.',
+                    life: 5000
+                });
+            } else if (initialDatePromoYmd && curPromoYmd === initialDatePromoYmd) {
+                stepErrors[1].date_derniere_promotion = 'Grade modifié : veuillez saisir la nouvelle date de promotion (l\'ancienne date ne peut pas être conservée).';
+                isValid = false;
+                toast.add({
+                    severity: 'warn',
+                    summary: 'Date de promotion à actualiser',
+                    detail: 'Le grade a changé : veuillez modifier la date de dernière promotion.',
+                    life: 5000
+                });
+            }
         }
     } else if (stepIndex === 2) {
         if (form.type_personnel === 'civil') {
@@ -557,6 +599,25 @@ watch(() => form.grade_actuel, (newGrade, oldGrade) => {
             if (cat) form.categorie = cat;
         }
     }
+
+    if (oldGrade !== undefined && oldGrade !== null && oldGrade !== newGrade) {
+        const curYmd = toYmdLocal(form.date_derniere_promotion);
+        if (newGrade.trim().toLowerCase() !== initialGradeActuel.toLowerCase()) {
+            if (initialDatePromoYmd && curYmd === initialDatePromoYmd) {
+                form.date_derniere_promotion = null;
+            }
+        } else if (!curYmd && initialDatePromoYmd) {
+            form.date_derniere_promotion = parsePropDate(props.militaire.date_derniere_promotion);
+            delete stepErrors[1].date_derniere_promotion;
+        }
+    }
+});
+
+watch(() => form.date_derniere_promotion, (val) => {
+    const ymd = toYmdLocal(val);
+    if (ymd && (!initialDatePromoYmd || ymd !== initialDatePromoYmd || !gradeHasChanged.value)) {
+        delete stepErrors[1].date_derniere_promotion;
+    }
 });
 
 // Synchronisation légère Statut -> Position administrative (sans jamais forcer le statut depuis la position :
@@ -709,6 +770,11 @@ const formatDateForServer = (date) => {
 };
 
 const submitForm = () => {
+    if (gradeHasChanged.value && !validateStep(1)) {
+        currentStep.value = 1;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+    }
     // Valider la dernière étape (étape 2) avant de soumettre
     if (!validateStep(2)) return;
 
@@ -1389,8 +1455,16 @@ const cancel = () => {
                                     <div v-if="form.type_personnel !== 'civil'" class="field">
                                         <label for="date_derniere_promotion" class="block text-sm font-semibold text-gray-700 mb-1">
                                             Date dernière promotion
+                                            <span v-if="gradeHasChanged" class="text-red-500 font-bold">*</span>
                                         </label>
-                                        <DatePicker id="date_derniere_promotion" v-model="form.date_derniere_promotion" dateFormat="dd/mm/yy" showIcon class="w-full" />
+                                        <DatePicker id="date_derniere_promotion" v-model="form.date_derniere_promotion" dateFormat="dd/mm/yy" showIcon class="w-full"
+                                                    :class="{ 'p-invalid': errors.date_derniere_promotion || stepErrors[1].date_derniere_promotion }" />
+                                        <small v-if="errors.date_derniere_promotion || stepErrors[1].date_derniere_promotion" class="text-red-500 font-medium block mt-1">
+                                            {{ errors.date_derniere_promotion || stepErrors[1].date_derniere_promotion }}
+                                        </small>
+                                        <small v-else-if="gradeHasChanged" class="text-amber-700 font-medium block mt-1">
+                                            Grade modifié ({{ initialGradeActuel }} → {{ form.grade_actuel }}) : veuillez saisir la nouvelle date de promotion.
+                                        </small>
                                     </div>
 
                                     <!-- Origine de formation -->

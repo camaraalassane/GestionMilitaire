@@ -18,6 +18,8 @@ const props = defineProps({
             total_candidats: 0,
             total_officiers: 0,
             total_sous_officiers: 0,
+            total_sous_officiers_statutaires: 0,
+            total_sous_officiers_sans_diplome: 0,
             total_grades_officiers: 0,
             total_grades_sous_officiers: 0,
             total_enregistres: 0
@@ -29,6 +31,7 @@ const props = defineProps({
 const activeTab = ref(props.initialTab || 'officiers');
 const currentAnnee = ref(props.selectedAnnee);
 const currentGrade = ref(props.selectedGrade || 'all');
+const currentCritere = ref('all'); // 'all' | 'statutaire' | 'sans_diplome'
 const searchQuery = ref(props.search);
 const saving = ref(false);
 const hasUnsavedChanges = ref(false);
@@ -229,6 +232,12 @@ const filteredCandidates = computed(() => {
         list = list.filter(c => (c.grade_actuel || '') === currentGrade.value);
     }
 
+    if (activeTab.value === 'sous_officiers' && currentCritere.value !== 'all') {
+        list = currentCritere.value === 'statutaire'
+            ? list.filter(c => !!c.diplome_requis_valide)
+            : list.filter(c => !c.diplome_requis_valide);
+    }
+
     if (searchQuery.value) {
         const q = searchQuery.value.toLowerCase().trim();
         list = list.filter(c =>
@@ -381,7 +390,8 @@ const exportExcel = async () => {
         const params = new URLSearchParams({
             annee: currentAnnee.value,
             grade: currentGrade.value,
-            tab: activeTab.value
+            tab: activeTab.value,
+            critere: activeTab.value === 'sous_officiers' ? currentCritere.value : 'all'
         });
         const url = `/avancements/export?${params.toString()}`;
         const response = await fetch(url);
@@ -401,7 +411,8 @@ const exportExcel = async () => {
         const params = new URLSearchParams({
             annee: currentAnnee.value,
             grade: currentGrade.value,
-            tab: activeTab.value
+            tab: activeTab.value,
+            critere: activeTab.value === 'sous_officiers' ? currentCritere.value : 'all'
         });
         window.open(`/avancements/export?${params.toString()}`, '_blank');
     } finally {
@@ -577,6 +588,12 @@ const printTable = () => {
                             <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200">
                                 <i class="pi pi-users text-sky-700 text-xs"></i>
                                 <span>{{ activeTab === 'officiers' ? stats.total_officiers : stats.total_sous_officiers }} éligible(s)</span>
+                                <span v-if="activeTab === 'sous_officiers'" class="text-[10px] px-1.5 py-0.2 rounded bg-white text-emerald-700 border border-emerald-200 font-bold" title="Toutes conditions remplies (diplôme requis inclus)">
+                                    {{ stats.total_sous_officiers_statutaires ?? 0 }} diplômé(s)
+                                </span>
+                                <span v-if="activeTab === 'sous_officiers' && (stats.total_sous_officiers_sans_diplome ?? 0) > 0" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold" title="2e critère : ancienneté et âge OK, sans diplôme requis (classés en fin de grade)">
+                                    {{ stats.total_sous_officiers_sans_diplome }} sans diplôme
+                                </span>
                                 <span class="text-[10px] px-1.5 py-0.2 rounded bg-white text-sky-800 border border-sky-200 font-extrabold">
                                     Session {{ currentAnnee }}
                                 </span>
@@ -602,6 +619,17 @@ const printTable = () => {
                                 <option v-for="g in activeAvailableGrades" :key="g" :value="g">
                                     {{ g }}
                                 </option>
+                            </select>
+                        </div>
+
+                        <!-- Filtre par Critère (Uniquement Sous-Officiers) -->
+                        <div v-if="activeTab === 'sous_officiers'" class="flex items-center gap-1.5">
+                            <label for="avancement-critere-filter" class="text-xs font-bold text-slate-600 uppercase">Critère :</label>
+                            <select id="avancement-critere-filter" v-model="currentCritere" @change="currentPage = 1"
+                                class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:ring-2 focus:ring-sky-500">
+                                <option value="all">Tous (Diplômés puis sans diplôme)</option>
+                                <option value="statutaire">Statutaires (Avec diplôme)</option>
+                                <option value="sans_diplome">2e critère (Sans diplôme)</option>
                             </select>
                         </div>
 
@@ -797,7 +825,7 @@ const printTable = () => {
                                 <tr v-for="item in group" :key="item.militaire_id"
                                     :class="[
                                         'transition-colors hover:bg-slate-50/80',
-                                        item.rang === 1 ? 'bg-amber-50/40 font-medium' : ''
+                                        !item.diplome_requis_valide ? 'bg-amber-50/35' : (item.rang === 1 ? 'bg-sky-50/40 font-medium' : '')
                                     ]">
                                     <!-- Rang dans le grade -->
                                     <td class="py-2 px-1 text-center whitespace-nowrap">
@@ -835,6 +863,9 @@ const printTable = () => {
                                                 </div>
                                                 <div class="text-[9px] text-slate-500 font-mono truncate">
                                                     Mle: <span class="font-bold text-slate-700">{{ item.matricule }}</span>
+                                                </div>
+                                                <div v-if="item.age_exact_texte && item.age_exact_texte !== '-'" class="text-[9px] text-sky-800 font-semibold truncate" :title="'Né(e) le ' + item.date_naissance">
+                                                    Âge: {{ item.age_exact_texte }} <span class="text-slate-400">({{ item.date_naissance }})</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1051,7 +1082,7 @@ const printTable = () => {
                                                 GRADE : <span class="uppercase font-extrabold text-slate-950">{{ gradeName }}</span>
                                             </span>
                                             <span class="text-[11px] bg-slate-200 text-slate-800 px-2.5 py-0.5 rounded-full font-semibold print:text-[9px]">
-                                                {{ group.length }} candidat(s) classé(s) par ancienneté
+                                                {{ group.filter(x => x.diplome_requis_valide).length }} statutaire(s) · {{ group.filter(x => !x.diplome_requis_valide).length }} sans diplôme (en dernier)
                                             </span>
                                         </div>
                                     </td>
@@ -1061,7 +1092,7 @@ const printTable = () => {
                                 <tr v-for="item in group" :key="item.militaire_id"
                                     :class="[
                                         'transition-colors hover:bg-slate-50/80',
-                                        item.rang === 1 ? 'bg-amber-50/40 font-medium' : ''
+                                        !item.diplome_requis_valide ? 'bg-amber-50/35' : (item.rang === 1 ? 'bg-sky-50/40 font-medium' : '')
                                     ]">
                                     <!-- Rang dans le grade -->
                                     <td class="py-2.5 px-1 text-center whitespace-nowrap">
@@ -1099,6 +1130,9 @@ const printTable = () => {
                                                 </div>
                                                 <div class="text-[9px] text-slate-500 font-mono truncate">
                                                     Mle: <span class="font-bold text-slate-700">{{ item.matricule }}</span>
+                                                </div>
+                                                <div v-if="item.age_exact_texte && item.age_exact_texte !== '-'" class="text-[9px] text-sky-800 font-semibold truncate" :title="'Né(e) le ' + item.date_naissance">
+                                                    Âge: {{ item.age_exact_texte }} <span class="text-slate-400">({{ item.date_naissance }})</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1157,8 +1191,15 @@ const printTable = () => {
 
                                     <!-- Statut Éligibilité -->
                                     <td class="py-2.5 px-2 text-center overflow-hidden">
-                                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-300 truncate max-w-full" :title="item.message_eligibilite">
-                                            {{ item.message_eligibilite }}
+                                        <span v-if="item.diplome_requis_valide"
+                                            class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 truncate max-w-full"
+                                            :title="item.message_eligibilite">
+                                            Statutaire · {{ item.message_eligibilite }}
+                                        </span>
+                                        <span v-else
+                                            class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 truncate max-w-full"
+                                            :title="item.message_eligibilite">
+                                            Sans {{ item.diplome_manquant || 'diplôme' }} (2e crit.)
                                         </span>
                                     </td>
                                 </tr>

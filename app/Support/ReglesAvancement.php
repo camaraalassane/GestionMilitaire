@@ -225,6 +225,141 @@ class ReglesAvancement
     }
 
     /**
+     * Évalue la promotion pour le Tableau d'Avancement uniquement :
+     * retourne d'abord les candidats remplissant toutes les conditions (diplôme inclus),
+     * puis en 2e critère les Sous-Officiers & Militaires du Rang remplissant toutes les
+     * conditions d'ancienneté et d'âge mais sans le diplôme requis (classés en dernier).
+     *
+     * @param  array<int, string>  $certs
+     * @return array{grade_cible: string, date_anciennete: ?Carbon, detail: string, diplome_requis_valide: bool, diplome_manquant: ?string}|null
+     */
+    public static function evaluerPromotionPourAvancement(
+        ?string $gradeActuel,
+        array $certs,
+        ?Carbon $dNaissance,
+        ?Carbon $dEntree,
+        ?Carbon $dPromo,
+        Carbon $refDate,
+        bool $conditionsBase,
+        ?Carbon $ageRefDate = null
+    ): ?array {
+        $statutaire = self::evaluerPromotion(
+            $gradeActuel,
+            $certs,
+            $dNaissance,
+            $dEntree,
+            $dPromo,
+            $refDate,
+            $conditionsBase,
+            $ageRefDate
+        );
+
+        if ($statutaire !== null) {
+            return $statutaire + [
+                'diplome_requis_valide' => true,
+                'diplome_manquant' => null,
+            ];
+        }
+
+        $grade = self::normaliserGrade($gradeActuel);
+        if (!$conditionsBase || \App\Models\Grade::isOfficier($grade)) {
+            return null;
+        }
+
+        $ancGrade = $dPromo
+            ? (int) $dPromo->diffInYears($refDate)
+            : ($dEntree ? (int) $dEntree->diffInYears($refDate) : 0);
+        $ancTotale = $dEntree ? (int) $dEntree->diffInYears($refDate) : 0;
+        $age = $dNaissance
+            ? (int) ($ageRefDate ? $dNaissance->diffInYears($ageRefDate) : $dNaissance->age)
+            : null;
+
+        switch ($grade) {
+            case 'Soldat 2':
+            case 'Soldat 1':
+                if ($ancTotale >= 5) {
+                    return [
+                        'grade_cible' => 'Caporal',
+                        'date_anciennete' => $dEntree?->copy()->addYears(5),
+                        'detail' => 'Sans diplôme (CAT1 manquant)',
+                        'diplome_requis_valide' => false,
+                        'diplome_manquant' => 'CAT1',
+                    ];
+                }
+                return null;
+
+            case 'Caporal':
+                if ($age === null || $ancGrade < 3) {
+                    return null;
+                }
+                $date3Ans = self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3);
+                if ($age < 47) {
+                    return [
+                        'grade_cible' => 'Sergent',
+                        'date_anciennete' => $date3Ans,
+                        'detail' => 'Sans diplôme (CAT2 manquant)',
+                        'diplome_requis_valide' => false,
+                        'diplome_manquant' => 'CAT2',
+                    ];
+                }
+                return [
+                    'grade_cible' => 'Caporal-chef',
+                    'date_anciennete' => $date3Ans,
+                    'detail' => 'Sans diplôme (CAT1 manquant) · âge ≥ 47 ans',
+                    'diplome_requis_valide' => false,
+                    'diplome_manquant' => 'CAT1',
+                ];
+
+            case 'Adjudant-Chef':
+                if ($age === null || $ancGrade < 3) {
+                    return null;
+                }
+                if ($age >= 45) {
+                    return [
+                        'grade_cible' => 'Adjudant-Chef major',
+                        'date_anciennete' => self::maxDates([
+                            $dPromo?->copy()->addYears(3),
+                            $dNaissance->copy()->addYears(45),
+                        ]),
+                        'detail' => 'Sans diplôme (BA2 manquant) · âge ≥ 45 ans',
+                        'diplome_requis_valide' => false,
+                        'diplome_manquant' => 'BA2',
+                    ];
+                }
+                if ($ancTotale >= 15) {
+                    return [
+                        'grade_cible' => 'Sous-lieutenant',
+                        'date_anciennete' => self::maxDates([
+                            $dPromo?->copy()->addYears(3),
+                            $dEntree?->copy()->addYears(15),
+                        ]),
+                        'detail' => 'Sans diplôme (BA2 manquant) · 15 ans service',
+                        'diplome_requis_valide' => false,
+                        'diplome_manquant' => 'BA2',
+                    ];
+                }
+                return null;
+
+            case 'Adjudant-Chef major':
+                if ($ancGrade >= 2 && $ancTotale >= 15) {
+                    return [
+                        'grade_cible' => 'Sous-lieutenant',
+                        'date_anciennete' => self::maxDates([
+                            $dPromo?->copy()->addYears(2),
+                            $dEntree?->copy()->addYears(15),
+                        ]),
+                        'detail' => 'Sans diplôme (BA2 manquant) · 15 ans service',
+                        'diplome_requis_valide' => false,
+                        'diplome_manquant' => 'BA2',
+                    ];
+                }
+                return null;
+        }
+
+        return null;
+    }
+
+    /**
      * Évalue les formations éligibles en tenant compte du dernier diplôme obtenu.
      *
      * @param  array<int, string>  $certs

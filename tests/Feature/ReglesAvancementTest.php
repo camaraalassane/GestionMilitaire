@@ -381,4 +381,79 @@ class ReglesAvancementTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_second_critere_sans_diplome_uniquement_dans_avancement_trie_par_age(): void
+    {
+        $cat2 = Certificat::create(['nom_certificat' => 'CAT2', 'niveau_certificat' => 'CAT2']);
+        $y = Carbon::now()->year;
+
+        // 1. Caporal jeune mais AVEC CAT2 -> doit passer rang 1 (statutaire)
+        $cplAvecCat2 = Militaire::create([
+            'matricule' => 'CPL-AVEC-CAT2',
+            'nom' => 'DIALLO',
+            'prenom' => 'JeuneDiplome',
+            'date_naissance' => ($y - 30) . '-05-10',
+            'date_entree_service' => ($y - 8) . '-01-01',
+            'date_derniere_promotion' => ($y - 3) . '-01-01',
+            'grade_actuel' => 'Caporal',
+            'statut' => 'actif',
+        ]);
+        $cplAvecCat2->certificats()->attach($cat2->id);
+
+        // 2. Caporal SANS CAT2 plus âgé (41 ans) -> rang 2 (2e critère, devant le 36 ans même si promo plus récente)
+        Militaire::create([
+            'matricule' => 'CPL-SANS-41',
+            'nom' => 'KONE',
+            'prenom' => 'Age41',
+            'date_naissance' => ($y - 41) . '-02-15',
+            'date_entree_service' => ($y - 12) . '-01-01',
+            'date_derniere_promotion' => ($y - 3) . '-01-01',
+            'grade_actuel' => 'Caporal',
+            'statut' => 'actif',
+        ]);
+
+        // 3. Caporal SANS CAT2 moins âgé (36 ans) avec promo plus ancienne -> rang 3 (car tri âge d'abord)
+        Militaire::create([
+            'matricule' => 'CPL-SANS-36',
+            'nom' => 'TRAORE',
+            'prenom' => 'Age36',
+            'date_naissance' => ($y - 36) . '-02-15',
+            'date_entree_service' => ($y - 15) . '-01-01',
+            'date_derniere_promotion' => ($y - 6) . '-01-01',
+            'grade_actuel' => 'Caporal',
+            'statut' => 'actif',
+        ]);
+
+        // 4. Soldat 1 SANS CAT1 avec < 5 ans de service -> NE doit PAS apparaître (conditions intactes)
+        Militaire::create([
+            'matricule' => 'S1-SANS-3ANS',
+            'nom' => 'SOW',
+            'prenom' => 'TroisAns',
+            'date_naissance' => ($y - 35) . '-01-01',
+            'date_entree_service' => ($y - 3) . '-01-01',
+            'date_derniere_promotion' => ($y - 1) . '-01-01',
+            'grade_actuel' => 'Soldat 1',
+            'statut' => 'actif',
+        ]);
+
+        // A. Avancements inclut diplômé en rang 1, puis sans diplôme triés par âge décroissant
+        $candidates = collect(app(AvancementController::class)->buildCandidatesList($y));
+        $caporaux = $candidates->where('grade_actuel', 'Caporal')->values();
+
+        $this->assertSame(['CPL-AVEC-CAT2', 'CPL-SANS-41', 'CPL-SANS-36'], $caporaux->pluck('matricule')->all());
+        $this->assertSame([1, 2, 3], $caporaux->pluck('rang')->all());
+        $this->assertTrue($caporaux[0]['diplome_requis_valide']);
+        $this->assertFalse($caporaux[1]['diplome_requis_valide']);
+        $this->assertSame('CAT2', $caporaux[1]['diplome_manquant']);
+        $this->assertFalse($caporaux[2]['diplome_requis_valide']);
+        $this->assertNull($candidates->firstWhere('matricule', 'S1-SANS-3ANS'));
+
+        // B. Éligibilités NE contient QUE le diplômé (2e critère réservé à /avancements)
+        $eligPromos = collect(app(EligibiliteController::class)->getAllComputedData()['promotions'])
+            ->pluck('militaire.matricule')
+            ->all();
+        $this->assertContains('CPL-AVEC-CAT2', $eligPromos);
+        $this->assertNotContains('CPL-SANS-41', $eligPromos);
+        $this->assertNotContains('CPL-SANS-36', $eligPromos);
+    }
 }

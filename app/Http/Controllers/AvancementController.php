@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Distinctions;
+use App\Support\ReglesAvancement;
 use App\Models\Militaire;
 use App\Models\Avancement;
 use App\Models\Grade;
@@ -62,7 +63,10 @@ class AvancementController extends Controller
         $gradesSousOfficiers = $sortGradesDesc($availableGradesSousOfficiers);
 
         $countOfficiers = count(array_filter($candidates, fn($c) => !empty($c['is_officier'])));
-        $countSousOfficiers = count(array_filter($candidates, fn($c) => empty($c['is_officier'])));
+        $sousOfficiersList = array_filter($candidates, fn($c) => empty($c['is_officier']));
+        $countSousOfficiers = count($sousOfficiersList);
+        $countSousOfficiersStatutaires = count(array_filter($sousOfficiersList, fn($c) => !empty($c['diplome_requis_valide'])));
+        $countSousOfficiersSansDiplome = $countSousOfficiers - $countSousOfficiersStatutaires;
 
         return Inertia::render('Avancements/Index', [
             'candidates' => $candidates,
@@ -76,6 +80,8 @@ class AvancementController extends Controller
                 'total_candidats' => count($candidates),
                 'total_officiers' => $countOfficiers,
                 'total_sous_officiers' => $countSousOfficiers,
+                'total_sous_officiers_statutaires' => $countSousOfficiersStatutaires,
+                'total_sous_officiers_sans_diplome' => $countSousOfficiersSansDiplome,
                 'total_grades_officiers' => count($gradesOfficiers),
                 'total_grades_sous_officiers' => count($gradesSousOfficiers),
                 'total_enregistres' => count(array_filter($candidates, fn($c) => !empty($c['est_enregistre']))),
@@ -198,11 +204,20 @@ class AvancementController extends Controller
         $annee = (int) $request->input('annee', date('Y'));
         $gradeFiltre = $request->input('grade', 'all');
         $tab = $request->input('tab', 'all'); // 'officiers', 'sous_officiers', 'all'
+        $critere = $request->input('critere', 'all'); // 'all', 'statutaire', 'sans_diplome'
 
         $candidates = $this->buildCandidatesList($annee);
 
         if (!empty($gradeFiltre) && $gradeFiltre !== 'all') {
             $candidates = array_values(array_filter($candidates, fn($c) => ($c['grade_actuel'] ?? '') === $gradeFiltre));
+        }
+
+        if ($tab === 'sous_officiers') {
+            if ($critere === 'statutaire') {
+                $candidates = array_values(array_filter($candidates, fn($c) => !empty($c['diplome_requis_valide'])));
+            } elseif ($critere === 'sans_diplome') {
+                $candidates = array_values(array_filter($candidates, fn($c) => empty($c['diplome_requis_valide'])));
+            }
         }
 
         $suffix = '';
@@ -439,7 +454,55 @@ class AvancementController extends Controller
                 $mId = $promo['militaire']['id'] ?? null;
                 if ($mId) {
                     $promoMilitaireIds[] = $mId;
-                    $promotionsMap[$mId] = $promo;
+                    $promotionsMap[$mId] = $promo + [
+                        'diplome_requis_valide' => true,
+                        'diplome_manquant' => null,
+                    ];
+                }
+            }
+
+            // 1b. Second critère (uniquement pour Tableau d'Avancement Sous-Officiers & Rang) :
+            // candidats remplissant les conditions d'ancienneté et d'âge sans le diplôme requis.
+            $refDate = Carbon::create($annee, 12, 31, 23, 59, 59);
+            $gradesAvecDiplomeRequis = [
+                'Soldat 2', 'Soldat 1', 'Sapeur 1ère classe',
+                'Caporal',
+                'Adjudant-Chef', 'Adjudant-chef',
+                'Adjudant-Chef major', 'Adjudant-chef major', 'Adjudant-Chef Major', 'Major',
+            ];
+
+            $candidatsSecondCritere = Militaire::enActivite()
+                ->whereNull('date_deces')
+                ->whereIn('grade_actuel', $gradesAvecDiplomeRequis)
+                ->when(!empty($promoMilitaireIds), fn($q) => $q->whereNotIn('id', $promoMilitaireIds))
+                ->select([
+                    'id', 'grade_actuel', 'date_naissance', 'date_entree_service',
+                    'date_derniere_promotion', 'antecedent_judiciaire', 'antecedent_disciplinaire',
+                ])
+                ->get();
+
+            foreach ($candidatsSecondCritere as $cand) {
+                if ($cand->estRetraiteDepassee()) {
+                    continue;
+                }
+                $conditionsBase = !$cand->antecedent_judiciaire && !$cand->antecedent_disciplinaire;
+                $eval = ReglesAvancement::evaluerPromotionPourAvancement(
+                    $cand->grade_actuel,
+                    [],
+                    $cand->date_naissance,
+                    $cand->date_entree_service,
+                    $cand->date_derniere_promotion,
+                    $refDate,
+                    $conditionsBase
+                );
+                if ($eval && empty($eval['diplome_requis_valide'])) {
+                    $promoMilitaireIds[] = $cand->id;
+                    $promotionsMap[$cand->id] = [
+                        'grade_cible' => $eval['grade_cible'],
+                        'diplome_requis_valide' => false,
+                        'diplome_manquant' => $eval['diplome_manquant'],
+                        'message' => "2e critère : Sans diplôme ({$eval['diplome_manquant']} manquant)",
+                    ];
                 }
             }
 
@@ -494,6 +557,7 @@ class AvancementController extends Controller
 
                 $dateNaissTexte = $dateNaissObj ? $dateNaissObj->format('d/m/Y') : '-';
                 $dateNaissRaw = $dateNaissObj ? $dateNaissObj->format('Y-m-d') : '';
+                $ageExactTexte = $this->formatAgeExact($dateNaissObj);
 
                 $ancGradeTexte = $m->anciennete_grade_detaillee ?: ($m->anciennete_grade ? $m->anciennete_grade . ' ans' : '-');
                 $ancServiceTexte = $m->anciennete_detaillee ?: ($m->anciennete ? $m->anciennete . ' ans' : '-');
@@ -532,6 +596,9 @@ class AvancementController extends Controller
                 // Total = Rendement + Fonction + Bonus + Diplômes + Décorations + Ancienneté Grade - Malus Limite Âge - Malus Punition
                 $total = round($noteRendement + $ptsFonction + $bonusEmploi + $ptsDiplomes + $ptsDecos + $ptsAncGrade - $malusLimiteAge - $malusPunition, 2);
 
+                $diplomeRequisValide = $promoInfo['diplome_requis_valide'] ?? true;
+                $diplomeManquant = $promoInfo['diplome_manquant'] ?? null;
+
                 $candidates[] = [
                     'militaire_id' => $m->id,
                     'avancement_id' => $saved?->id,
@@ -547,6 +614,8 @@ class AvancementController extends Controller
                     'is_officier' => $isOfficier,
                     'categorie_personnel' => $isOfficier ? 'officier' : 'sous_officier',
                     'categorie_statutaire' => $categorieStatutaire,
+                    'diplome_requis_valide' => (bool) $diplomeRequisValide,
+                    'diplome_manquant' => $diplomeManquant,
                     'unite' => $m->unite ?? '',
                     'region' => $m->region ?? '',
                     'date_mutation' => $m->date_mutation?->format('d/m/Y') ?? '',
@@ -557,6 +626,7 @@ class AvancementController extends Controller
                     'date_entree_service_raw' => $dateEntreeRaw,
                     'date_naissance' => $dateNaissTexte,
                     'date_naissance_raw' => $dateNaissRaw,
+                    'age_exact_texte' => $ageExactTexte,
                     'anciennete_grade_texte' => $ancGradeTexte,
                     'anciennete_grade_annees' => $m->anciennete_grade ?? 0,
                     'anciennete_service_texte' => $ancServiceTexte,
@@ -625,12 +695,26 @@ class AvancementController extends Controller
                     return strcmp($a['nom'], $b['nom']);
                 });
             } else {
-                // Au sein du grade de sous-officier / MDR : tri strict par ANCIENNETÉ
-                // 1. Date nomination au grade (date la plus ancienne = premier rang)
-                // 2. Date entrée en service (date la plus ancienne = premier rang)
-                // 3. Date de naissance (le plus âgé en premier)
-                // 4. Nom alphabétique
+                // Au sein du grade de sous-officier / MDR :
+                // 1. Titulaires du diplôme requis en tête, sans diplôme (2e critère) en dernière position
+                // 2. Âge décroissant avec précision (date de naissance la plus ancienne en premier)
+                // 3. Date nomination au grade la plus ancienne
+                // 4. Date entrée en service la plus ancienne
+                // 5. Nom alphabétique
                 usort($list, function ($a, $b) {
+                    $dipA = !empty($a['diplome_requis_valide']) ? 1 : 0;
+                    $dipB = !empty($b['diplome_requis_valide']) ? 1 : 0;
+                    if ($dipB !== $dipA) {
+                        return $dipB <=> $dipA;
+                    }
+
+                    $naissA = $a['date_naissance_raw'] ?: '9999-12-31';
+                    $naissB = $b['date_naissance_raw'] ?: '9999-12-31';
+                    $cmpNaiss = strcmp($naissA, $naissB);
+                    if ($cmpNaiss !== 0) {
+                        return $cmpNaiss;
+                    }
+
                     $promoA = $a['date_derniere_promotion_raw'] ?: ($a['date_entree_service_raw'] ?: '9999-12-31');
                     $promoB = $b['date_derniere_promotion_raw'] ?: ($b['date_entree_service_raw'] ?: '9999-12-31');
                     $cmpPromo = strcmp($promoA, $promoB);
@@ -643,13 +727,6 @@ class AvancementController extends Controller
                     $cmpEntree = strcmp($entreeA, $entreeB);
                     if ($cmpEntree !== 0) {
                         return $cmpEntree;
-                    }
-
-                    $naissA = $a['date_naissance_raw'] ?: '9999-12-31';
-                    $naissB = $b['date_naissance_raw'] ?: '9999-12-31';
-                    $cmpNaiss = strcmp($naissA, $naissB);
-                    if ($cmpNaiss !== 0) {
-                        return $cmpNaiss;
                     }
 
                     return strcmp($a['nom'], $b['nom']);
@@ -710,6 +787,25 @@ class AvancementController extends Controller
                 $rank++;
             }
         }
+    }
+
+    protected function formatAgeExact(?Carbon $dateNaissance): string
+    {
+        if (!$dateNaissance) {
+            return '-';
+        }
+        $diff = $dateNaissance->diff(Carbon::now()->startOfDay());
+        $parts = [];
+        if ($diff->y > 0) {
+            $parts[] = $diff->y . ' an' . ($diff->y > 1 ? 's' : '');
+        }
+        if ($diff->m > 0) {
+            $parts[] = $diff->m . ' mois';
+        }
+        if ($diff->d > 0 || empty($parts)) {
+            $parts[] = $diff->d . ' j';
+        }
+        return implode(' ', $parts);
     }
 
     protected function formatCertificats($militaire): string

@@ -290,13 +290,14 @@ class AvancementSousOfficiersSheet implements FromArray, WithStyles, WithColumnW
             $titre .= " - GRADE : " . mb_strtoupper($this->gradeFiltre);
         }
         $data[] = [$titre];
-        $data[] = ["Généré le : " . date('d/m/Y à H:i') . " | Règle : Classement automatique par ancienneté statutaire dans le grade (comme dans Éligibilités)"];
-        $data[] = ["Critères de départage : 1. Date nomination grade | 2. Date entrée en service | 3. Âge (le plus âgé en premier)"];
+        $data[] = ["Généré le : " . date('d/m/Y à H:i') . " | Règle : Titulaires du diplôme requis en tête, candidats sans diplôme (2e critère) en dernière position"];
+        $data[] = ["Critères de départage : 1. Diplôme requis valide | 2. Âge décroissant avec précision | 3. Date nomination grade | 4. Date entrée en service"];
 
         $headers = [
             'Rang',
             'Matricule',
             'Nom & Prénom',
+            'Âge précis',
             'Grade actuel',
             'Grade cible',
             'Unité',
@@ -336,11 +337,15 @@ class AvancementSousOfficiersSheet implements FromArray, WithStyles, WithColumnW
             $nomComplet = trim(($item['nom'] ?? '') . ' ' . ($item['prenom'] ?? ''));
 
             $certs = $item['certificats_texte'] ?: ($item['diplomes_texte'] ?: '-');
+            $agePrecision = !empty($item['age_exact_texte']) && $item['age_exact_texte'] !== '-'
+                ? $item['age_exact_texte'] . (!empty($item['date_naissance']) && $item['date_naissance'] !== '-' ? " ({$item['date_naissance']})" : '')
+                : ($item['date_naissance'] ?: '-');
 
             $row = [
                 $item['rang'] ? (int) $item['rang'] : '-',
                 $item['matricule'] ?? '',
                 $nomComplet,
+                $agePrecision,
                 $item['grade_actuel'] ?? '',
                 $item['grade_cible'] ?? '',
                 $item['unite'] ?? '',
@@ -363,13 +368,13 @@ class AvancementSousOfficiersSheet implements FromArray, WithStyles, WithColumnW
     {
         $lastRow = max(5, count($sheet->toArray()));
 
-        $sheet->mergeCells('A1:M1');
-        $sheet->mergeCells('A2:M2');
-        $sheet->mergeCells('A3:M3');
+        $sheet->mergeCells('A1:N1');
+        $sheet->mergeCells('A2:N2');
+        $sheet->mergeCells('A3:N3');
 
         foreach ($this->gradeBannerRows as $bRow) {
-            $sheet->mergeCells("A{$bRow}:M{$bRow}");
-            $sheet->getStyle("A{$bRow}:M{$bRow}")->applyFromArray([
+            $sheet->mergeCells("A{$bRow}:N{$bRow}");
+            $sheet->getStyle("A{$bRow}:N{$bRow}")->applyFromArray([
                 'font' => ['bold' => true, 'color' => ['rgb' => '0F172A'], 'size' => 11],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
                 'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'horizontal' => Alignment::HORIZONTAL_LEFT],
@@ -404,7 +409,7 @@ class AvancementSousOfficiersSheet implements FromArray, WithStyles, WithColumnW
         $sheet->getRowDimension(4)->setRowHeight(30);
 
         if ($lastRow >= 5) {
-            $dataRange = "A5:M{$lastRow}";
+            $dataRange = "A5:N{$lastRow}";
             $sheet->getStyle($dataRange)->applyFromArray([
                 'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
                 'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
@@ -414,7 +419,7 @@ class AvancementSousOfficiersSheet implements FromArray, WithStyles, WithColumnW
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
             ]);
             $sheet->getStyle("B5:B{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("D5:K{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("D5:L{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         }
 
         return $styles;
@@ -424,18 +429,19 @@ class AvancementSousOfficiersSheet implements FromArray, WithStyles, WithColumnW
     {
         return [
             'A' => 8,
-            'B' => 13,
-            'C' => 30,
-            'D' => 20,
+            'B' => 15,
+            'C' => 28,
+            'D' => 24,
             'E' => 20,
-            'F' => 18,
+            'F' => 20,
             'G' => 18,
             'H' => 18,
-            'I' => 20,
-            'J' => 18,
-            'K' => 20,
-            'L' => 25,
-            'M' => 28,
+            'I' => 18,
+            'J' => 20,
+            'K' => 18,
+            'L' => 20,
+            'M' => 25,
+            'N' => 34,
         ];
     }
 }

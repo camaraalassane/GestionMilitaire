@@ -36,6 +36,7 @@ class MilitairesImportController extends Controller
             $summary = $import->getSummary();
             $duplicates = $import->getDuplicates();
             $errorDetails = $import->getErrorDetails();
+            $gradesNonReconnus = $import->getGradesNonReconnus();
 
             if (!empty($duplicates) && $duplicateAction === 'ignore') {
                 return back()->with([
@@ -52,10 +53,24 @@ class MilitairesImportController extends Controller
             if ($summary['skipped'] > 0) $message .= "{$summary['skipped']} ignoré(s) ";
             if ($summary['errors'] > 0) $message .= "⚠️ {$summary['errors']} erreur(s) ";
 
-            return redirect()->route('militaires.index')->with([
+            if (!empty($gradesNonReconnus)) {
+                $apercu = collect($gradesNonReconnus)
+                    ->take(5)
+                    ->map(fn ($g) => "{$g['matricule']} ({$g['valeur']})")
+                    ->implode(', ');
+                $message .= ' — Grades non reconnus (' . count($gradesNonReconnus) . ') : ' . $apercu;
+            }
+
+            $redirect = redirect()->route('militaires.index')->with([
                 'success' => trim($message),
                 'import_summary' => $summary
             ]);
+
+            if (!empty($gradesNonReconnus)) {
+                $redirect->with('warning', 'Grades non reconnus (' . count($gradesNonReconnus) . ') : ' . $apercu);
+            }
+
+            return $redirect;
 
         } catch (\Exception $e) {
             \Log::error('Erreur import', [

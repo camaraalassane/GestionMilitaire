@@ -94,7 +94,7 @@ class AvancementOfficiersSheet implements FromArray, WithStyles, WithColumnWidth
             $titre .= " - GRADE : " . mb_strtoupper($this->gradeFiltre);
         }
         $data[] = [$titre];
-        $data[] = ["Généré le : " . date('d/m/Y à H:i') . " | Grille de notation : Total = Rendement + Fonction + Bonus + Diplômes + Décorations + Ancienneté - Punitions - Limite d'âge"];
+        $data[] = ["Généré le : " . date('d/m/Y à H:i') . " | Grille de notation : Total = Rendement + Fonction Actuelle + Fonction Passée + Diplômes + Décorations + Ancienneté - Punitions - Limite d'âge"];
         $data[] = ["Règles : Punition = -0,1 pt/jour | Limite d'âge : -1 pt (2 ans restants avant retraite), -2 pts (1 an restant)"];
 
         $headers = [
@@ -105,9 +105,9 @@ class AvancementOfficiersSheet implements FromArray, WithStyles, WithColumnWidth
             'Grade cible',
             'Unité',
             'Région',
-            'Fonction (Pts)',
+            'Fonction Actuelle (Pts)',
             'Rendement (Pts)',
-            'Bonus Emploi (Pts)',
+            'Fonction Passée (Pts)',
             'Diplômes (Pts)',
             'Décorations (Pts)',
             'Anc. Grade (Pts)',

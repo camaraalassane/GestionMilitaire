@@ -620,6 +620,7 @@ class AvancementController extends Controller
                     'region' => $m->region ?? '',
                     'date_mutation' => $m->date_mutation?->format('d/m/Y') ?? '',
                     'fonction_nom' => $fonctionNom,
+                    'fonction_passee' => $m->fonction_passee ?? '',
                     'date_derniere_promotion' => $datePromoTexte,
                     'date_derniere_promotion_raw' => $datePromoRaw,
                     'date_entree_service' => $dateEntreeTexte,

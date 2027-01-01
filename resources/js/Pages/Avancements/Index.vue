@@ -776,13 +776,13 @@ const printTable = () => {
                                 <th class="py-2.5 px-2 text-left w-[17%]">Militaire</th>
                                 <th class="py-2.5 px-1 text-left w-[11%]">Grade Actuel ➔ Cible</th>
                                 <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points attribués à la fonction actuelle (survolez la case pour voir la fonction)">
-                                    Fonction
+                                    Fonction Actuelle
                                 </th>
                                 <th class="py-2.5 px-1 text-center w-[6.5%]" title="Note de rendement">
                                     Rendement
                                 </th>
-                                <th class="py-2.5 px-1 text-center w-[6.5%]" title="Bonus dernier emploi tenu">
-                                    Bonus Emploi
+                                <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points attribués à la fonction passée (survolez la case pour voir la fonction)">
+                                    Fonction Passée
                                 </th>
                                 <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points pour les diplômes académiques">
                                     Diplômes
@@ -905,14 +905,14 @@ const printTable = () => {
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
-                                    <!-- Bonus Emploi -->
-                                    <td class="py-2 px-1 text-center">
+                                    <!-- Fonction passée -->
+                                    <td class="py-2 px-1 text-center" :title="item.fonction_passee ? ('Fonction passée : ' + item.fonction_passee) : ''">
                                         <input type="number" step="0.5" min="0" max="100"
                                             v-model.number="item.bonus_dernier_emploi"
                                             @input="handleInputChange(item)"
                                             @keydown="onCellKeydown($event, 'col-bonus')"
                                             data-col="col-bonus"
-                                            :aria-label="'Bonus emploi pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
+                                            :aria-label="'Fonction passée pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 

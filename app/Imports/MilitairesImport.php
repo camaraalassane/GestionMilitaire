@@ -53,8 +53,21 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
     ];
     protected array $duplicates = [];
     protected array $errorDetails = [];
+    protected array $gradesNonReconnus = [];
     protected ?Collection $certificatsCache = null;
     protected ?Collection $gradesCache = null;
+
+    /**
+     * Alias de codes grade rencontrés dans certains fichiers Excel mais absents
+     * de la colonne code_grade de la table grades (équivalences de corps/arme).
+     * CES, CRE et CMD = Commandant (CDT) ; GDB = variante de GBR (Général de brigade).
+     */
+    protected const GRADE_CODE_ALIASES = [
+        'ces' => 'cdt',
+        'cre' => 'cdt',
+        'cmd' => 'cdt',
+        'gdb' => 'gbr',
+    ];
 
     public function __construct(string $duplicateAction = 'ignore')
     {
@@ -79,15 +92,28 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
     protected function getGradesCache(): Collection
     {
         if ($this->gradesCache === null) {
-            // Mapping: nom_grade_minuscule => nom_grade_exact
-            $this->gradesCache = \App\Models\Grade::pluck('nom_grade')->mapWithKeys(function ($nom) {
-                return [mb_strtolower(trim($nom)) => trim($nom)];
+            // Mapping : nom_grade_minuscule OU code_grade_minuscule => nom_grade_exact
+            $cache = collect();
+            \App\Models\Grade::all(['nom_grade', 'code_grade'])->each(function ($grade) use (&$cache) {
+                $nom = trim((string) $grade->nom_grade);
+                if ($nom !== '') {
+                    $cache->put(mb_strtolower($nom), $nom);
+                }
+                $code = trim((string) $grade->code_grade);
+                if ($code !== '') {
+                    $cache->put(mb_strtolower($code), $nom);
+                }
             });
+            $this->gradesCache = $cache;
         }
         return $this->gradesCache;
     }
 
-    protected function parseGrade(?string $value): string
+    /**
+     * Traduit un code ou nom de grade issu de l'Excel (ex: "ACM", "CNE", "CES")
+     * vers le nom_grade exact stocké en base (ex: "Adjudant-Chef major", "Commandant").
+     */
+    protected function parseGrade(?string $value, ?string $matricule = null): string
     {
         $value = trim((string)$value);
         if (empty($value)) return '';
@@ -95,7 +121,24 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         $grades = $this->getGradesCache();
         $lowerValue = mb_strtolower($value);
 
-        return $grades->get($lowerValue, $value);
+        if ($grades->has($lowerValue)) {
+            return $grades->get($lowerValue);
+        }
+
+        if (isset(self::GRADE_CODE_ALIASES[$lowerValue])) {
+            $aliasCode = self::GRADE_CODE_ALIASES[$lowerValue];
+            if ($grades->has($aliasCode)) {
+                return $grades->get($aliasCode);
+            }
+        }
+
+        Log::warning("Import militaires : code/nom de grade non reconnu : \"{$value}\"" . ($matricule ? " (matricule {$matricule})" : ''));
+        $this->gradesNonReconnus[] = [
+            'matricule' => $matricule ?? 'N/A',
+            'valeur' => $value,
+        ];
+
+        return $value;
     }
 
     public function collection(Collection $rows)
@@ -313,7 +356,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         $militaire->date_naissance = $this->parseDate($row['date_naissance'] ?? null);
         $militaire->lieu_naissance = !empty($row['lieu_naissance']) ? trim((string)$row['lieu_naissance']) : null;
         $militaire->date_entree_service = $this->parseDate($row['date_entree_service'] ?? null);
-        $militaire->grade_actuel = $this->parseGrade($row['grade_actuel'] ?? null);
+        $militaire->grade_actuel = $this->parseGrade($row['grade_actuel'] ?? null, trim((string)$row['matricule']));
         $militaire->date_derniere_promotion = $this->parseDate($row['date_derniere_promotion'] ?? null);
         $militaire->specialite = !empty($row['specialite']) ? trim((string)$row['specialite']) : null;
         $militaire->statut = $this->parseStatut($row['statut'] ?? null);
@@ -365,7 +408,7 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
         $dateEntree = $this->parseDate($row['date_entree_service'] ?? null);
         if ($dateEntree) $militaire->date_entree_service = $dateEntree;
 
-        if (!empty($row['grade_actuel'])) $militaire->grade_actuel = $this->parseGrade($row['grade_actuel']);
+        if (!empty($row['grade_actuel'])) $militaire->grade_actuel = $this->parseGrade($row['grade_actuel'], $militaire->matricule);
 
         $datePromo = $this->parseDate($row['date_derniere_promotion'] ?? null);
         if ($datePromo) $militaire->date_derniere_promotion = $datePromo;
@@ -510,6 +553,11 @@ class MilitairesImport implements ToCollection, WithHeadingRow, WithValidation, 
     public function getErrorDetails(): array
     {
         return $this->errorDetails;
+    }
+
+    public function getGradesNonReconnus(): array
+    {
+        return $this->gradesNonReconnus;
     }
 
     public function getImportedCount(): int

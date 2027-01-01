@@ -284,4 +284,29 @@ class MilitaireTest extends TestCase
             ],
         ])->assertRedirect(route('militaires.show', $militaire));
     }
+
+    public function test_import_reconnait_codes_grades_et_alias_ces_cre_cmd_gdb(): void
+    {
+        Grade::create(['nom_grade' => 'Commandant', 'code_grade' => 'CDT', 'ordre' => 15, 'type_grade' => 'officier supérieur', 'retraite_obligatoire' => 62]);
+        Grade::create(['nom_grade' => 'Général de brigade', 'code_grade' => 'GBR', 'ordre' => 19, 'type_grade' => 'officier général', 'retraite_obligatoire' => 65]);
+        Grade::create(['nom_grade' => 'Capitaine', 'code_grade' => 'CNE', 'ordre' => 14, 'type_grade' => 'officier subalterne', 'retraite_obligatoire' => 60]);
+
+        $import = new \App\Imports\MilitairesImport('ignore');
+        $import->collection(collect([
+            collect(['matricule' => 'GM-CRE', 'nom' => 'TEST', 'prenom' => 'Cre', 'grade_actuel' => 'CRE', 'statut' => 'actif']),
+            collect(['matricule' => 'GM-CES', 'nom' => 'TEST', 'prenom' => 'Ces', 'grade_actuel' => 'CES', 'statut' => 'actif']),
+            collect(['matricule' => 'GM-CMD', 'nom' => 'TEST', 'prenom' => 'Cmd', 'grade_actuel' => 'CMD', 'statut' => 'actif']),
+            collect(['matricule' => 'GM-CNE', 'nom' => 'TEST', 'prenom' => 'Cne', 'grade_actuel' => 'cne', 'statut' => 'actif']),
+            collect(['matricule' => 'GM-GDB', 'nom' => 'TEST', 'prenom' => 'Gdb', 'grade_actuel' => 'GDB', 'statut' => 'actif']),
+            collect(['matricule' => 'GM-UNK', 'nom' => 'TEST', 'prenom' => 'Unk', 'grade_actuel' => 'XYZ', 'statut' => 'actif']),
+        ]));
+
+        $this->assertSame('Commandant', Militaire::where('matricule', 'GM-CRE')->value('grade_actuel'));
+        $this->assertSame('Commandant', Militaire::where('matricule', 'GM-CES')->value('grade_actuel'));
+        $this->assertSame('Commandant', Militaire::where('matricule', 'GM-CMD')->value('grade_actuel'));
+        $this->assertSame('Capitaine', Militaire::where('matricule', 'GM-CNE')->value('grade_actuel'));
+        $this->assertSame('Général de brigade', Militaire::where('matricule', 'GM-GDB')->value('grade_actuel'));
+        $this->assertCount(1, $import->getGradesNonReconnus());
+        $this->assertSame('GM-UNK', $import->getGradesNonReconnus()[0]['matricule']);
+    }
 }

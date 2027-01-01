@@ -35,7 +35,7 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
     public function query()
     {
         return Militaire::query()
-            ->with(['certificats', 'affectations']) // Préchargement pour éviter le problème N+1
+            ->with(['certificats', 'affectations', 'grade']) // Préchargement pour éviter le problème N+1
             ->search($this->search)
             ->filterGrade($this->grade)
             ->filterStatut($this->statut, $this->idsN ?: [], $this->idsN1 ?: [])
@@ -192,8 +192,8 @@ class MilitairesExport implements FromQuery, WithHeadings, WithMapping, ShouldAu
             $militaire->telephone_personne_contacter ?? '',
 
             // Grade, Statut & Carrière
-            $militaire->grade_actuel,
-            $militaire->categorie ?? '',
+            $militaire->grade?->nom_grade ?: $militaire->grade_actuel,
+            $militaire->categorie ?: ($militaire->grade?->categorie_statutaire ?? ''),
             $militaire->date_entree_service?->format('d/m/Y') ?? '',
             round($militaire->anciennete),
             $militaire->date_derniere_promotion?->format('d/m/Y') ?? '',

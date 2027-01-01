@@ -8,6 +8,7 @@ use App\Models\Militaire;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class CheckAlertes extends Command
 {
@@ -39,11 +40,23 @@ class CheckAlertes extends Command
                 }
             });
 
-        // Ne jamais recréer une alerte déjà existante (vue ou non vue) ni les mutations
-        $existantes = Alerte::select('militaire_id', 'type_alerte', 'message')
-            ->get()
-            ->mapWithKeys(fn ($a) => ["{$a->militaire_id}|{$a->type_alerte}|{$a->message}" => true])
-            ->all();
+        // Conserver les alertes toujours valides (y compris leur statut est_vue),
+        // supprimer les alertes obsolètes/doublons et insérer les nouvelles.
+        $existantesRows = Alerte::select('id', 'militaire_id', 'type_alerte', 'message', 'est_vue')
+            ->orderByDesc('est_vue')
+            ->orderBy('id')
+            ->get();
+
+        $existantes = [];
+        $aSupprimer = [];
+        foreach ($existantesRows as $a) {
+            $key = "{$a->militaire_id}|{$a->type_alerte}|{$a->message}";
+            if (($a->type_alerte ?? null) === 'mutation' || !isset($buffer[$key]) || isset($existantes[$key])) {
+                $aSupprimer[] = (int) $a->id;
+                continue;
+            }
+            $existantes[$key] = true;
+        }
 
         $aInserer = [];
         foreach ($buffer as $key => $row) {
@@ -56,11 +69,18 @@ class CheckAlertes extends Command
             }
         }
 
-        foreach (array_chunk($aInserer, 500) as $chunk) {
-            Alerte::insert($chunk);
-        }
+        DB::transaction(function () use ($aSupprimer, $aInserer) {
+            foreach (array_chunk($aSupprimer, 500) as $chunk) {
+                Alerte::whereIn('id', $chunk)->delete();
+            }
+
+            foreach (array_chunk($aInserer, 500) as $chunk) {
+                Alerte::insert($chunk);
+            }
+        });
 
         $total = count($aInserer);
+        $supprimees = count($aSupprimer);
 
         if ($retraitesBasculees > 0) {
             $this->info("{$retraitesBasculees} militaire(s) ayant dépassé l'âge limite ont été basculés en statut 'retraité'.");
@@ -77,8 +97,8 @@ class CheckAlertes extends Command
         Cache::forget('alertes:statistiques_globales');
         Militaire::incrementCacheVersion();
 
-        \Log::info('Alertes vérifiées (alertes:check)', ['nouvelles' => $total]);
-        $this->info("{$total} nouvelle(s) alerte(s) créée(s).");
+        \Log::info('Alertes vérifiées (alertes:check)', ['nouvelles' => $total, 'supprimees' => $supprimees]);
+        $this->info("{$total} nouvelle(s) alerte(s) créée(s), {$supprimees} alerte(s) obsolète(s) supprimée(s).");
 
         return self::SUCCESS;
     }

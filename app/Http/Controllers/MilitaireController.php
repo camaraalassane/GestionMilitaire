@@ -1348,11 +1348,15 @@ class MilitaireController extends Controller
                 ->delete();
         }
 
+        if (!$militaire->estEnActivite()) {
+            return;
+        }
+
         $dateRetraite = $militaire->calculerDateRetraite();
 
         if ($dateRetraite) {
-            $diffJours = Carbon::now()->startOfDay()->diffInDays($dateRetraite);
-            $moisRestants = floor($diffJours / 30);
+            $diffJours = Carbon::now()->startOfDay()->diffInDays($dateRetraite, false);
+            $moisRestants = (int) floor($diffJours / 30);
 
             if ($moisRestants <= 12 && $diffJours >= 0) {
                 $message = "Retraite dans {$moisRestants} mois (le " . $dateRetraite->format('d/m/Y') . ")";

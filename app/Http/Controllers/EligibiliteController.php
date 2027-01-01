@@ -118,7 +118,7 @@ class EligibiliteController extends Controller
         $refYear = $refDate->year;
         $refYearStr = (string) $refYear;
         $datePropStr = $refDate->format('Y-m-d');
-        $now = Carbon::now();
+        $now = Carbon::now()->startOfDay();
         $nowYear = (int) $now->year;
         $retraiteCache = Grade::pluck('retraite_obligatoire', 'nom_grade')->all();
 

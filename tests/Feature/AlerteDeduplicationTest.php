@@ -76,5 +76,22 @@ class AlerteDeduplicationTest extends TestCase
 
         $this->assertSame(1, Alerte::where('militaire_id', $militaire->id)->count());
         $this->assertTrue((bool) Alerte::where('militaire_id', $militaire->id)->value('est_vue'));
+
+        // Ajouter une alerte obsolète d'une année passée et vérifier qu'alertes:check la supprime
+        Alerte::create([
+            'militaire_id' => $militaire->id,
+            'type_alerte' => 'promotion',
+            'message' => 'Proposable pour 2020 (obsolète) - Promotion à Capitaine',
+            'date_echeance' => now()->subYears(5),
+            'est_vue' => false,
+        ]);
+
+        Artisan::call('alertes:check');
+
+        $this->assertSame(1, Alerte::where('militaire_id', $militaire->id)->count());
+        $this->assertDatabaseMissing('alertes', [
+            'militaire_id' => $militaire->id,
+            'message' => 'Proposable pour 2020 (obsolète) - Promotion à Capitaine',
+        ]);
     }
 }

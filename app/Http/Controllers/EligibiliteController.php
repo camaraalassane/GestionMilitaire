@@ -259,9 +259,8 @@ class EligibiliteController extends Controller
             // 3. RETRAITES (Optimisation : calcul uniquement pour les militaires proches de la retraite)
             $ageRetraite = $retraiteCache[$grade] ?? null;
             if ($ageRetraite && $m->date_naissance) {
-                $bY = (int) substr((string)$m->date_naissance, 0, 4);
-                $anneeRetraite = $bY + $ageRetraite;
-                if ($anneeRetraite >= $nowYear - 1 && $anneeRetraite <= $nowYear + 1) {
+                $anneeRetraite = Militaire::calculerAnneeRetraitePour($m->date_naissance, $grade, (int) $ageRetraite);
+                if ($anneeRetraite !== null && $anneeRetraite >= $nowYear - 1 && $anneeRetraite <= $nowYear + 1) {
                     $dRetraite = $m->calculerDateRetraite();
                     if ($dRetraite) {
                         $diffJours = $now->diffInDays($dRetraite, false);

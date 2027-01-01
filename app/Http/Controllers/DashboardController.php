@@ -205,17 +205,10 @@ class DashboardController extends Controller
             $retN1 = [];
 
             foreach ($militaires as $militaire) {
-                $gradeName = trim($militaire->grade_actuel);
-                $ageRetraite = $gradeMeta['retraiteByName'][mb_strtolower($gradeName)] ?? Grade::getRetraiteForGrade($gradeName);
-                if (!$ageRetraite) continue;
-
-                $birthYear = (int) substr($militaire->date_naissance, 0, 4);
-                if (!$birthYear) continue;
-
-                $anneeRetraite = $birthYear + $ageRetraite;
                 $dateRetraite = $militaire->calculerDateRetraite();
                 if (!$dateRetraite) continue;
 
+                $anneeRetraite = (int) $dateRetraite->year;
                 $estActif = $militaire->estEnActivite();
                 $gradeOrdre = $this->resolveGradeOrdre($militaire->grade_id, $militaire->grade_actuel, $gradeMeta);
 

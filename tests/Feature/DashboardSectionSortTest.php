@@ -163,7 +163,7 @@ class DashboardSectionSortTest extends TestCase
             'matricule' => '26125',
             'nom' => 'SISSOKO',
             'prenom' => 'Moussa',
-            'date_naissance' => ($anneeN - 62) . '-12-31',
+            'date_naissance' => ($anneeN - 62) . '-12-15',
             'date_entree_service' => ($anneeN - 25) . '-01-01',
             'date_derniere_promotion' => ($anneeN - 4) . '-01-01',
             'grade_actuel' => $clm->nom_grade,

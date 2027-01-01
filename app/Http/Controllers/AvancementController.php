@@ -350,10 +350,9 @@ class AvancementController extends Controller
                 $malusLimiteAge = 0.0;
 
                 if ($ageRetraite && $militaire->date_naissance) {
-                    $birthYear = Carbon::parse($militaire->date_naissance)->year;
-                    $anneeRetraite = $birthYear + $ageRetraite;
-                    $anneesRestantes = max(0, $anneeRetraite - $annee);
-                    if ($anneesRestantes <= 1) {
+                    $anneeRetraite = Militaire::calculerAnneeRetraitePour($militaire->date_naissance, $militaire->grade_actuel, (int) $ageRetraite);
+                    $anneesRestantes = $anneeRetraite !== null ? max(0, $anneeRetraite - $annee) : null;
+                    if ($anneesRestantes !== null && $anneesRestantes <= 1) {
                         $malusLimiteAge = 2.0;
                     } elseif ($anneesRestantes === 2) {
                         $malusLimiteAge = 1.0;
@@ -504,11 +503,11 @@ class AvancementController extends Controller
                 $anneesRestantes = null;
                 $malusLimiteAgeDefaut = 0.0;
                 if ($ageRetraite && $m->date_naissance) {
-                    $anneeRetraite = (int) Carbon::parse($m->date_naissance)->year + $ageRetraite;
-                    $anneesRestantes = max(0, $anneeRetraite - $annee);
-                    if ($anneesRestantes <= 1) {
+                    $anneeRetraite = Militaire::calculerAnneeRetraitePour($m->date_naissance, $gradeActuel, (int) $ageRetraite);
+                    $anneesRestantes = $anneeRetraite !== null ? max(0, $anneeRetraite - $annee) : null;
+                    if ($anneesRestantes !== null && $anneesRestantes <= 1) {
                         $malusLimiteAgeDefaut = 2.0; // -2 pts
-                    } elseif ($anneesRestantes == 2) {
+                    } elseif ($anneesRestantes === 2) {
                         $malusLimiteAgeDefaut = 1.0; // -1 pt
                     } else {
                         $malusLimiteAgeDefaut = 0.0;

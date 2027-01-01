@@ -536,6 +536,31 @@ class Militaire extends Model
     // MÉTHODES RETRAITE
     // =========================================================
 
+    public static function calculerAnneeRetraitePour(mixed $dateNaissance, ?string $gradeActuel, ?int $ageRetraite = null): ?int
+    {
+        if (!$dateNaissance || !$gradeActuel) {
+            return null;
+        }
+
+        $ageRetraite ??= Grade::getRetraiteForGrade($gradeActuel);
+        if (!$ageRetraite) {
+            return null;
+        }
+
+        $raw = $dateNaissance instanceof Carbon ? $dateNaissance->format('Y-m-d') : (string) $dateNaissance;
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $raw, $m)) {
+            $annee = (int) $m[1] + (int) $ageRetraite;
+            return ((int) $m[2] === 12 && (int) $m[3] === 31) ? $annee + 1 : $annee;
+        }
+
+        $date = Carbon::parse($dateNaissance)->addYears((int) $ageRetraite);
+        if ($date->month === 12 && $date->day === 31) {
+            $date->addDay();
+        }
+
+        return (int) $date->year;
+    }
+
     public function calculerDateRetraite(): ?Carbon
     {
         if (!$this->date_naissance || !$this->grade_actuel) return null;
@@ -543,7 +568,12 @@ class Militaire extends Model
         $ageRetraite = Grade::getRetraiteForGrade($this->grade_actuel);
 
         if ($ageRetraite) {
-            return Carbon::parse($this->date_naissance)->addYears($ageRetraite);
+            $dateRetraite = Carbon::parse($this->date_naissance)->addYears($ageRetraite);
+            // Les militaires atteignant la limite d'âge au 31 décembre partent le 1er janvier de l'année suivante
+            if ($dateRetraite->month === 12 && $dateRetraite->day === 31) {
+                $dateRetraite->addDay();
+            }
+            return $dateRetraite;
         }
 
         return null;
@@ -552,22 +582,23 @@ class Militaire extends Model
     /**
      * Vérifie si le militaire a dépassé sa limite d'âge de départ à la retraite.
      * Pour les militaires en activité, la retraite n'intervient qu'au 31 décembre de l'année d'atteinte de la limite.
-     * Par conséquent, seules les personnes dont l'année de retraite est strictement antérieure
-     * à l'année courante (2025, 2024, 2023...) sont considérées comme dépassées.
-     * Les personnes devant partir cette année restent actives jusqu'au 31/12 !
+     * Si la limite tombe exactement un 31 décembre (naissance 31/12), le départ effectif a lieu le 01/01 suivant.
      */
     public function estRetraiteDepassee(): bool
     {
-        $ageRetraite = Grade::getRetraiteForGrade($this->grade_actuel);
-        if (!$ageRetraite || !$this->date_naissance) {
+        $dateRetraite = $this->calculerDateRetraite();
+        if (!$dateRetraite) {
             return false;
         }
 
-        $anneeRetraite = Carbon::parse($this->date_naissance)->year + $ageRetraite;
-        $anneeCourante = Carbon::now()->year;
+        $today = Carbon::today();
+        $dob = Carbon::parse($this->date_naissance);
 
-        // Strictement avant l'année courante (ex: <= 2025)
-        return $anneeRetraite < $anneeCourante;
+        if ($dob->month === 12 && $dob->day === 31) {
+            return $dateRetraite->lte($today);
+        }
+
+        return $dateRetraite->year < $today->year;
     }
 
     /**

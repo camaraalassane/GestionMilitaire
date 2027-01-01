@@ -234,4 +234,54 @@ class MilitaireTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_validation_chronologique_des_dates_de_certificats(): void
+    {
+        $user = User::factory()->create(['role' => 1]);
+        $cat1 = Certificat::create(['nom_certificat' => 'CAT1', 'niveau_certificat' => 'CAT1', 'grade_associe' => 'Caporal', 'conditions' => 'Aucune']);
+        $cat2 = Certificat::create(['nom_certificat' => 'CAT2', 'niveau_certificat' => 'CAT2', 'grade_associe' => 'Sergent', 'conditions' => 'Aucune']);
+
+        $militaire = Militaire::create([
+            'matricule' => 'MIL-CERT-ORD',
+            'nom' => 'Traoré',
+            'prenom' => 'Mamadou',
+            'date_naissance' => '1994-05-10',
+            'date_entree_service' => '2015-01-01',
+            'grade_actuel' => 'Sergent-Chef',
+            'statut' => 'actif',
+        ]);
+
+        // CAT1 (2026) après CAT2 (2024) doit être rejeté
+        $this->actingAs($user)->put(route('militaires.update', $militaire), [
+            'matricule' => 'MIL-CERT-ORD',
+            'nom' => 'Traoré',
+            'prenom' => 'Mamadou',
+            'date_naissance' => '1994-05-10',
+            'date_entree_service' => '2015-01-01',
+            'grade_actuel' => 'Sergent-Chef',
+            'statut' => 'actif',
+            'certificats' => [
+                $cat1->id => ['obtenu' => '1', 'date_obtention' => '2026-01-01'],
+                $cat2->id => ['obtenu' => '1', 'date_obtention' => '2024-01-01'],
+            ],
+        ])->assertSessionHasErrors([
+            "certificats.{$cat1->id}.date_obtention",
+            "certificats.{$cat2->id}.date_obtention",
+        ]);
+
+        // CAT1 (2020) avant CAT2 (2024) doit passer
+        $this->actingAs($user)->put(route('militaires.update', $militaire), [
+            'matricule' => 'MIL-CERT-ORD',
+            'nom' => 'Traoré',
+            'prenom' => 'Mamadou',
+            'date_naissance' => '1994-05-10',
+            'date_entree_service' => '2015-01-01',
+            'grade_actuel' => 'Sergent-Chef',
+            'statut' => 'actif',
+            'certificats' => [
+                $cat1->id => ['obtenu' => '1', 'date_obtention' => '2020-01-01'],
+                $cat2->id => ['obtenu' => '1', 'date_obtention' => '2024-01-01'],
+            ],
+        ])->assertRedirect(route('militaires.show', $militaire));
+    }
 }

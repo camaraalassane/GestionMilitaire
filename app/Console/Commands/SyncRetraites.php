@@ -30,15 +30,14 @@ class SyncRetraites extends Command
                 continue;
             }
 
-            $ageRetraite = Grade::getRetraiteForGrade($militaire->grade_actuel);
-            if (!$ageRetraite) {
+            $dateRetraite = $militaire->calculerDateRetraite();
+            if (!$dateRetraite) {
                 continue;
             }
+            $anneeRetraite = (int) $dateRetraite->year;
 
-            $anneeRetraite = (int) (Carbon::parse($militaire->date_naissance)->year + $ageRetraite);
-
-            // 1. Départs passés (2025, 2024, 2023...) : doivent avoir le statut 'retraité'
-            if ($anneeRetraite < $anneeCourante) {
+            // 1. Départs échus : doivent avoir le statut 'retraité'
+            if ($militaire->estRetraiteDepassee()) {
                 if ($militaire->estEnActivite()) {
                     $militaire->statut = 'retraité';
                     $militaire->save();
@@ -48,13 +47,13 @@ class SyncRetraites extends Command
                     $dejaRetraites++;
                 }
             }
-            // 2. Départs de cette année (2026) ou futurs : NE DOIVENT PAS avoir le statut 'retraité' avant le 31/12
+            // 2. Départs à venir : NE DOIVENT PAS avoir le statut 'retraité' avant échéance
             else {
                 if (str_starts_with(mb_strtolower($militaire->statut ?? ''), 'retrait')) {
                     $militaire->statut = 'actif';
                     $militaire->save();
                     $retablisEnActif++;
-                    $this->line(" -> [ANNÉE {$anneeRetraite} -> RÉTABLI ACTIF] {$militaire->matricule} {$militaire->nom} {$militaire->prenom} ({$militaire->grade_actuel}, retraite au 31/12/{$anneeRetraite})");
+                    $this->line(" -> [ANNÉE {$anneeRetraite} -> RÉTABLI ACTIF] {$militaire->matricule} {$militaire->nom} {$militaire->prenom} ({$militaire->grade_actuel}, retraite le {$dateRetraite->format('d/m/Y')})");
                 }
 
                 if ($anneeRetraite === $anneeCourante) {

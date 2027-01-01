@@ -6,6 +6,7 @@ import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import DatePicker from 'primevue/datepicker';
 import { distinctionsPourFormulaire, nouvelleDistinction, serializeDistinctions } from '@/Utils/distinctions';
+import { validerChronologieCertificats } from '@/Utils/certificatChronologie';
 import Checkbox from 'primevue/checkbox';
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
@@ -118,21 +119,15 @@ const validateStep = (stepIndex) => {
             dateErrors.value = {};
             return true;
         }
-        // Validation des certificats cochés sans date
-        dateErrors.value = {};
-        let hasDateError = false;
-        Object.keys(form.certificats).forEach(certifId => {
-            if (form.certificats[certifId].obtenu && !form.certificats[certifId].date_obtention) {
-                dateErrors.value[certifId] = true;
-                hasDateError = true;
-            }
-        });
-        if (hasDateError) {
+        // Validation des certificats cochés sans date et ordre chronologique
+        const checkCerts = validerChronologieCertificats(props.certificats, form.certificats, form.date_entree_service);
+        dateErrors.value = checkCerts.errors;
+        if (checkCerts.firstMessage) {
             isValid = false;
             toast.add({
                 severity: 'error',
-                summary: 'Date d\'obtention requise',
-                detail: 'Veuillez renseigner la date d\'obtention pour chaque certificat coché.',
+                summary: 'Date d\'obtention invalide',
+                detail: checkCerts.firstMessage,
                 life: 5000
             });
         }
@@ -1542,7 +1537,7 @@ const cancel = () => {
                                                                 dateFormat="dd/mm/yy" showIcon class="w-full text-xs" size="small"
                                                                 :class="{ 'p-invalid': dateErrors[certificat.id] }" />
                                                     <small v-if="dateErrors[certificat.id]" class="text-red-500 text-[10px] font-medium block mt-0.5">
-                                                        Date d'obtention obligatoire
+                                                        {{ typeof dateErrors[certificat.id] === 'string' ? dateErrors[certificat.id] : "Date d'obtention obligatoire" }}
                                                     </small>
                                                 </div>
 

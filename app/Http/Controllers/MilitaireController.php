@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class MilitaireController extends Controller
 {
@@ -356,6 +357,7 @@ class MilitaireController extends Controller
         ]);
 
         $data = $this->extractData($request);
+        $this->validerChronologieCertificats($request, $data['date_entree_service'] ?? null);
 
         $militaire = DB::transaction(function () use ($data, $request) {
             $m = Militaire::create($data);
@@ -682,6 +684,7 @@ class MilitaireController extends Controller
         ]);
 
         $data = $this->extractData($request, $militaire);
+        $this->validerChronologieCertificats($request, $data['date_entree_service'] ?? null);
 
         DB::transaction(function () use ($militaire, $data, $request) {
             $militaire->update($data);
@@ -913,6 +916,80 @@ class MilitaireController extends Controller
                     'date_mutation' => $militaire->date_mutation,
                 ]);
             }
+        }
+    }
+
+    /**
+     * Vérifie que les dates d'obtention des certificats respectent l'ordre chronologique
+     * (BE <= CAT1 <= CAT2 <= CIA <= BA1 <= BA2) et ne précèdent pas l'entrée en service.
+     */
+    private function validerChronologieCertificats(Request $request, ?string $dateEntreeService = null): void
+    {
+        if (!$request->has('certificats') || !is_array($request->certificats)) {
+            return;
+        }
+
+        $ids = array_map('intval', array_keys($request->certificats));
+        if (empty($ids)) {
+            return;
+        }
+
+        $niveauxParId = Certificat::whereIn('id', $ids)->pluck('niveau_certificat', 'id')->all();
+        $ordreProgression = ['BE', 'CAT1', 'CAT2', 'CIA', 'BA1', 'BA2'];
+        $obtenusParNiveau = [];
+        $errors = [];
+
+        foreach ($request->certificats as $certId => $data) {
+            $certIdInt = (int) $certId;
+            $obtenu = isset($data['obtenu']) && ($data['obtenu'] === '1' || $data['obtenu'] === 1 || $data['obtenu'] === true || $data['obtenu'] === 'true');
+            if (!$obtenu) {
+                continue;
+            }
+
+            $rawDate = (!empty($data['date_obtention']) && $data['date_obtention'] !== 'null') ? (string) $data['date_obtention'] : null;
+            if (!$rawDate) {
+                continue;
+            }
+
+            $niveau = $niveauxParId[$certIdInt] ?? null;
+            $dateYmd = Carbon::parse($rawDate)->format('Y-m-d');
+
+            if ($dateEntreeService && $dateYmd < $dateEntreeService) {
+                $errors["certificats.{$certIdInt}.date_obtention"] = sprintf(
+                    'La date de %s (%s) ne peut pas être antérieure à la date d\'entrée en service (%s).',
+                    $niveau ?: 'ce certificat',
+                    Carbon::parse($dateYmd)->format('d/m/Y'),
+                    Carbon::parse($dateEntreeService)->format('d/m/Y')
+                );
+            }
+
+            if ($niveau) {
+                $obtenusParNiveau[$niveau] = ['id' => $certIdInt, 'niveau' => $niveau, 'date' => $dateYmd];
+            }
+        }
+
+        $precedent = null;
+        foreach ($ordreProgression as $niveau) {
+            if (!isset($obtenusParNiveau[$niveau])) {
+                continue;
+            }
+            $courant = $obtenusParNiveau[$niveau];
+            if ($precedent && $courant['date'] < $precedent['date']) {
+                $msg = sprintf(
+                    'La date d\'obtention de %s (%s) doit être antérieure ou égale à celle de %s (%s).',
+                    $precedent['niveau'],
+                    Carbon::parse($precedent['date'])->format('d/m/Y'),
+                    $courant['niveau'],
+                    Carbon::parse($courant['date'])->format('d/m/Y')
+                );
+                $errors["certificats.{$precedent['id']}.date_obtention"] = $msg;
+                $errors["certificats.{$courant['id']}.date_obtention"] = $msg;
+            }
+            $precedent = $courant;
+        }
+
+        if (!empty($errors)) {
+            throw ValidationException::withMessages($errors);
         }
     }
 
@@ -1383,14 +1460,10 @@ class MilitaireController extends Controller
                 continue;
             }
 
-            $rawDate = (string) $m->date_naissance;
-            $anneeNaissance = preg_match('/^\d{4}/', $rawDate)
-                ? (int) substr($rawDate, 0, 4)
-                : (int) Carbon::parse($rawDate)->year;
-            if ($anneeNaissance <= 0) {
+            $anneeRetraite = Militaire::calculerAnneeRetraitePour((string) $m->date_naissance, $grade, (int) $ageRetraite);
+            if ($anneeRetraite === null) {
                 continue;
             }
-            $anneeRetraite = $anneeNaissance + (int) $ageRetraite;
             $statutNorm = mb_strtolower(trim((string) $m->statut));
             $estActif = in_array($statutNorm, Militaire::STATUTS_ACTIFS, true);
             // Comme Gendarme : les procédures en cours et déserteurs restent dans les retraitables (suivi du sort)

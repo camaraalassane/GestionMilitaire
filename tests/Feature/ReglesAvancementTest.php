@@ -335,4 +335,50 @@ class ReglesAvancementTest extends TestCase
         $this->assertStringContainsString('Promotion à Sous-lieutenant', Alerte::where('militaire_id', $acmSlt->id)->where('type_alerte', 'promotion')->value('message'));
         $this->assertDatabaseMissing('alertes', ['militaire_id' => $acmMoins15->id, 'type_alerte' => 'promotion']);
     }
+
+    public function test_retraite_au_31_decembre_bascule_a_lannee_suivante(): void
+    {
+        Carbon::setTestNow(Carbon::create(2027, 1, 1, 12, 0, 0));
+
+        try {
+            // Soldat 2 -> limite 50 ans.
+            // Né le 1977-12-31 -> limite atteinte le 2027-12-31 -> départ effectif le 2028-01-01 (année 2028, pas 2027)
+            $mil2028 = Militaire::create([
+                'matricule' => 'RET-DEC31-2028',
+                'nom' => 'TEST',
+                'prenom' => 'Dec2027',
+                'date_naissance' => '1977-12-31',
+                'date_entree_service' => '2000-01-01',
+                'grade_actuel' => 'Soldat 2',
+                'statut' => 'actif',
+            ]);
+
+            // Né le 1976-12-31 -> limite le 2026-12-31 -> départ effectif le 2027-01-01 (déjà échu au 01/01/2027)
+            $mil2027 = Militaire::create([
+                'matricule' => 'RET-DEC31-2027',
+                'nom' => 'TEST',
+                'prenom' => 'Dec2026',
+                'date_naissance' => '1976-12-31',
+                'date_entree_service' => '2000-01-01',
+                'grade_actuel' => 'Soldat 2',
+                'statut' => 'actif',
+            ]);
+
+            $this->assertSame('2028-01-01', $mil2028->calculerDateRetraite()?->format('Y-m-d'));
+            $this->assertFalse($mil2028->estRetraiteDepassee());
+
+            $this->assertSame('2027-01-01', $mil2027->calculerDateRetraite()?->format('Y-m-d'));
+            $this->assertTrue($mil2027->estRetraiteDepassee());
+
+            $retraites = app(DashboardController::class)->getRetraitesBoth();
+            $matriculesN = collect($retraites['retraitesN']['data'] ?? [])->pluck('matricule')->all();
+            $matriculesN1 = collect($retraites['retraitesN1']['data'] ?? [])->pluck('matricule')->all();
+
+            $this->assertContains('RET-DEC31-2027', $matriculesN);
+            $this->assertNotContains('RET-DEC31-2028', $matriculesN);
+            $this->assertContains('RET-DEC31-2028', $matriculesN1);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

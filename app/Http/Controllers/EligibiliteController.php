@@ -208,6 +208,11 @@ class EligibiliteController extends Controller
                     $msg = "Proposable pour {$refYearStr}";
                 }
 
+                $datePromoManquante = !empty($promo['date_promo_manquante']);
+                if ($datePromoManquante) {
+                    $msg .= " · Date dernière promo manquante (calcul sur entrée en service — à mettre à jour)";
+                }
+
                 $allPromotions[] = [
                     'militaire' => $makeMilitaireInfo($m, $grade),
                     'type' => 'Promotion',
@@ -216,6 +221,7 @@ class EligibiliteController extends Controller
                     'date_estimation' => $datePropStr,
                     'annee_proposition' => $refYearStr,
                     'date_anciennete' => $dateAnciennete ? $dateAnciennete->format('Y-m-d') : null,
+                    'date_promo_manquante' => $datePromoManquante,
                 ];
 
                 $gradeCounts[$grade] = ($gradeCounts[$grade] ?? 0) + 1;

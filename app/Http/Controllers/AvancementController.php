@@ -349,13 +349,36 @@ class AvancementController extends Controller
                     return 0.0;
                 };
 
-                $ptsFonction = max(0, $cleanNum($row[5] ?? 0));
-                $noteRendement = max(0, $cleanNum($row[6] ?? 0));
-                $bonusEmploi = max(0, $cleanNum($row[7] ?? 0));
-                $ptsDiplomes = max(0, $cleanNum($row[8] ?? 0));
-                $ptsDeco = max(0, $cleanNum($row[9] ?? 0));
-                $ptsAncGrade = max(0, $cleanNum($row[10] ?? 0));
-                $joursPunition = max(0, (int) round($cleanNum($row[11] ?? 0)));
+                // Résolution dynamique des colonnes depuis l'en-tête Export (ou indices par défaut)
+                $headerCells = $rows[$headerRowIndex] ?? [];
+                $colIdx = [
+                    'anc' => 7,
+                    'fonction' => 8,
+                    'passee' => 9,
+                    'diplomes' => 10,
+                    'decos' => 11,
+                    'rendement' => 12,
+                    'punition' => 14,
+                ];
+                foreach ($headerCells as $idx => $hText) {
+                    $h = mb_strtolower(trim((string) $hText));
+                    if ($h === '') continue;
+                    if (str_contains($h, 'anc.')) $colIdx['anc'] = $idx;
+                    elseif (str_contains($h, 'fonction actuelle') || str_starts_with($h, 'fonction (')) $colIdx['fonction'] = $idx;
+                    elseif (str_contains($h, 'fonction pass') || str_contains($h, 'bonus emploi')) $colIdx['passee'] = $idx;
+                    elseif (str_contains($h, 'dipl')) $colIdx['diplomes'] = $idx;
+                    elseif (str_contains($h, 'décor') || str_contains($h, 'decor')) $colIdx['decos'] = $idx;
+                    elseif (str_contains($h, 'rendement')) $colIdx['rendement'] = $idx;
+                    elseif (str_contains($h, 'jours punit')) $colIdx['punition'] = $idx;
+                }
+
+                $ptsAncGrade = max(0, $cleanNum($row[$colIdx['anc']] ?? 0));
+                $ptsFonction = max(0, $cleanNum($row[$colIdx['fonction']] ?? 0));
+                $bonusEmploi = max(0, $cleanNum($row[$colIdx['passee']] ?? 0));
+                $ptsDiplomes = max(0, $cleanNum($row[$colIdx['diplomes']] ?? 0));
+                $ptsDeco = max(0, $cleanNum($row[$colIdx['decos']] ?? 0));
+                $noteRendement = max(0, $cleanNum($row[$colIdx['rendement']] ?? 0));
+                $joursPunition = max(0, (int) round($cleanNum($row[$colIdx['punition']] ?? 0)));
 
                 $malusPunition = round($joursPunition * 0.1, 2);
 
@@ -461,12 +484,10 @@ class AvancementController extends Controller
                 }
             }
 
-            // 1b. Second critère (uniquement pour Tableau d'Avancement Sous-Officiers & Rang) :
-            // candidats remplissant les conditions d'ancienneté et d'âge sans le diplôme requis.
+            // 1b. Second critère (uniquement pour Tableau d'Avancement Sous-Officiers : à partir de Sergent)
+            // Caporal, Soldat 1, Soldat 2 et Sapeur 1ère classe sont exclus du Tableau d'Avancement.
             $refDate = Carbon::create($annee, 12, 31, 23, 59, 59);
             $gradesAvecDiplomeRequis = [
-                'Soldat 2', 'Soldat 1', 'Sapeur 1ère classe',
-                'Caporal',
                 'Adjudant-Chef', 'Adjudant-chef',
                 'Adjudant-Chef major', 'Adjudant-chef major', 'Adjudant-Chef Major', 'Major',
             ];
@@ -538,6 +559,9 @@ class AvancementController extends Controller
                 $promoInfo = $promotionsMap[$mId] ?? null;
 
                 $gradeActuel = $saved->grade_actuel ?? $m->grade_actuel;
+                if (in_array(ReglesAvancement::normaliserGrade($gradeActuel), ['Soldat 2', 'Soldat 1', 'Caporal'], true)) {
+                    continue;
+                }
                 $gradeCible = $saved->grade_cible ?? ($promoInfo['grade_cible'] ?? '');
                 $fonctionNom = $m->fonction_actuelle ?: $m->position_actuelle ?: 'En fonction';
 
@@ -599,6 +623,12 @@ class AvancementController extends Controller
                 $diplomeRequisValide = $promoInfo['diplome_requis_valide'] ?? true;
                 $diplomeManquant = $promoInfo['diplome_manquant'] ?? null;
 
+                $datePromoManquante = ($datePromoObj === null && $dateEntreeObj !== null);
+                $msgElig = $promoInfo['message'] ?? ("Proposable pour " . $annee);
+                if ($datePromoManquante && !str_contains($msgElig, 'Date dernière promo')) {
+                    $msgElig .= ' · Date dernière promo manquante (calcul sur entrée)';
+                }
+
                 $candidates[] = [
                     'militaire_id' => $m->id,
                     'avancement_id' => $saved?->id,
@@ -616,6 +646,7 @@ class AvancementController extends Controller
                     'categorie_statutaire' => $categorieStatutaire,
                     'diplome_requis_valide' => (bool) $diplomeRequisValide,
                     'diplome_manquant' => $diplomeManquant,
+                    'date_promo_manquante' => $datePromoManquante,
                     'unite' => $m->unite ?? '',
                     'region' => $m->region ?? '',
                     'date_mutation' => $m->date_mutation?->format('d/m/Y') ?? '',
@@ -635,7 +666,7 @@ class AvancementController extends Controller
                     'certificats_texte' => $certificatsFormates,
                     'diplomes_texte' => $diplomesFormates,
                     'decorations_texte' => $decorationsFormatees,
-                    'message_eligibilite' => $promoInfo['message'] ?? ("Proposable pour " . $annee),
+                    'message_eligibilite' => $msgElig,
                     'age' => $m->age ?? 0,
                     'annees_restantes_retraite' => $anneesRestantes,
                     // Champs de notation éditables

@@ -94,7 +94,7 @@ class AvancementOfficiersSheet implements FromArray, WithStyles, WithColumnWidth
             $titre .= " - GRADE : " . mb_strtoupper($this->gradeFiltre);
         }
         $data[] = [$titre];
-        $data[] = ["Généré le : " . date('d/m/Y à H:i') . " | Grille de notation : Total = Rendement + Fonction Actuelle + Fonction Passée + Diplômes + Décorations + Ancienneté - Punitions - Limite d'âge"];
+        $data[] = ["Généré le : " . date('d/m/Y à H:i') . " | Grille de notation : Total = Anc. Grade + Fonction Actuelle + Fonction Passée + Diplômes + Décorations + Rendement - Limite d'âge - Punitions"];
         $data[] = ["Règles : Punition = -0,1 pt/jour | Limite d'âge : -1 pt (2 ans restants avant retraite), -2 pts (1 an restant)"];
 
         $headers = [
@@ -105,15 +105,15 @@ class AvancementOfficiersSheet implements FromArray, WithStyles, WithColumnWidth
             'Grade cible',
             'Unité',
             'Région',
+            'Anc. Grade (Pts)',
             'Fonction Actuelle (Pts)',
-            'Rendement (Pts)',
             'Fonction Passée (Pts)',
             'Diplômes (Pts)',
             'Décorations (Pts)',
-            'Anc. Grade (Pts)',
+            'Rendement (Pts)',
+            'Malus Âge',
             'Jours Punit.',
             'Malus Punit. (-0.1/j)',
-            'Malus Âge',
             'TOTAL POINTS'
         ];
         $data[] = $headers;
@@ -154,15 +154,15 @@ class AvancementOfficiersSheet implements FromArray, WithStyles, WithColumnWidth
                 $item['grade_cible'] ?? '',
                 $item['unite'] ?? '',
                 $item['region'] ?? '',
+                (float) ($item['points_anciennete_grade'] ?? 0),
                 (float) ($item['points_fonction_actuelle'] ?? 0),
-                (float) ($item['note_rendement'] ?? 0),
                 (float) ($item['bonus_dernier_emploi'] ?? 0),
                 (float) ($item['points_diplomes'] ?? 0),
                 (float) ($item['points_decorations'] ?? 0),
-                (float) ($item['points_anciennete_grade'] ?? 0),
+                (float) ($item['note_rendement'] ?? 0),
+                $malusAge > 0 ? -$malusAge : 0.0,
                 $joursPunit,
                 $malusPunit > 0 ? -$malusPunit : 0.0,
-                $malusAge > 0 ? -$malusAge : 0.0,
                 (float) ($item['total_points'] ?? 0),
             ];
 

@@ -775,11 +775,11 @@ const printTable = () => {
                                 <th class="py-2.5 px-1 text-center w-[4%]">Rang</th>
                                 <th class="py-2.5 px-2 text-left w-[17%]">Militaire</th>
                                 <th class="py-2.5 px-1 text-left w-[11%]">Grade Actuel ➔ Cible</th>
+                                <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points d'ancienneté dans le grade">
+                                    Anc. Grade
+                                </th>
                                 <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points attribués à la fonction actuelle (survolez la case pour voir la fonction)">
                                     Fonction Actuelle
-                                </th>
-                                <th class="py-2.5 px-1 text-center w-[6.5%]" title="Note de rendement">
-                                    Rendement
                                 </th>
                                 <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points attribués à la fonction passée (survolez la case pour voir la fonction)">
                                     Fonction Passée
@@ -790,14 +790,14 @@ const printTable = () => {
                                 <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points pour les décorations et médailles">
                                     Décorations
                                 </th>
-                                <th class="py-2.5 px-1 text-center w-[6.5%]" title="Points d'ancienneté dans le grade">
-                                    Anc. Grade
-                                </th>
-                                <th class="py-2.5 px-1 text-center w-[9%] bg-red-900/40 print:bg-red-50 print:text-red-900" title="Jours de punition (-0.1 pt/jour)">
-                                    Punitions
+                                <th class="py-2.5 px-1 text-center w-[6.5%]" title="Note de rendement">
+                                    Rendement
                                 </th>
                                 <th class="py-2.5 px-1 text-center w-[10%] bg-amber-900/30 print:bg-amber-50 print:text-amber-900" title="Règle Limite d'âge : -1 si reste 2 ans, -2 si reste 1 an">
                                     Limite d'Âge
+                                </th>
+                                <th class="py-2.5 px-1 text-center w-[9%] bg-red-900/40 print:bg-red-50 print:text-red-900" title="Jours de punition (-0.1 pt/jour)">
+                                    Punitions
                                 </th>
                                 <th class="py-2.5 px-1 text-center w-[9%] bg-sky-900 text-white font-extrabold print:bg-sky-100 print:text-sky-950">
                                     TOTAL
@@ -883,6 +883,23 @@ const printTable = () => {
                                         </div>
                                     </td>
 
+                                    <!-- Ancienneté dans le grade -->
+                                    <td class="py-2 px-1 text-center" :title="item.date_promo_manquante ? 'Date de dernière promotion non renseignée : calculée par défaut sur la date d\'entrée en service (à mettre à jour)' : (item.anciennete_grade_annees + ' an(s) dans le grade')">
+                                        <input type="number" step="0.5" min="0" max="100"
+                                            v-model.number="item.points_anciennete_grade"
+                                            @input="handleInputChange(item)"
+                                            @keydown="onCellKeydown($event, 'col-anc-grade')"
+                                            data-col="col-anc-grade"
+                                            :aria-label="'Ancienneté grade pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
+                                            class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
+                                        <div class="text-[9px] text-slate-600 mt-0.5 print:hidden">
+                                            {{ item.anciennete_grade_annees }} a
+                                        </div>
+                                        <div v-if="item.date_promo_manquante" class="text-[8px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1 mt-0.5 leading-tight print:hidden">
+                                            ⚠ Promo manquante
+                                        </div>
+                                    </td>
+
                                     <!-- Fonction actuelle (SAISIE COMPACTE DU POINT UNIQUEMENT, INTITULÉ EN TOOLTIP) -->
                                     <td class="py-2 px-1 text-center" :title="item.fonction_nom ? ('Emploi actuel : ' + item.fonction_nom) : ''">
                                         <input type="number" step="0.5" min="0" max="100"
@@ -891,17 +908,6 @@ const printTable = () => {
                                             @keydown="onCellKeydown($event, 'col-fonction')"
                                             data-col="col-fonction"
                                             :aria-label="'Fonction actuelle pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
-                                            class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
-                                    </td>
-
-                                    <!-- Rendement -->
-                                    <td class="py-2 px-1 text-center">
-                                        <input type="number" step="0.5" min="0" max="100"
-                                            v-model.number="item.note_rendement"
-                                            @input="handleInputChange(item)"
-                                            @keydown="onCellKeydown($event, 'col-rendement')"
-                                            data-col="col-rendement"
-                                            :aria-label="'Note de rendement pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
@@ -938,17 +944,33 @@ const printTable = () => {
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
                                     </td>
 
-                                    <!-- Ancienneté dans le grade -->
-                                    <td class="py-2 px-1 text-center" :title="item.anciennete_grade_annees + ' an(s) dans le grade'">
+                                    <!-- Rendement -->
+                                    <td class="py-2 px-1 text-center">
                                         <input type="number" step="0.5" min="0" max="100"
-                                            v-model.number="item.points_anciennete_grade"
+                                            v-model.number="item.note_rendement"
                                             @input="handleInputChange(item)"
-                                            @keydown="onCellKeydown($event, 'col-anc-grade')"
-                                            data-col="col-anc-grade"
-                                            :aria-label="'Ancienneté grade pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
+                                            @keydown="onCellKeydown($event, 'col-rendement')"
+                                            data-col="col-rendement"
+                                            :aria-label="'Note de rendement pour ' + (item.nom || '') + ' ' + (item.prenom || '')"
                                             class="w-12 px-1 py-0.5 text-center font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:ring-1 focus:ring-sky-500 text-xs shadow-2xs" />
-                                        <div class="text-[9px] text-slate-600 mt-0.5 print:hidden">
-                                            {{ item.anciennete_grade_annees }} a
+                                    </td>
+
+                                    <!-- Limite d'âge (-1 pt si 2 ans restants, -2 pts si 1 an restant) -->
+                                    <td class="py-2 px-1 text-center bg-amber-50/30 border-x border-amber-100">
+                                        <div class="flex items-center justify-center">
+                                            <span v-if="item.malus_limite_age > 0"
+                                                class="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-200">
+                                                -{{ item.malus_limite_age }} pt{{ item.malus_limite_age > 1 ? 's' : '' }}
+                                            </span>
+                                            <span v-else class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200">
+                                                0 pt
+                                            </span>
+                                        </div>
+                                        <div class="text-[9px] text-slate-500 mt-0.5 print:hidden">
+                                            <span v-if="item.annees_restantes_retraite !== null">
+                                                Reste: <b>{{ item.annees_restantes_retraite }} a</b>
+                                            </span>
+                                            <span v-else>{{ item.age }} ans</span>
                                         </div>
                                     </td>
 
@@ -973,25 +995,6 @@ const printTable = () => {
                                             <span v-else class="text-[9px] text-slate-600 font-bold">
                                                 0
                                             </span>
-                                        </div>
-                                    </td>
-
-                                    <!-- Limite d'âge (-1 pt si 2 ans restants, -2 pts si 1 an restant) -->
-                                    <td class="py-2 px-1 text-center bg-amber-50/30 border-x border-amber-100">
-                                        <div class="flex items-center justify-center">
-                                            <span v-if="item.malus_limite_age > 0"
-                                                class="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-200">
-                                                -{{ item.malus_limite_age }} pt{{ item.malus_limite_age > 1 ? 's' : '' }}
-                                            </span>
-                                            <span v-else class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200">
-                                                0 pt
-                                            </span>
-                                        </div>
-                                        <div class="text-[9px] text-slate-500 mt-0.5 print:hidden">
-                                            <span v-if="item.annees_restantes_retraite !== null">
-                                                Reste: <b>{{ item.annees_restantes_retraite }} a</b>
-                                            </span>
-                                            <span v-else>{{ item.age }} ans</span>
                                         </div>
                                     </td>
 
@@ -1152,7 +1155,14 @@ const printTable = () => {
 
                                     <!-- Date Nomination Grade -->
                                     <td class="py-2.5 px-2 text-center">
-                                        <span class="font-bold text-slate-800 font-mono text-xs">
+                                        <template v-if="item.date_promo_manquante">
+                                            <span class="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px]"
+                                                  title="Date dernière promotion non renseignée : calculée par défaut depuis la date d'entrée en service (à mettre à jour)">
+                                                ⚠ Non renseignée
+                                            </span>
+                                            <div class="text-[9px] text-amber-700 mt-0.5 print:hidden">Calcul sur entrée</div>
+                                        </template>
+                                        <span v-else class="font-bold text-slate-800 font-mono text-xs">
                                             {{ item.date_derniere_promotion }}
                                         </span>
                                     </td>

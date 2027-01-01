@@ -6,7 +6,8 @@ Les règles ci-dessous sont centralisées dans `App\Support\ReglesAvancement` et
 - ❌ Pas de problème **disciplinaire**
 - ❌ Pas de problème **judiciaire**
 - 📋 Statut **en activité** (actif, détaché, stage, formation, mission, etc.)
-- 🎓 **Règle du dernier diplôme** : la détention d'un diplôme supérieur (ex. `CAT2`, `BA2`) vaut validation sans exiger la saisie de l'échelon inférieur.
+- 🎓 **Règle du dernier diplôme** : la détention d'un diplôme supérieur (ex. `CAT2`, `BA2`) vaut validation sans exiger la saisie de l'échelon inférieur. De plus, **CIA + BE = BA1** (équivalence BA1).
+- 📋 **Tableau d'Avancement (`/avancements`)** : seuls les grades à partir de **Sergent** y figurent (`Soldat 2`, `Soldat 1`, `Sapeur 1ère classe` et `Caporal` restent suivis dans **Éligibilités** / **Alertes**, pas dans le Tableau d'Avancement).
 
 ---
 
@@ -90,5 +91,5 @@ Les règles ci-dessous sont centralisées dans `App\Support\ReglesAvancement` et
 | **Lieutenant → Capitaine** | ≥ **3 ans** |
 | **Capitaine → Commandant** | ≥ **3 ans** |
 | **Commandant → Lieutenant-colonel** | ≥ **3 ans** |
-| **Lieutenant-colonel → Colonel** | ≥ **3 ans** |
+| **Lieutenant-colonel → Colonel** | ≥ **2 ans** |
 | **Colonel → Colonel-Major** | ≥ **6 ans** |

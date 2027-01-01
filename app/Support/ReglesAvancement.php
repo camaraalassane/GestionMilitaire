@@ -81,46 +81,46 @@ class ReglesAvancement
         $age = $dNaissance
             ? (int) ($ageRefDate ? $dNaissance->diffInYears($ageRefDate) : $dNaissance->age)
             : null;
+        $datePromoManquante = ($dPromo === null && $dEntree !== null && !in_array($grade, ['Soldat 2', 'Soldat 1'], true));
+
+        $result = null;
 
         switch ($grade) {
             case 'Soldat 2':
             case 'Soldat 1':
                 if ($conditionsBase && $ancTotale >= 5 && self::hasAnyCert($certs, self::CERTS_CAT1_OU_SUP)) {
-                    return [
+                    $result = [
                         'grade_cible' => 'Caporal',
                         'date_anciennete' => $dEntree?->copy()->addYears(5),
                         'detail' => '',
                     ];
                 }
-                return null;
+                break;
 
             case 'Caporal':
-                if (!$conditionsBase || $age === null || $ancGrade < 3) {
-                    return null;
-                }
-                $date3Ans = self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3);
-                if (self::hasAnyCert($certs, self::CERTS_CAT2_OU_SUP)) {
-                    if ($age < 47) {
-                        return [
-                            'grade_cible' => 'Sergent',
+                if ($conditionsBase && $age !== null && $ancGrade >= 3) {
+                    $date3Ans = self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3);
+                    if (self::hasAnyCert($certs, self::CERTS_CAT2_OU_SUP)) {
+                        if ($age < 47) {
+                            $result = [
+                                'grade_cible' => 'Sergent',
+                                'date_anciennete' => $date3Ans,
+                                'detail' => '',
+                            ];
+                        }
+                    } elseif (self::hasAnyCert($certs, ['CAT1']) && $age >= 47) {
+                        $result = [
+                            'grade_cible' => 'Caporal-chef',
                             'date_anciennete' => $date3Ans,
-                            'detail' => '',
+                            'detail' => 'âge ≥ 47 ans',
                         ];
                     }
-                    return null;
                 }
-                if (self::hasAnyCert($certs, ['CAT1']) && $age >= 47) {
-                    return [
-                        'grade_cible' => 'Caporal-chef',
-                        'date_anciennete' => $date3Ans,
-                        'detail' => 'âge ≥ 47 ans',
-                    ];
-                }
-                return null;
+                break;
 
             case 'Sergent':
                 if ($conditionsBase && $ancGrade >= 2 && $ancTotale >= 5) {
-                    return [
+                    $result = [
                         'grade_cible' => 'Sergent-Chef',
                         'date_anciennete' => self::maxDates([
                             self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2),
@@ -129,99 +129,108 @@ class ReglesAvancement
                         'detail' => '',
                     ];
                 }
-                return null;
+                break;
 
             case 'Sergent-Chef':
                 if ($conditionsBase && $ancGrade >= 3) {
-                    return [
+                    $result = [
                         'grade_cible' => 'Adjudant',
-                        'date_anciennete' => $dPromo?->copy()->addYears(3),
+                        'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3),
                         'detail' => '',
                     ];
                 }
-                return null;
+                break;
 
             case 'Adjudant':
                 if ($conditionsBase && $ancGrade >= 2) {
-                    return [
+                    $result = [
                         'grade_cible' => 'Adjudant-Chef',
-                        'date_anciennete' => $dPromo?->copy()->addYears(2),
+                        'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2),
                         'detail' => '',
                     ];
                 }
-                return null;
+                break;
 
             case 'Adjudant-Chef':
-                if (!$conditionsBase || $age === null || $ancGrade < 3 || !self::hasAnyCert($certs, self::CERTS_BA2_OU_SUP)) {
-                    return null;
+                if ($conditionsBase && $age !== null && $ancGrade >= 3 && self::hasAnyCert($certs, self::CERTS_BA2_OU_SUP)) {
+                    if ($age >= 45) {
+                        $result = [
+                            'grade_cible' => 'Adjudant-Chef major',
+                            'date_anciennete' => self::maxDates([
+                                self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3),
+                                $dNaissance->copy()->addYears(45),
+                            ]),
+                            'detail' => 'âge ≥ 45 ans',
+                        ];
+                    } elseif ($ancTotale >= 15) {
+                        $result = [
+                            'grade_cible' => 'Sous-lieutenant',
+                            'date_anciennete' => self::maxDates([
+                                self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3),
+                                $dEntree?->copy()->addYears(15),
+                            ]),
+                            'detail' => 'BA2 + 15 ans service',
+                        ];
+                    }
                 }
-                if ($age >= 45) {
-                    return [
-                        'grade_cible' => 'Adjudant-Chef major',
-                        'date_anciennete' => self::maxDates([
-                            $dPromo?->copy()->addYears(3),
-                            $dNaissance->copy()->addYears(45),
-                        ]),
-                        'detail' => 'âge ≥ 45 ans',
-                    ];
-                }
-                if ($ancTotale >= 15) {
-                    return [
-                        'grade_cible' => 'Sous-lieutenant',
-                        'date_anciennete' => self::maxDates([
-                            $dPromo?->copy()->addYears(3),
-                            $dEntree?->copy()->addYears(15),
-                        ]),
-                        'detail' => 'BA2 + 15 ans service',
-                    ];
-                }
-                return null;
+                break;
 
             case 'Adjudant-Chef major':
                 if ($conditionsBase && $ancGrade >= 2 && $ancTotale >= 15 && self::hasAnyCert($certs, self::CERTS_BA2_OU_SUP)) {
-                    return [
+                    $result = [
                         'grade_cible' => 'Sous-lieutenant',
                         'date_anciennete' => self::maxDates([
-                            $dPromo?->copy()->addYears(2),
+                            self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2),
                             $dEntree?->copy()->addYears(15),
                         ]),
                         'detail' => 'BA2 + 15 ans service',
                     ];
                 }
-                return null;
+                break;
 
             case 'Sous-lieutenant':
-                return $ancGrade >= 2
-                    ? ['grade_cible' => 'Lieutenant', 'date_anciennete' => $dPromo?->copy()->addYears(2), 'detail' => '']
-                    : null;
+                if ($ancGrade >= 2) {
+                    $result = ['grade_cible' => 'Lieutenant', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2), 'detail' => ''];
+                }
+                break;
 
             case 'Lieutenant':
-                return $ancGrade >= 3
-                    ? ['grade_cible' => 'Capitaine', 'date_anciennete' => $dPromo?->copy()->addYears(3), 'detail' => '']
-                    : null;
+                if ($ancGrade >= 3) {
+                    $result = ['grade_cible' => 'Capitaine', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3), 'detail' => ''];
+                }
+                break;
 
             case 'Capitaine':
-                return $ancGrade >= 3
-                    ? ['grade_cible' => 'Commandant', 'date_anciennete' => $dPromo?->copy()->addYears(3), 'detail' => '']
-                    : null;
+                if ($ancGrade >= 3) {
+                    $result = ['grade_cible' => 'Commandant', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3), 'detail' => ''];
+                }
+                break;
 
             case 'Commandant':
-                return $ancGrade >= 3
-                    ? ['grade_cible' => 'Lieutenant-colonel', 'date_anciennete' => $dPromo?->copy()->addYears(3), 'detail' => '']
-                    : null;
+                if ($ancGrade >= 3) {
+                    $result = ['grade_cible' => 'Lieutenant-colonel', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 3), 'detail' => ''];
+                }
+                break;
 
             case 'Lieutenant-colonel':
-                return $ancGrade >= 3
-                    ? ['grade_cible' => 'Colonel', 'date_anciennete' => $dPromo?->copy()->addYears(3), 'detail' => '']
-                    : null;
+                if ($ancGrade >= 2) {
+                    $result = ['grade_cible' => 'Colonel', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 2), 'detail' => ''];
+                }
+                break;
 
             case 'Colonel':
-                return $ancGrade >= 6
-                    ? ['grade_cible' => 'Colonel-Major', 'date_anciennete' => $dPromo?->copy()->addYears(6), 'detail' => '']
-                    : null;
+                if ($ancGrade >= 6) {
+                    $result = ['grade_cible' => 'Colonel-Major', 'date_anciennete' => self::addYearsFromPromoOrEntree($dPromo, $dEntree, 6), 'detail' => ''];
+                }
+                break;
         }
 
-        return null;
+        if ($result === null) {
+            return null;
+        }
+
+        $result['date_promo_manquante'] = $datePromoManquante;
+        return $result;
     }
 
     /**
@@ -426,7 +435,7 @@ class ReglesAvancement
             }
         }
 
-        // BA1 (si pas déjà BA1 ou diplôme supérieur)
+        // BA1 (si pas déjà BA1, BA2 ou équivalent CIA + BE)
         if (in_array($grade, ['Sergent-Chef', 'Adjudant', 'Adjudant-Chef'], true) && $conditionsBase && $ancTotale >= 8) {
             if (!self::hasAnyCert($certs, self::CERTS_BA1_OU_SUP) && self::hasAnyCert($certs, ['CIA'])) {
                 $dCond = !empty($certDates['CIA']) ? Carbon::parse($certDates['CIA'])->addYears(3) : null;
@@ -439,10 +448,16 @@ class ReglesAvancement
             }
         }
 
-        // BA2
+        // BA2 (débloqué par BA1 ou par l'équivalence CIA + BE = BA1)
         if (in_array($grade, ['Adjudant', 'Adjudant-Chef'], true) && $conditionsBase) {
             if (!self::hasAnyCert($certs, self::CERTS_BA2_OU_SUP) && self::hasAnyCert($certs, ['BA1'])) {
-                $dCond = !empty($certDates['BA1']) ? Carbon::parse($certDates['BA1'])->addYears(3) : null;
+                $dBaseBa1 = !empty($certDates['BA1'])
+                    ? Carbon::parse($certDates['BA1'])
+                    : self::maxDates([
+                        !empty($certDates['CIA']) ? Carbon::parse($certDates['CIA']) : null,
+                        !empty($certDates['BE']) ? Carbon::parse($certDates['BE']) : null,
+                    ]);
+                $dCond = $dBaseBa1 ? $dBaseBa1->copy()->addYears(3) : null;
                 $formations[] = [
                     'formation' => 'BA2',
                     'nom_formation' => "Brevet d'Arme N2",
@@ -519,7 +534,16 @@ class ReglesAvancement
 
     private static function hasAnyCert(array $certs, array $niveaux): bool
     {
-        return count(array_intersect($certs, $niveaux)) > 0;
+        if (count(array_intersect($certs, $niveaux)) > 0) {
+            return true;
+        }
+
+        // Équivalence statutaire : CIA + BE = BA1
+        if (in_array('BA1', $niveaux, true) && in_array('CIA', $certs, true) && in_array('BE', $certs, true)) {
+            return true;
+        }
+
+        return false;
     }
 
     private static function addYearsFromPromoOrEntree(?Carbon $dPromo, ?Carbon $dEntree, int $years): ?Carbon
